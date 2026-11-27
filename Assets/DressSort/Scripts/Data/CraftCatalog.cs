@@ -23,16 +23,16 @@ namespace DressSort
     {
         public const int MatCount = 8;
         public const int GiftLevels = 10;
-        public const int WorkshopLevel = 11;
+        public const int WorkshopLevel = 8;
 
         public static readonly string[] MatNames = { "布匹", "发丝", "莓红染料", "柠黄染料", "湖蓝染料", "墨黑染料", "蕾丝", "星砂" };
         public static readonly string[] MatKeys = { "cloth", "hair", "dye_red", "dye_yellow", "dye_blue", "dye_black", "lace", "stardust" };
 
-        /// <summary>第 1–10 关的直送。第 10 关送发型，其余送裙子。</summary>
+        /// <summary>第 1–7 关与第 9–10 关直送；第 8 关提前发首张裙子图纸并开放工坊。</summary>
         static readonly string[] Gifts =
         {
             "lemon_print", "mint_bow", "orange_slice", "sky_dot", "strawberry",
-            "cherry_red", "ivory_lace", "peach_puff", "grape_school", "hair_caramel",
+            "cherry_red", "ivory_lace", null, "peach_puff", "hair_caramel",
         };
 
         // 第 11 关发第一张裙子图纸，工坊同时开放。
@@ -216,12 +216,16 @@ namespace DressSort
         public static int[] RecipeOf(string id) =>
             id != null && Recipes.TryGetValue(id, out int[] need) ? need : null;
 
-        public static bool IsGiftLevel(int index) => index >= 1 && index <= GiftLevels;
+        public static bool IsGiftLevel(int index) =>
+            index >= 1 && index <= GiftLevels && !string.IsNullOrEmpty(Gifts[index - 1]);
 
         public static void CopyGiftIds(List<string> dst)
         {
             for (int i = 0; i < Gifts.Length; i++)
-                dst.Add(Gifts[i]);
+            {
+                if (!string.IsNullOrEmpty(Gifts[i]))
+                    dst.Add(Gifts[i]);
+            }
         }
 
         public static LevelReward RewardFor(int index)

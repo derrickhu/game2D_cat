@@ -57,6 +57,13 @@ namespace DressSort.EditorTools
             database.dressupTabHairOff = Load("Ui/DressUp/tab_hair_off");
             database.dressupTabWingsOn = Load("Ui/DressUp/tab_wings_on");
             database.dressupTabWingsOff = Load("Ui/DressUp/tab_wings_off");
+            database.socialBoardStar = Load("Ui/Social/board_rank");
+            database.socialBoardBlue = Load("Ui/Social/board_club");
+            database.socialRibbonPink = Load("Ui/Social/ribbon_rank");
+            database.socialRibbonRose = Load("Ui/Social/ribbon_checkin");
+            database.socialClose = Load("Ui/Social/social_close");
+            database.socialRowMine = Load("Ui/Social/rank_row_mine");
+            database.homeRedDot = Load("Ui/Home/red_dot");
             EditorUtility.SetDirty(database);
         }
 

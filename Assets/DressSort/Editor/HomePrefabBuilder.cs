@@ -53,6 +53,7 @@ namespace DressSort.EditorTools
             database.labelHomeWorkshop = Load("Ui/Home/label_home_workshop");
             database.labelHomeQuest = Load("Ui/Home/label_home_quest");
             database.labelHomeEvent = Load("Ui/Home/label_home_event");
+            database.homeRedDot = Load("Ui/Home/red_dot");
             EditorUtility.SetDirty(database);
         }
 

@@ -133,6 +133,45 @@ namespace DressSort
             Flush();
         }
 
+        public static void WorkshopCraft(string itemId, string slot)
+        {
+            Ensure();
+            Track("workshop_craft", new Param().Str("item_id", itemId ?? "").Str("slot", slot ?? ""));
+            Flush();
+        }
+
+        public static void DressUpEquip(string itemId, string slot)
+        {
+            Ensure();
+            Track("dressup_equip", new Param().Str("item_id", itemId ?? "").Str("slot", slot ?? ""));
+        }
+
+        public static void StageSelect(string stageName, int stageIndex)
+        {
+            Ensure();
+            Track("stage_select", new Param().Str("stage_name", stageName ?? "").Num("stage_index", stageIndex));
+        }
+
+        public static void QuestClaim(int taskIndex, int targetLevel)
+        {
+            Ensure();
+            Track("quest_claim", new Param().Num("task_index", taskIndex).Num("target_level", targetLevel));
+            Flush();
+        }
+
+        public static void PackStart(int playNumber)
+        {
+            Ensure();
+            Track("pack_start", new Param().Num("play_number", playNumber));
+        }
+
+        public static void PackCarClear(int carIndex, bool won)
+        {
+            Ensure();
+            Track("pack_car_clear", new Param().Num("car_index", carIndex).Bool("won", won));
+            if (won) Flush();
+        }
+
         /// <summary>
         /// 只记发起转发，不代表对方点进来。
         /// 游戏圈刷新是 gameclub_refresh，右上角是 wx_menu，主动转发是 api_share_game。

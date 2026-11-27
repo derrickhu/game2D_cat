@@ -47,6 +47,10 @@ namespace DressSort
             public List<int> taskClaimed = new List<int>();
             public bool tasksReady;
             public bool gmWorkshop;
+            public bool starterGranted;
+            public bool tutorialEntered;
+            public int equippedBg = 4;
+            public bool bgSet;
         }
 
         readonly GameDatabase database;
@@ -59,10 +63,16 @@ namespace DressSort
         }
 
         public const int MaxEnergy = 5;
+        public const int StarterEnergy = 10;
+        public const int StarterSwaps = 2;
+        public const int StarterShuffles = 2;
         public const int EnergyPerLevel = 1;
         /// <summary>看一条体力广告加的点数。可以超过自然恢复上限。</summary>
         public const int EnergyAdReward = 5;
         const long RecoverTicks = 5L * 60L * 10000000L;
+
+        /// <summary>五套舞台背景所需累计星星门槛：更衣室(8)、精品店(20)、云台(80)、花园(45)、秀台(0 默认解锁)。</summary>
+        public static readonly int[] StageStarGoals = { 8, 20, 80, 45, 0 };
 
         public int LevelsCleared => data.levelsCleared;
         public int Stars => data.stars;
@@ -148,7 +158,7 @@ namespace DressSort
             long now = System.DateTime.UtcNow.Ticks;
             if (data.energyUtc <= 0)
             {
-                data.energy = MaxEnergy;
+                data.energy = StarterEnergy;
                 data.energyUtc = now;
                 Save();
                 return data.energy;
@@ -170,6 +180,50 @@ namespace DressSort
                 Save();
             }
             return data.energy;
+        }
+
+        public bool HasEnteredTutorial => data.tutorialEntered || data.levelsCleared > 0;
+
+        public void MarkTutorialEntered()
+        {
+            if (data.tutorialEntered) return;
+            data.tutorialEntered = true;
+            Save();
+        }
+
+        // ------------------------------------------------------------ 舞台背景与秀场分享
+
+        public int EquippedBg => data.bgSet ? Mathf.Clamp(data.equippedBg, 0, StageStarGoals.Length - 1) : 4;
+
+        public static int StageStarGoal(int index)
+        {
+            if (index < 0 || index >= StageStarGoals.Length) return 0;
+            return StageStarGoals[index];
+        }
+
+        public bool IsStageUnlocked(int index)
+        {
+            if (index < 0 || index >= StageStarGoals.Length) return false;
+            return data.stars >= StageStarGoals[index];
+        }
+
+        public void EquipStage(int index)
+        {
+            if (!IsStageUnlocked(index)) return;
+            data.equippedBg = index;
+            data.bgSet = true;
+            Save();
+        }
+
+        /// <summary>每日首次秀穿搭分享，奖励随机道具 ×1 + 蕾丝 ×1。</summary>
+        public bool ClaimShowcaseShare()
+        {
+            if (data.shareDay == Today) return false;
+            data.shareDay = Today;
+            data.shufflesToday += 1;
+            data.materials[(int)CraftMat.Lace] += 1;
+            Save();
+            return true;
         }
 
         public bool SpendEnergy(int cost = EnergyPerLevel)
@@ -394,13 +448,16 @@ namespace DressSort
             };
         }
 
-        /// <summary>交换和随机记在今天。过了零点清掉，开局不送。</summary>
+        /// <summary>交换和随机永久保留，不再跨零点清零。新号开局送各 2 次。</summary>
         void RollTools()
         {
-            if (data.toolDay == Today) return;
-            data.toolDay = Today;
-            data.swapsToday = 0;
-            data.shufflesToday = 0;
+            if (data.starterGranted) return;
+            data.starterGranted = true;
+            if (data.levelsCleared == 0)
+            {
+                data.swapsToday += StarterSwaps;
+                data.shufflesToday += StarterShuffles;
+            }
             Save();
         }
 
@@ -673,6 +730,86 @@ namespace DressSort
             data.unlocked.Add(item.id);
             Save();
             return true;
+        }
+
+        public bool AnyCraftReady
+        {
+            get
+            {
+                if (!WorkshopOpen || data.blueprints == null) return false;
+                for (int i = 0; i < data.blueprints.Count; i++)
+                {
+                    ItemDef item = database.Find(data.blueprints[i]);
+                    if (CanCraft(item)) return true;
+                }
+                return false;
+            }
+        }
+
+        public bool AnyTaskReady => NextTaskGap() == 0;
+
+        public enum SourceJump
+        {
+            None,
+            PlayLevel,
+            Workshop,
+            Quest,
+            CheckIn,
+        }
+
+        /// <summary>未解锁物品的获取途径文案与一键跳转目标，衣柜锁态预览用。</summary>
+        public string DescribeSource(ItemDef item, out SourceJump jump)
+        {
+            jump = SourceJump.PlayLevel;
+            if (item == null) return "";
+            if (item.id == CheckInPrizeId)
+            {
+                jump = SourceJump.CheckIn;
+                return "七日签到第 7 天领取 · 去签到";
+            }
+            for (int i = 0; i < TaskCatalog.Count; i++)
+            {
+                TaskCatalog.Reward r = TaskCatalog.Track[i];
+                if (r.items != null)
+                {
+                    for (int k = 0; k < r.items.Length; k++)
+                    {
+                        if (r.items[k] == item.id)
+                        {
+                            jump = SourceJump.Quest;
+                            return "过关有礼第 " + r.level + " 关领取 · 查看";
+                        }
+                    }
+                }
+                if (r.blueprint == item.id)
+                {
+                    jump = HasBlueprint(item) ? SourceJump.Workshop : SourceJump.Quest;
+                    return HasBlueprint(item) ? "已有图纸 · 去工坊制作" : "过关有礼第 " + r.level + " 关送图纸 · 查看";
+                }
+            }
+            if (HasBlueprint(item))
+            {
+                jump = SourceJump.Workshop;
+                return CanCraft(item) ? "材料已齐！去工坊制作" : "已有图纸 · 去工坊查看配方";
+            }
+            for (int lv = 1; lv <= LevelCatalog.Count; lv++)
+            {
+                CraftCatalog.LevelReward lr = CraftCatalog.RewardFor(lv);
+                if (lr.itemId != item.id) continue;
+                if (lr.kind == CraftCatalog.Kind.Gift)
+                {
+                    jump = SourceJump.PlayLevel;
+                    return "通关第 " + lv + " 关直接解锁 · 去闯关";
+                }
+                jump = WorkshopOpen ? SourceJump.PlayLevel : SourceJump.PlayLevel;
+                return "通关第 " + lv + " 关获得图纸 · 去闯关";
+            }
+            if (CraftCatalog.RecipeOf(item.id) != null)
+            {
+                jump = WorkshopOpen ? SourceJump.Workshop : SourceJump.PlayLevel;
+                return "闯关获得工坊图纸制作 · 去闯关";
+            }
+            return "继续闯关收集解锁";
         }
 
         /// <summary>手上还没做的图纸一共还差多少材料，掉落时据此优先补缺的染料。</summary>

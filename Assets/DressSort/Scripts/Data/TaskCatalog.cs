@@ -30,8 +30,8 @@ namespace DressSort
         {
             new Reward { level = 2, items = new[] { "hair_apricot" } },
             new Reward { level = 4, materials = Mats(cloth: 4, yellow: 2) },
-            new Reward { level = 6, materials = Mats(hair: 3, red: 2) },
-            new Reward { level = 8, materials = Mats(cloth: 4, lace: 1) },
+            new Reward { level = 6, items = new[] { "grape_school" }, materials = Mats(hair: 3, red: 2) },
+            new Reward { level = 8, materials = Mats(cloth: 4, yellow: 2, black: 1, lace: 1) },
             new Reward { level = 10, items = new[] { "black_ribbon" } },
             new Reward { level = 15, items = new[] { "hair_wisteria" } },
             new Reward { level = 20, items = new[] { "pink_gingham", "hair_denim" } },

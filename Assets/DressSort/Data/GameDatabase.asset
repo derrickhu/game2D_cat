@@ -21,8 +21,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 89d880b91d73b4d26a273e57b604c25c, type: 2}
   - {fileID: 11400000, guid: 40191e452d9cf4b0b82ae97f27084b4e, type: 2}
   - {fileID: 11400000, guid: 40e64fc57358b4d7f96f529942a36408, type: 2}
-  - {fileID: 11400000, guid: d364ca4f1575442628fe38f7e89a152a, type: 2}
-  - {fileID: 11400000, guid: fea886a462b2d427db4e9a31a3965388, type: 2}
   - {fileID: 11400000, guid: 7f7056006b34c480cabce1c37f2fe21c, type: 2}
   - {fileID: 11400000, guid: 3c656dc2232964b7bbeec464e93e4ca0, type: 2}
   - {fileID: 11400000, guid: b3e438d25e25d474bbfcc82f4966f286, type: 2}
@@ -37,7 +35,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b3aac4d5d23e9447fad75ba40569cc8e, type: 2}
   - {fileID: 11400000, guid: 758028ff2649d4e43bec5ecc17f3d62d, type: 2}
   - {fileID: 11400000, guid: cfc594c67723541139d456ee55e3cf48, type: 2}
-  - {fileID: 11400000, guid: 6d3bdcf66291a4635a74a86dbf9f07c4, type: 2}
   - {fileID: 11400000, guid: d93876f4e43424c3897927302882761c, type: 2}
   - {fileID: 11400000, guid: 3a5867c4ded0544afa0b3536b82b21f8, type: 2}
   - {fileID: 11400000, guid: f40c771e86a494d9a8f0201395d79be0, type: 2}
@@ -82,6 +79,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a1194dcbbfe9e4d45abdd7e0db001f43, type: 2}
   - {fileID: 11400000, guid: a8c4e17b2f9d4a6e8b1c3d5f70e29415, type: 2}
   - {fileID: 11400000, guid: b9d5f28c3a0e4b7f9c2d4e6071f3a526, type: 2}
+  - {fileID: 11400000, guid: d364ca4f1575442628fe38f7e89a152a, type: 2}
+  - {fileID: 11400000, guid: fea886a462b2d427db4e9a31a3965388, type: 2}
+  - {fileID: 11400000, guid: 6d3bdcf66291a4635a74a86dbf9f07c4, type: 2}
+  - {fileID: 11400000, guid: dd3c9ca037254020b4d5c64c1823c174, type: 2}
+  - {fileID: 11400000, guid: 2ef376e2ccd94fd78ccab884b11f819a, type: 2}
+  - {fileID: 11400000, guid: 39338c5d567342f6b1ed4ecb16037060, type: 2}
+  - {fileID: 11400000, guid: a62ef07158044b35be78d22674357c20, type: 2}
+  - {fileID: 11400000, guid: d4778078f9084c53a8f06efc221b08e0, type: 2}
+  - {fileID: 11400000, guid: 122e22b13d2a4cdd9403924d03efa6b5, type: 2}
+  - {fileID: 11400000, guid: eb46fdbcb83e4bd0914ab0ad79e560b9, type: 2}
+  - {fileID: 11400000, guid: 3b6032b45fbe4f4eacc2e57b0b0b2b58, type: 2}
+  - {fileID: 11400000, guid: 20cc6123a0684843808f111f29fc7561, type: 2}
+  - {fileID: 11400000, guid: 9c5c1d830988427da5af6ca32560f92f, type: 2}
   - {fileID: 11400000, guid: 11a1b2c3d4e5f60718293a4b5c6d7e80, type: 2}
   - {fileID: 11400000, guid: 16a1b2c3d4e5f60718293a4b5c6d7e85, type: 2}
   - {fileID: 11400000, guid: 13a1b2c3d4e5f60718293a4b5c6d7e82, type: 2}
@@ -112,16 +122,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 148972851df064183b4d240a7b88aac1, type: 2}
   - {fileID: 11400000, guid: 2bf50b94272134e5cab7a4a845a6f9f9, type: 2}
   - {fileID: 11400000, guid: 4c61d83685b20455cb2e96aef370164a, type: 2}
-  - {fileID: 11400000, guid: dd3c9ca037254020b4d5c64c1823c174, type: 2}
-  - {fileID: 11400000, guid: 2ef376e2ccd94fd78ccab884b11f819a, type: 2}
-  - {fileID: 11400000, guid: 39338c5d567342f6b1ed4ecb16037060, type: 2}
-  - {fileID: 11400000, guid: a62ef07158044b35be78d22674357c20, type: 2}
-  - {fileID: 11400000, guid: d4778078f9084c53a8f06efc221b08e0, type: 2}
-  - {fileID: 11400000, guid: 122e22b13d2a4cdd9403924d03efa6b5, type: 2}
-  - {fileID: 11400000, guid: eb46fdbcb83e4bd0914ab0ad79e560b9, type: 2}
-  - {fileID: 11400000, guid: 3b6032b45fbe4f4eacc2e57b0b0b2b58, type: 2}
-  - {fileID: 11400000, guid: 20cc6123a0684843808f111f29fc7561, type: 2}
-  - {fileID: 11400000, guid: 9c5c1d830988427da5af6ca32560f92f, type: 2}
   mysteryItem: {fileID: 11400000, guid: 72f31f3fc3411456a8f71ebbb6b856c2, type: 2}
   defaultDress: {fileID: 11400000, guid: 128f9e0cd8ec84dd3b424ff548380195, type: 2}
   defaultHair: {fileID: 11400000, guid: 11a1b2c3d4e5f60718293a4b5c6d7e80, type: 2}
@@ -165,6 +165,7 @@ MonoBehaviour:
   labelHomeWorkshop: {fileID: 21300000, guid: a1ea243e23c5e4316bb83c89da7b45e8, type: 3}
   labelHomeQuest: {fileID: 21300000, guid: 165fc75009a45424583179f2b725be54, type: 3}
   labelHomeEvent: {fileID: 21300000, guid: fad39a9f6c73f46e39dbcfd914a1e598, type: 3}
+  homeRedDot: {fileID: 21300000, guid: e09bd0b3c3f2a43feae58f1f7ab33bd9, type: 3}
   btnGameUndo: {fileID: 21300000, guid: 00b768715837447897b829f5a53c9adf, type: 3}
   btnGameShuffle: {fileID: 21300000, guid: d867468b00884896aac5c09763d89305, type: 3}
   btnGameBack: {fileID: 21300000, guid: 0cb085eaf3e5439fa129a4d384a8f9fb, type: 3}
@@ -181,6 +182,13 @@ MonoBehaviour:
   gameKey: {fileID: 21300000, guid: b1d23423582c44ec0856a249392db79b, type: 3}
   gameAlarm: {fileID: 21300000, guid: 74a3b888ef92544a38718552696c1a0f, type: 3}
   gameBubble: {fileID: 21300000, guid: f4ac1afc57bc74274aaf37575c706df8, type: 3}
+  gameGuidePointer: {fileID: 21300000, guid: acb4423d0cae344d8aeb1d7a0a3105a3, type: 3}
+  socialBoardStar: {fileID: 21300000, guid: 51100b54bab8f4e0a891ca6487660af3, type: 3}
+  socialBoardBlue: {fileID: 21300000, guid: fcb76cdcd5ff94605b20ef0d57cc5ba6, type: 3}
+  socialRibbonPink: {fileID: 21300000, guid: bf7508bd904d84edfa735413ef182f72, type: 3}
+  socialRibbonRose: {fileID: 21300000, guid: 2e33f39da81a7482d81b6dc922470c60, type: 3}
+  socialClose: {fileID: 21300000, guid: 8e2d329e494bb4f1f9ee37026882c6b6, type: 3}
+  socialRowMine: {fileID: 21300000, guid: 821abc06114cd49a7a516b0e3ad23ee1, type: 3}
   packBtn: {fileID: 21300000, guid: 36cb505d920bc42f9a559f55da1bff8b, type: 3}
   packRefill: {fileID: 21300000, guid: abc0465c2f5754a6cae48f50d219ec52, type: 3}
   packLock: {fileID: 21300000, guid: 413aa1bd6a18d41349b2f69e38a09c4b, type: 3}

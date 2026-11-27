@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: wing_sea
   m_EditorClassIdentifier: 
   id: wing_sea
-  displayName: "\u6d77\u73bb\u7483\u9ccd"
+  displayName: "\u6D77\u73BB\u7483\u9CCD"
   slot: 1
   icon: {fileID: 21300000, guid: e2a0cd149aa840aab50f0e037f2c7e5d, type: 3}
   worn: {fileID: 21300000, guid: 849b1ba44c1a4ce0a3013baff9b3cb82, type: 3}
   wornBack: {fileID: 0}
   boardEligible: 0
-  accent: {r: 0.4, g: 0.75, b: 0.72, a: 1}
+  accent: {r: 0.43529412, g: 0.8117647, b: 0.78431374, a: 1}
   unlockedFromStart: 0
   layeredWithHair: 0

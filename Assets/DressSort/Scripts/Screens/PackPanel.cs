@@ -74,7 +74,10 @@ namespace DressSort
                 app.Show(ScreenId.Home);
                 return;
             }
-            hud.SetPlays(WardrobeService.PackPlaysPerDay - app.Wardrobe.PackPlaysLeft, WardrobeService.PackPlaysPerDay);
+            int played = WardrobeService.PackPlaysPerDay - app.Wardrobe.PackPlaysLeft;
+            hud.SetPlays(played, WardrobeService.PackPlaysPerDay);
+            if (newPlay)
+                Analytics.PackStart(played);
             StopAllCoroutines();
             runId++;
             ClearPopups();
@@ -205,6 +208,7 @@ namespace DressSort
                 yield break;
             }
             Sfx.Play(SfxId.StageReward);
+            Analytics.PackCarClear(car + 1, last);
             fx.Confetti(hud.transform.position, 40, 1500f, 1f);
             bool settled = false;
             int times = 1;
@@ -354,12 +358,16 @@ namespace DressSort
                     Analytics.AdClose(scene, unit, true);
                 }
                 success?.Invoke();
-            }, () =>
+            }, earlyClose =>
             {
-                if (tracked) Analytics.AdError(scene, unit, "not_ended");
+                if (tracked)
+                {
+                    if (earlyClose) Analytics.AdClose(scene, unit, false);
+                    else Analytics.AdError(scene, unit, "load_or_show_failed");
+                }
                 Sfx.Play(SfxId.Deny);
                 if (fail != null) fail();
-                else hud.ShowToast("广告没看完");
+                else hud.ShowToast(earlyClose ? "广告没看完" : "广告暂未准备好");
             });
         }
 

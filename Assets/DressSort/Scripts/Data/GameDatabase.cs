@@ -62,6 +62,7 @@ namespace DressSort
         public Sprite labelHomeWorkshop;
         public Sprite labelHomeQuest;
         public Sprite labelHomeEvent;
+        public Sprite homeRedDot;
 
         [Header("对局")]
         public Sprite btnGameUndo;
@@ -80,6 +81,15 @@ namespace DressSort
         public Sprite gameKey;
         public Sprite gameAlarm;
         public Sprite gameBubble;
+        public Sprite gameGuidePointer;
+
+        [Header("通用弹窗框")]
+        public Sprite socialBoardStar;
+        public Sprite socialBoardBlue;
+        public Sprite socialRibbonPink;
+        public Sprite socialRibbonRose;
+        public Sprite socialClose;
+        public Sprite socialRowMine;
         public Sprite packBtn;
         public Sprite packRefill;
         public Sprite packLock;

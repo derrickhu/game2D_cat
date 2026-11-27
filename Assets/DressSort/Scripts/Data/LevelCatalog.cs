@@ -43,40 +43,39 @@ namespace DressSort
         }
 
         // 第 6 关包裹，第 11 关防尘罩，第 14 关专属列，第 19 关锁和钥匙，第 23 关限时闹钟。
-        // 新机制那一关步数留够，先学会再加压。5、8、10、13、16、18、21、25、28、30 是穿插的难关，
-        // 步数只比正解多一点点，走歪了就要靠撤回、交换、随机。奖励见 CraftCatalog。
+        // 前 9 关循序渐进保护新手，第 10 关起穿插难关（10、13、16、18、21、25、28、30）。
         static readonly Plan[] Authored =
         {
-            P(4, 4, 8, 24),
-            P(5, 5, 14, 36),
-            P(4, 5, 16, 36),
-            P(5, 5, 20, 42),
-            P(5, 6, 24, 30),
+            P(3, 3, 4, 20),
+            P(4, 4, 8, 28),
+            P(4, 5, 14, 36),
+            P(5, 5, 18, 42),
+            P(5, 5, 20, 40),
             P(5, 5, 20, 44, parcels: 4),
             P(5, 6, 26, 54, parcels: 6),
-            P(6, 6, 30, 36),
-            P(6, 6, 32, 62, parcels: 6),
-            P(6, 6, 34, 44, parcels: 10),
+            P(5, 6, 26, 48),
+            P(6, 6, 30, 62, parcels: 6),
+            P(6, 6, 34, 46, parcels: 8),
             P(5, 5, 24, 52, covers: new[] { 0, 0, 1, 0, 0 }),
             P(5, 5, 28, 56, covers: new[] { 2, 0, 1, 0, 0 }),
-            P(7, 6, 38, 46),
-            P(5, 6, 26, 56, targets: new[] { 1, 0, 0, 0, 1 }),
+            P(7, 6, 38, 48),
+            P(5, 6, 24, 64, targets: new[] { 1, 0, 0, 0, 1 }),
             P(6, 6, 32, 64, parcels: 6, targets: new[] { 0, 1, 0, 0, 1, 0 }),
-            P(7, 7, 42, 50),
+            P(7, 7, 42, 52),
             P(6, 6, 34, 66, covers: new[] { 0, 1, 0, 0, 2, 0 }),
-            P(7, 7, 40, 48, parcels: 8, targets: new[] { 1, 0, 0, 1, 0, 0, 1 }),
+            P(7, 7, 40, 50, parcels: 8, targets: new[] { 1, 0, 0, 1, 0, 0, 1 }),
             P(5, 6, 26, 58, locks: new[] { 0, 0, 1, 0, 0 }),
             P(6, 6, 32, 66, parcels: 6, locks: new[] { 0, 1, 0, 0, 0, 0 }),
-            P(8, 7, 46, 56),
+            P(8, 7, 46, 58),
             P(6, 7, 38, 74, locks: new[] { 0, 0, 1, 0, 1, 0 }),
             P(5, 6, 28, 60, alarms: 1),
             P(6, 6, 32, 66, parcels: 4, alarms: 1),
-            P(7, 7, 42, 50, covers: new[] { 0, 0, 0, 1, 0, 0, 0 }, targets: new[] { 0, 1, 0, 0, 0, 1, 0 }),
+            P(7, 7, 42, 52, covers: new[] { 0, 0, 0, 1, 0, 0, 0 }, targets: new[] { 0, 1, 0, 0, 0, 1, 0 }),
             P(6, 7, 38, 74, alarms: 2),
             P(7, 7, 44, 82, locks: new[] { 0, 0, 0, 1, 0, 0, 0 }, alarms: 1),
-            P(8, 8, 52, 62, parcels: 12),
+            P(8, 8, 52, 64, parcels: 12),
             P(7, 8, 50, 90, parcels: 8, locks: new[] { 0, 0, 1, 0, 0, 0, 0 }, targets: new[] { 1, 0, 0, 0, 0, 0, 1 }),
-            P(8, 8, 56, 66, parcels: 8, covers: new[] { 0, 0, 1, 0, 0, 2, 0, 0 }, alarms: 1),
+            P(8, 8, 56, 74, parcels: 8, covers: new[] { 0, 0, 1, 0, 0, 2, 0, 0 }, alarms: 1),
         };
 
         /// <summary>棋盘用的裙子，顺序固定，关卡按关号错开取连续几款。</summary>
@@ -95,7 +94,7 @@ namespace DressSort
         static readonly Dictionary<int, LevelDef> cache = new Dictionary<int, LevelDef>();
         static GameDatabase cachedFor;
 
-        public static LevelDef Get(GameDatabase db, int index)
+        public static LevelDef Get(GameDatabase db, int index, WardrobeService wardrobe = null)
         {
             if (db == null || index < 1 || index > Count) return null;
             if (cachedFor != db)
@@ -103,7 +102,7 @@ namespace DressSort
                 cache.Clear();
                 cachedFor = db;
             }
-            if (cache.TryGetValue(index, out LevelDef level) && level != null)
+            if (wardrobe == null && cache.TryGetValue(index, out LevelDef level) && level != null)
                 return level;
 
             Plan plan = PlanFor(index);
@@ -123,17 +122,95 @@ namespace DressSort
             level.dustCovers = plan.covers != null ? new List<int>(plan.covers) : new List<int>();
             level.locks = plan.locks != null ? new List<int>(plan.locks) : new List<int>();
             level.targets = plan.targets != null ? new List<int>(plan.targets) : new List<int>();
-            level.palette = new List<ItemDef>();
-            int start = (index * 3) % DressOrder.Length;
-            for (int i = 0; i < plan.columns; i++)
-                level.palette.Add(db.Find(DressOrder[(start + i) % DressOrder.Length]));
+            level.palette = BuildPalette(db, index, plan.columns, wardrobe);
             level.mystery = db.mysteryItem;
             CraftCatalog.LevelReward reward = CraftCatalog.RewardFor(index);
             ItemDef item = reward.itemId != null ? db.Find(reward.itemId) : null;
             level.reward = reward.kind == CraftCatalog.Kind.Gift ? item : null;
             level.blueprint = reward.kind != CraftCatalog.Kind.Gift ? item : null;
-            cache[index] = level;
+            if (wardrobe == null)
+                cache[index] = level;
             return level;
+        }
+
+        /// <summary>
+        /// 前 10 关固定基础 8 色；第 11 关起将衣柜已解锁的棋盘可用裙子并入候选池，
+        /// 按色差贪心选取区分度最高的款式，既常玩常新又不撞色。
+        /// </summary>
+        static List<ItemDef> BuildPalette(GameDatabase db, int index, int columns, WardrobeService wardrobe)
+        {
+            var result = new List<ItemDef>(columns);
+            if (wardrobe == null || index <= 10)
+            {
+                int start = (index * 3) % DressOrder.Length;
+                for (int i = 0; i < columns; i++)
+                    result.Add(db.Find(DressOrder[(start + i) % DressOrder.Length]));
+                return result;
+            }
+
+            var pool = new List<ItemDef>();
+            var seen = new HashSet<string>();
+            for (int i = 0; i < DressOrder.Length; i++)
+            {
+                ItemDef baseDress = db.Find(DressOrder[i]);
+                if (baseDress != null && seen.Add(baseDress.id))
+                    pool.Add(baseDress);
+            }
+            for (int i = 0; i < db.items.Count; i++)
+            {
+                ItemDef candidate = db.items[i];
+                if (candidate == null || candidate.slot != ItemSlot.Dress || !candidate.boardEligible) continue;
+                if (candidate.id == "mystery" || !wardrobe.IsUnlocked(candidate)) continue;
+                if (seen.Add(candidate.id))
+                    pool.Add(candidate);
+            }
+
+            if (pool.Count <= DressOrder.Length)
+            {
+                int start = (index * 3) % DressOrder.Length;
+                for (int i = 0; i < columns; i++)
+                    result.Add(db.Find(DressOrder[(start + i) % DressOrder.Length]));
+                return result;
+            }
+
+            // 优先让新解锁的进阶裙子登场一两件，再按 RGB 色差挑足剩余列数
+            var rng = new System.Random(index * 131071 + pool.Count * 37);
+            int extraStart = DressOrder.Length + (index % (pool.Count - DressOrder.Length));
+            result.Add(pool[extraStart]);
+
+            while (result.Count < columns)
+            {
+                ItemDef best = null;
+                float bestDist = -1f;
+                int offset = rng.Next(pool.Count);
+                for (int i = 0; i < pool.Count; i++)
+                {
+                    ItemDef cand = pool[(offset + i) % pool.Count];
+                    if (result.Contains(cand)) continue;
+                    float minDist = float.MaxValue;
+                    for (int j = 0; j < result.Count; j++)
+                    {
+                        float d = ColorDist(cand.accent, result[j].accent);
+                        if (d < minDist) minDist = d;
+                    }
+                    if (minDist > bestDist)
+                    {
+                        bestDist = minDist;
+                        best = cand;
+                    }
+                }
+                if (best == null) break;
+                result.Add(best);
+            }
+            return result;
+        }
+
+        static float ColorDist(Color a, Color b)
+        {
+            float dr = a.r - b.r;
+            float dg = a.g - b.g;
+            float db = a.b - b.b;
+            return dr * dr * 0.35f + dg * dg * 0.45f + db * db * 0.20f;
         }
 
         /// <summary>机制第一次出现的那关给一句说明，其余关卡给通用提示。</summary>
@@ -141,19 +218,21 @@ namespace DressSort
         {
             if (def == null) return "";
             int i = def.index;
+            if (i == 1)
+                return "点高亮列：手里裙子插到最上，列底那件顶到手里";
             if (i == FirstWith(p => p.alarms > 0))
                 return "新机制：挂闹钟的裙子，数字归零前要把它顶出来";
             if (i == FirstWith(p => Any(p.locks)))
                 return "新机制：锁住的列先别急，顶出带钥匙的那件就能打开";
             if (i == FirstWith(p => Any(p.targets)))
-                return "新机制：列顶气泡里是哪款，这列就只能叠那款";
+                return "新机制：把气泡同款叠满这一列过关，中途可借放其它裙子";
             if (i == FirstWith(p => Any(p.covers)))
                 return "新机制：防尘罩里的列，叠好上面数字那么多列就会拉开";
             if (i == FirstWith(p => p.parcels > 0))
                 return "新机制：包裹落到最下面才会拆开";
             if (IsHard(def))
-                return "难关来了，卡了就用道具";
-            return "点一列，手里这件插到最上";
+                return "难关来了，善用临时挂钩和道具";
+            return "点一列，手里这件插到最上，列底那件顶出来";
         }
 
         public static bool IsHard(LevelDef def)
@@ -163,13 +242,11 @@ namespace DressSort
             return def.index % 10 == 0;
         }
 
-        /// <summary>前期穿插的紧步数关。新机制第一次出现的那关不放进来。</summary>
+        /// <summary>前期穿插的紧步数关，从第 10 关起开始加压。</summary>
         static bool EarlyHard(int index)
         {
             switch (index)
             {
-                case 5:
-                case 8:
                 case 10:
                 case 13:
                 case 16:

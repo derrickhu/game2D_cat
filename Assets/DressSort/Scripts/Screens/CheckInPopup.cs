@@ -58,44 +58,65 @@ namespace DressSort
                     dayLabels[i].color = isToday ? Color.white : labelIdle;
             }
 
-            SetCapsule(signButton, signLabel, done ? "明天再来" : "签到", done ? signDone : signReady, !done, !done);
-            RefreshDouble(w, done, today);
-        }
-
-        /// <summary>签完才出现。第一次第 7 天的头发图纸不翻倍。</summary>
-        void RefreshDouble(WardrobeService w, bool done, int today)
-        {
-            bool hair = done && w.PreviewCheckIn(today).blueprint;
-            bool show = done && !hair && !w.CheckInDoubledToday;
+            bool todayIsHair = w.PreviewCheckIn(today).blueprint;
+            bool showDouble = !todayIsHair && (!done || !w.CheckInDoubledToday);
             EnsureDouble();
-            if (doubleButton == null) return;
-            doubleButton.gameObject.SetActive(show);
-            doubleButton.interactable = show && !adBusy;
-            if (show)
+            RectTransform signRect = signButton != null ? signButton.transform as RectTransform : null;
+            float baseY = signRect != null ? signRect.anchoredPosition.y : -411f;
+
+            if (showDouble && doubleButton != null && signRect != null)
+            {
+                signRect.sizeDelta = new Vector2(332f, 124f);
+                signRect.anchoredPosition = new Vector2(-196f, baseY);
+                SetCapsule(signButton, signLabel, done ? "今日已签" : "普通签到", done ? signDone : signReady, !done, !done);
+
+                RectTransform dblRect = doubleButton.transform as RectTransform;
+                dblRect.sizeDelta = new Vector2(372f, 124f);
+                dblRect.anchoredPosition = new Vector2(180f, baseY);
+                AdButton.Apply(doubleButton, app.Database);
+                Text dblLabel = doubleButton.GetComponentInChildren<Text>();
+                if (dblLabel != null)
+                {
+                    dblLabel.text = done ? "补领双倍" : "双倍签到";
+                    dblLabel.fontStyle = FontStyle.Normal;
+                }
+                doubleButton.gameObject.SetActive(true);
+                doubleButton.interactable = !adBusy;
                 doubleButton.transform.SetAsLastSibling();
+            }
+            else
+            {
+                if (signRect != null)
+                {
+                    signRect.sizeDelta = new Vector2(440f, 134f);
+                    signRect.anchoredPosition = new Vector2(0f, baseY);
+                }
+                SetCapsule(signButton, signLabel, done ? "明天再来" : "签到领取", done ? signDone : signReady, !done, !done);
+                if (doubleButton != null)
+                    doubleButton.gameObject.SetActive(false);
+            }
         }
 
         void EnsureDouble()
         {
             if (doubleButton != null || signButton == null) return;
             RectTransform sign = signButton.transform as RectTransform;
-            doubleButton = UiKit.Button(sign.parent, "看广告 翻倍", sign.anchorMin,
-                sign.anchoredPosition + new Vector2(0f, -sign.sizeDelta.y * 0.5f - 64f),
-                new Vector2(sign.sizeDelta.x, 108f),
+            doubleButton = UiKit.Button(sign.parent, "双倍签到", sign.anchorMin,
+                new Vector2(180f, sign.anchoredPosition.y),
+                new Vector2(372f, 124f),
                 AdButton.Face(app.Database), Color.white, 32, OnDouble);
             RectTransform rect = doubleButton.transform as RectTransform;
             rect.anchorMax = sign.anchorMax;
             rect.pivot = sign.pivot;
             AdButton.Apply(doubleButton, app.Database);
-            Text label = doubleButton.GetComponentInChildren<Text>();
-            if (label != null)
-                label.fontStyle = FontStyle.Bold;
         }
 
         void OnDouble()
         {
-            if (adBusy || app.Wardrobe == null || !app.Wardrobe.CheckedInToday) return;
-            if (app.Wardrobe.CheckInDoubledToday || app.Wardrobe.PreviewCheckIn(app.Wardrobe.CheckInRun).blueprint)
+            if (adBusy || app.Wardrobe == null) return;
+            WardrobeService w = app.Wardrobe;
+            int previewDay = w.CheckedInToday ? w.CheckInRun : w.CheckInRun + 1;
+            if (w.CheckInDoubledToday || w.PreviewCheckIn(previewDay).blueprint)
             {
                 Sfx.Play(SfxId.Deny);
                 return;
@@ -108,6 +129,16 @@ namespace DressSort
             {
                 adBusy = false;
                 if (this == null || app == null || app.Wardrobe == null) return;
+                bool signedNow = false;
+                if (!app.Wardrobe.CheckedInToday)
+                {
+                    int signedDay = app.Wardrobe.CheckIn();
+                    if (signedDay > 0)
+                    {
+                        signedNow = true;
+                        Analytics.CheckIn(signedDay);
+                    }
+                }
                 if (!app.Wardrobe.DoubleCheckIn())
                 {
                     Refresh();
@@ -115,18 +146,22 @@ namespace DressSort
                 }
                 Analytics.AdShow(scene, WxBridge.CheckInAdUnitId);
                 Analytics.AdClose(scene, WxBridge.CheckInAdUnitId, true);
-                FlyGrant(app.Wardrobe.CheckInRun, app.Wardrobe.LastCheckIn);
+                WardrobeService.CheckInGrant grant = app.Wardrobe.LastCheckIn;
+                if (signedNow)
+                    grant.count *= 2;
+                FlyGrant(app.Wardrobe.CheckInRun, grant);
                 changed?.Invoke();
                 Refresh();
-                Toast("材料已翻倍");
-            }, () =>
+                Toast(signedNow ? "双倍签到成功！" : "材料已补发双倍！");
+            }, earlyClose =>
             {
                 adBusy = false;
                 if (this == null) return;
-                Analytics.AdError(scene, WxBridge.CheckInAdUnitId, "not_ended");
+                if (earlyClose) Analytics.AdClose(scene, WxBridge.CheckInAdUnitId, false);
+                else Analytics.AdError(scene, WxBridge.CheckInAdUnitId, "load_or_show_failed");
                 Sfx.Play(SfxId.Deny);
                 Refresh();
-                Toast("广告没看完");
+                Toast(earlyClose ? "看完视频可领双倍材料" : "广告暂未准备好");
             });
         }
 

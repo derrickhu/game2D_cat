@@ -45,14 +45,34 @@ namespace DressSort
         const int TagShift = 16;
         const int TagMask = 0xFFF << TagShift;
 
-        /// <summary>一步记录。Row 为 -1 是普通插列，否则是「交换」换走的那一格。</summary>
+        enum MoveOp
+        {
+            Shift,
+            SwapCell,
+            HookStore,
+            HookRetrieve,
+            HookSwap,
+            EjectOnly,
+            FillFromHook,
+        }
+
+        public enum PlayKind
+        {
+            Shift,
+            EjectToHand,
+            FillAndReturnHook,
+        }
+
+        /// <summary>一步记录。包含普通插列、交换道具及临时挂钩各子操作，均支持撤回。</summary>
         readonly struct Move
         {
+            public readonly MoveOp Op;
             public readonly int Column;
             public readonly int Row;
 
-            public Move(int column, int row)
+            public Move(MoveOp op, int column = -1, int row = -1)
             {
+                Op = op;
                 Column = column;
                 Row = row;
             }
@@ -81,6 +101,9 @@ namespace DressSort
         public int MysteryIndex => PaletteSize;
 
         public int Held { get; private set; } = Empty;
+        public int Hook { get; private set; } = Empty;
+        public bool HookUnlocked { get; private set; }
+        public PlayKind LastPlayKind { get; private set; } = PlayKind.Shift;
         public int Steps { get; private set; }
         public int MoveLimit { get; private set; }
 
@@ -135,6 +158,8 @@ namespace DressSort
             }
             Array.Copy(src.alarmDeadline, alarmDeadline, alarmDeadline.Length);
             Held = src.Held;
+            Hook = src.Hook;
+            HookUnlocked = src.HookUnlocked;
         }
 
         /// <summary>每列要先叠好几列才拉开防尘罩，0 表示没有罩。发牌前设。</summary>
@@ -252,6 +277,7 @@ namespace DressSort
                 unlocked[c] = !lockAtStart[c];
             }
             Held = held;
+            Hook = Empty;
             Steps = 0;
             history.Clear();
             settleHistory.Clear();
@@ -291,6 +317,41 @@ namespace DressSort
         {
             if (extra > 0)
                 MoveLimit += extra;
+        }
+
+        /// <summary>看广告解锁本局常驻临时挂钩。</summary>
+        public void UnlockHook()
+        {
+            HookUnlocked = true;
+        }
+
+        /// <summary>闹钟响了看广告复活：拆掉已响及即将响（<=3步）的闹钟，并补充步数。</summary>
+        public int DisarmAlarmsAndGrantMoves(int extraMoves)
+        {
+            int disarmed = 0;
+            for (int c = 0; c < ColumnCount; c++)
+            {
+                List<int> list = columns[c];
+                for (int r = 0; r < list.Count; r++)
+                {
+                    int alarm = (list[r] & AlarmMask) >> AlarmShift;
+                    if (alarm <= 0) continue;
+                    if (alarmDeadline[alarm] - Steps <= 3)
+                    {
+                        list[r] &= ~AlarmMask;
+                        alarmDeadline[alarm] = 0;
+                        disarmed++;
+                    }
+                }
+            }
+            if (extraMoves > 0)
+            {
+                if (Steps + extraMoves > MoveLimit)
+                    MoveLimit = Steps + extraMoves;
+                else
+                    MoveLimit += extraMoves;
+            }
+            return disarmed;
         }
 
         /// <summary>没排好的列里至少有两件不一样的衣服，才打得乱。</summary>
@@ -423,6 +484,7 @@ namespace DressSort
             }
             Array.Clear(alarmDeadline, 0, alarmDeadline.Length);
             Held = MysteryIndex;
+            Hook = Empty;
             recipe.Clear();
 
             var free = new List<int>();
@@ -639,21 +701,63 @@ namespace DressSort
                 columns[cells[i] / 1000][cells[i] % 1000] |= WrapBit;
         }
 
-        // ------------------------------------------------------------ 走子
+        // ------------------------------------------------------------ 走子与临时挂钩
 
         public bool CanPlay(int column) =>
             column >= 0 && column < ColumnCount
-            && Held != Empty
             && !OutOfMoves
             && !IsCovered(column)
             && !IsLocked(column)
             && !IsColumnSolved(column)
-            && !AlarmRang;
+            && !AlarmRang
+            && (Held != Empty || columns[column].Count > 0);
+
+        public bool CanUseHook =>
+            HookUnlocked
+            && !OutOfMoves
+            && !AlarmRang
+            && !IsWin()
+            && (Held != Empty || Hook != Empty);
+
+        /// <summary>
+        /// 点击已解锁的临时挂钩（不耗步数）：
+        /// 1. 挂钩空着：把手里这件挂上去（下一步点任意列只顶出列底）；
+        /// 2. 手里空着：把挂钩上这件取回手里；
+        /// 3. 两边都有：手里和挂钩直接互换，并触发自动沉底。
+        /// </summary>
+        public void UseHook()
+        {
+            if (!CanUseHook) return;
+            if (Hook == Empty && Held != Empty)
+            {
+                Hook = Held;
+                Held = Empty;
+                history.Push(new Move(MoveOp.HookStore));
+                settleHistory.Push(NoSettles);
+                ResetLast();
+                return;
+            }
+            if (Hook != Empty && Held == Empty)
+            {
+                Held = Hook;
+                Hook = Empty;
+                history.Push(new Move(MoveOp.HookRetrieve));
+                settleHistory.Push(SettleReady());
+                AfterMove();
+                return;
+            }
+            int tmp = Held;
+            Held = Hook;
+            Hook = tmp;
+            history.Push(new Move(MoveOp.HookSwap));
+            settleHistory.Push(SettleReady());
+            AfterMove();
+        }
 
         /// <summary>
         /// 一列只剩一件异款、手里又是这列的款时，把那件异款挪到列底，
         /// 这样下一步交换会直接把它顶出来。已经在列底则不必挪。
-        /// 还有包裹、罩着或锁着的列不挪，免得提前露底；专属列只为它认的款挪。
+        /// 还有包裹、罩着或锁着的列不挪，免得提前露底；专属列只为它认的款挪；未满列不挪。
         /// </summary>
         public bool TryAutoRotate(int column, out int oddIndex)
         {
@@ -663,7 +767,7 @@ namespace DressSort
             if (IsCovered(column) || IsLocked(column)) return false;
             if (target[column] != Empty && target[column] != Held) return false;
             List<int> list = columns[column];
-            if (list.Count < 2) return false;
+            if (list.Count < ColumnHeight || list.Count < 2) return false;
 
             int odd = -1;
             int matches = 0;
@@ -702,10 +806,50 @@ namespace DressSort
             return LastSettles;
         }
 
-        /// <summary>手里那件插到列顶，列底那件顶出来。新到手的那件若对上某列，异款立刻沉底。</summary>
+        /// <summary>
+        /// 点一列：
+        /// - 若手里刚挂上挂钩为空：直接顶出该列最下面那件到手里（该列少 1 件）；
+        /// - 若该列少 1 件且挂钩上有衣服：手里这件补进列顶凑满列高，挂钩上的衣服自动回到手里；
+        /// - 其余正常情况：手里那件插到列顶，列底那件顶出来。
+        /// </summary>
         public int Play(int column)
         {
             List<int> list = columns[column];
+            if (Held == Empty)
+            {
+                LastPlayKind = PlayKind.EjectToHand;
+                int bottom = list.Count - 1;
+                int ejected = list[bottom];
+                list.RemoveAt(bottom);
+                lastEjectedRaw = ejected;
+
+                Held = ejected & TypeMask;
+                Steps++;
+                LastAlarmOff = (ejected & AlarmMask) != 0;
+                LastUnlocked = (ejected & KeyBit) != 0 ? UnlockNext() : Array.Empty<int>();
+                history.Push(new Move(MoveOp.EjectOnly, column));
+                settleHistory.Push(SettleReady());
+                AfterMove();
+                return Held;
+            }
+
+            if (list.Count < ColumnHeight && Hook != Empty)
+            {
+                LastPlayKind = PlayKind.FillAndReturnHook;
+                list.Insert(0, Held);
+                lastEjectedRaw = Hook;
+                Held = Hook;
+                Hook = Empty;
+                Steps++;
+                LastAlarmOff = false;
+                LastUnlocked = Array.Empty<int>();
+                history.Push(new Move(MoveOp.FillFromHook, column));
+                settleHistory.Push(SettleReady());
+                AfterMove();
+                return Held;
+            }
+
+            LastPlayKind = PlayKind.Shift;
             list.Insert(0, Held);
 
             int last = list.Count - 1;
@@ -717,7 +861,7 @@ namespace DressSort
             Steps++;
             LastAlarmOff = (raw & AlarmMask) != 0;
             LastUnlocked = (raw & KeyBit) != 0 ? UnlockNext() : Array.Empty<int>();
-            history.Push(new Move(column, -1));
+            history.Push(new Move(MoveOp.Shift, column));
             settleHistory.Push(SettleReady());
             AfterMove();
             return Held;
@@ -753,7 +897,7 @@ namespace DressSort
             Held = taken;
             LastAlarmOff = false;
             LastUnlocked = Array.Empty<int>();
-            history.Push(new Move(column, row));
+            history.Push(new Move(MoveOp.SwapCell, column, row));
             settleHistory.Push(SettleReady());
             AfterMove();
             return taken;
@@ -771,20 +915,60 @@ namespace DressSort
             for (int i = settles.Length - 1; i >= 0; i--)
                 MoveBottomTo(columns[settles[i].Column], settles[i].FromIndex);
             ResetLast();
-            LastUndoWasSwap = move.Row >= 0;
-            if (LastUndoWasSwap)
+            LastUndoWasSwap = move.Op == MoveOp.SwapCell;
+            switch (move.Op)
             {
-                List<int> list = columns[move.Column];
-                int back = list[move.Row] & TypeMask;
-                list[move.Row] = Held;
-                Held = back;
-                Unwrap();
-                return back;
+                case MoveOp.SwapCell:
+                {
+                    List<int> list = columns[move.Column];
+                    int back = list[move.Row] & TypeMask;
+                    list[move.Row] = Held;
+                    Held = back;
+                    Unwrap();
+                    return back;
+                }
+                case MoveOp.HookStore:
+                    Held = Hook;
+                    Hook = Empty;
+                    Unwrap();
+                    return Held;
+                case MoveOp.HookRetrieve:
+                    Hook = Held;
+                    Held = Empty;
+                    Unwrap();
+                    return Held;
+                case MoveOp.HookSwap:
+                {
+                    int tmp = Held;
+                    Held = Hook;
+                    Hook = tmp;
+                    Unwrap();
+                    return Held;
+                }
+                case MoveOp.EjectOnly:
+                    columns[move.Column].Add(Held);
+                    Held = Empty;
+                    if (Steps > 0) Steps--;
+                    Unwrap();
+                    return Empty;
+                case MoveOp.FillFromHook:
+                {
+                    List<int> list = columns[move.Column];
+                    Hook = Held;
+                    Held = list[0] & TypeMask;
+                    list.RemoveAt(0);
+                    if (Steps > 0) Steps--;
+                    Unwrap();
+                    return Held;
+                }
+                default:
+                {
+                    int outgoing = ReverseMove(move.Column);
+                    if (Steps > 0) Steps--;
+                    Unwrap();
+                    return outgoing;
+                }
             }
-            int outgoing = ReverseMove(move.Column);
-            if (Steps > 0) Steps--;
-            Unwrap();
-            return outgoing;
         }
 
         void AfterMove()
@@ -880,7 +1064,7 @@ namespace DressSort
         /// </summary>
         public bool IsWin()
         {
-            if (Held != MysteryIndex) return false;
+            if (Held != MysteryIndex || Hook != Empty) return false;
             for (int c = 0; c < ColumnCount; c++)
             {
                 if (!IsColumnSolved(c)) return false;

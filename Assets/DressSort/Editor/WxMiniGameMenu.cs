@@ -17,6 +17,8 @@ namespace DressSort.EditorTools
         const string ConfigPath = "Assets/WX-WASM-SDK-V3/Editor/MiniGameConfig.asset";
         const string DefaultAppId = "wxd7e8bab5c9f43673";
         const string LegacyAppId = "wxad27f529c95e582c";
+        const string CompanyName = "Luckygua";
+        const string BundleId = "com.Luckygua.DressSort";
 
         [MenuItem("一裙又一裙/微信小游戏/接入 SDK", priority = 20)]
         public static void InstallSdk()
@@ -196,8 +198,19 @@ namespace DressSort.EditorTools
                 }
             }
 
-            PlayerSettings.companyName = "RosaGames";
-            PlayerSettings.productName = "一裙又一裙";
+            PlayerSettings.companyName = CompanyName;
+            PlayerSettings.productName = "DressSort";
+            PlayerSettings.applicationIdentifier = BundleId;
+            try
+            {
+                var mgGroup = (BuildTargetGroup)Enum.Parse(typeof(BuildTargetGroup), "MiniGame");
+                PlayerSettings.SetApplicationIdentifier(mgGroup, BundleId);
+            }
+            catch { }
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Standalone, BundleId);
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, BundleId);
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, BundleId);
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.WebGL, BundleId);
             PlayerSettings.defaultScreenWidth = ScreenFit.PreviewW;
             PlayerSettings.defaultScreenHeight = ScreenFit.PreviewH;
             PlayerSettings.defaultWebScreenWidth = ScreenFit.PreviewW;

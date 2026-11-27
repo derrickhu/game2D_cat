@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: wing_cocoa
   m_EditorClassIdentifier: 
   id: wing_cocoa
-  displayName: "\u53ef\u53ef\u5706\u70b9\u7ffc"
+  displayName: "\u53EF\u53EF\u5706\u70B9\u7FFC"
   slot: 1
   icon: {fileID: 21300000, guid: eca470969fbf4970bad94e73551b23e6, type: 3}
   worn: {fileID: 21300000, guid: 6ad0b548cfbf49ac87b977e9580663c6, type: 3}
   wornBack: {fileID: 0}
   boardEligible: 0
-  accent: {r: 0.55, g: 0.38, b: 0.28, a: 1}
+  accent: {r: 0.43529412, g: 0.8117647, b: 0.78431374, a: 1}
   unlockedFromStart: 0
   layeredWithHair: 0

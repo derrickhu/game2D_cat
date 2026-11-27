@@ -444,9 +444,9 @@ namespace DressSort
             Place(energyIcon.rectTransform, new Vector2(0f, 1f),
                 new Vector2(72f, -72f), new Vector2(64f, 64f));
 
-            Image plate = EnsureEnergyCountPlate();
+            Image plate = EnsureEnergyCountPlate(db);
             Place(plate.rectTransform, new Vector2(0f, 1f),
-                new Vector2(176f, -72f), new Vector2(132f, 44f));
+                new Vector2(182f, -72f), new Vector2(146f, 54f));
 
             if (energyLabel == null)
             {
@@ -459,16 +459,16 @@ namespace DressSort
             }
             if (energyLabel == null)
                 energyLabel = UiKit.Label(plate.transform, "Energy", "5/5", new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(124f, 40f), 34, Color.white);
+                    new Vector2(0f, 2f), new Vector2(132f, 44f), 32, Color.white);
             energyLabel.transform.SetParent(plate.transform, false);
-            energyLabel.fontSize = 34;
+            energyLabel.fontSize = 32;
             energyLabel.color = Color.white;
             energyLabel.alignment = TextAnchor.MiddleCenter;
             var outline = energyLabel.GetComponent<Outline>();
             if (outline != null)
                 outline.enabled = false;
             Place(energyLabel.rectTransform, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(124f, 40f));
+                new Vector2(0f, 2f), new Vector2(132f, 44f));
 
             if (energyPlus == null)
             {
@@ -476,21 +476,39 @@ namespace DressSort
                 if (plusT != null)
                     energyPlus = plusT.GetComponent<Button>();
             }
+            Sprite plusSprite = db != null && db.adBtn != null ? db.adBtn
+                : (db != null ? db.craftBtnMint : null);
             if (energyPlus == null)
             {
-                Image face = UiKit.Icon(transform, "EnergyPlus", UiKit.Circle, new Vector2(0f, 1f),
-                    new Vector2(276f, -72f), new Vector2(40f, 40f));
-                face.color = new Color32(0x6F, 0xC8, 0x5A, 0xFF);
+                Image face = UiKit.Slice(transform, "EnergyPlus", plusSprite, new Vector2(0f, 1f),
+                    new Vector2(292f, -72f), new Vector2(58f, 52f), Color.white);
                 face.raycastTarget = true;
-                UiKit.Label(face.transform, "Label", "+", new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(40f, 40f), 32, Color.white);
+                Text plusTxt = UiKit.Label(face.transform, "Label", "+", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 3f), new Vector2(48f, 44f), 34, TagInk);
+                plusTxt.fontStyle = FontStyle.Bold;
                 energyPlus = face.gameObject.AddComponent<Button>();
                 energyPlus.targetGraphic = face;
                 energyPlus.transition = Selectable.Transition.None;
             }
+            else
+            {
+                Image plusImg = energyPlus.GetComponent<Image>();
+                if (plusImg != null && plusSprite != null)
+                {
+                    plusImg.color = Color.white;
+                    UiKit.FitPill(plusImg, plusSprite, 52f);
+                }
+                Text plusTxt = energyPlus.GetComponentInChildren<Text>();
+                if (plusTxt != null)
+                {
+                    plusTxt.color = TagInk;
+                    plusTxt.fontStyle = FontStyle.Bold;
+                    plusTxt.rectTransform.anchoredPosition = new Vector2(0f, 3f);
+                }
+            }
             energyPlus.gameObject.SetActive(true);
             Place(energyPlus.transform as RectTransform, new Vector2(0f, 1f),
-                new Vector2(276f, -72f), new Vector2(40f, 40f));
+                new Vector2(292f, -72f), new Vector2(58f, 52f));
         }
 
         /// <summary>分享领道具先关掉。预制里如果还留着这颗按钮，直接藏掉。</summary>
@@ -506,16 +524,27 @@ namespace DressSort
                 shareButton.gameObject.SetActive(false);
         }
 
-        Image EnsureEnergyCountPlate()
+        Image EnsureEnergyCountPlate(GameDatabase db)
         {
             Transform plateT = transform.Find("EnergyCountPlate");
             Image plate = plateT != null ? plateT.GetComponent<Image>() : null;
+            Sprite chipSprite = db != null
+                ? (db.btnGameSteps != null ? db.btnGameSteps : db.dressupTabTrack)
+                : (UiKit.Skin != null ? UiKit.Skin.btnGameSteps : null);
             if (plate == null)
-                plate = UiKit.Slice(transform, "EnergyCountPlate", UiKit.SoftRect, new Vector2(0f, 1f),
-                    new Vector2(176f, -72f), new Vector2(132f, 44f), Palette.Ink);
-            plate.sprite = UiKit.SoftRect;
-            plate.type = Image.Type.Sliced;
-            plate.color = Palette.Ink;
+                plate = UiKit.Slice(transform, "EnergyCountPlate", chipSprite, new Vector2(0f, 1f),
+                    new Vector2(182f, -72f), new Vector2(146f, 54f), Color.white);
+            if (chipSprite != null)
+            {
+                plate.color = Color.white;
+                UiKit.FitPill(plate, chipSprite, 54f);
+            }
+            else
+            {
+                plate.sprite = UiKit.SoftRect;
+                plate.type = Image.Type.Sliced;
+                plate.color = Palette.Ink;
+            }
             plate.raycastTarget = false;
             plate.gameObject.SetActive(true);
             return plate;
@@ -533,6 +562,99 @@ namespace DressSort
             Transform found = transform.Find(child);
             if (found != null)
                 found.gameObject.SetActive(false);
+        }
+
+        public void SetSideBadge(string id, bool showDot, string countText = null)
+        {
+            if (sideButtons == null) return;
+            for (int i = 0; i < sideButtons.Length; i++)
+            {
+                HomeSideEntry entry = sideButtons[i];
+                if (entry == null || entry.id != id || entry.button == null) continue;
+                ApplyBadge(entry.button.transform, showDot, countText, new Vector2(58f, 58f));
+            }
+        }
+
+        public void SetDressBadge(bool showDot)
+        {
+            if (dressButton == null) return;
+            ApplyBadge(dressButton.transform, showDot, null, new Vector2(158f, 46f));
+        }
+
+        static void ApplyBadge(Transform host, bool showDot, string countText, Vector2 pos)
+        {
+            if (host == null) return;
+            Transform found = host.Find("RedDot");
+            bool visible = showDot || !string.IsNullOrEmpty(countText);
+            if (!visible)
+            {
+                if (found != null) found.gameObject.SetActive(false);
+                return;
+            }
+            Image dot = found != null ? found.GetComponent<Image>() : null;
+            Text txt;
+            if (dot == null)
+            {
+                dot = UiKit.Icon(host, "RedDot", null, new Vector2(0.5f, 0.5f),
+                    pos, new Vector2(40f, 40f));
+                dot.raycastTarget = false;
+                txt = UiKit.Label(dot.transform, "Count", "", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 3f), new Vector2(76f, 34f), 21, Color.white);
+                txt.fontStyle = FontStyle.Bold;
+                txt.raycastTarget = false;
+                var sh = txt.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(0.28f, 0.08f, 0.14f, 0.75f);
+                sh.effectDistance = new Vector2(0f, -2f);
+            }
+            else
+            {
+                txt = dot.transform.Find("Count")?.GetComponent<Text>();
+            }
+            bool hasText = !string.IsNullOrEmpty(countText);
+            Sprite pillSprite = UiKit.Skin != null ? UiKit.Skin.dressupSave : null;
+            Sprite dotSprite = UiKit.Skin != null ? UiKit.Skin.homeRedDot : null;
+            dot.rectTransform.anchoredPosition = pos;
+            if (hasText)
+            {
+                Vector2 sz = new Vector2(78f, 42f);
+                dot.rectTransform.sizeDelta = sz;
+                dot.preserveAspect = false;
+                if (pillSprite != null)
+                {
+                    dot.color = Color.white;
+                    UiKit.FitPill(dot, pillSprite, sz.y);
+                }
+                else
+                {
+                    dot.sprite = UiKit.Rounded;
+                    dot.type = Image.Type.Sliced;
+                    dot.color = new Color32(0xFF, 0x3B, 0x5C, 0xFF);
+                }
+            }
+            else
+            {
+                dot.rectTransform.sizeDelta = new Vector2(40f, 40f);
+                if (dotSprite != null)
+                {
+                    dot.sprite = dotSprite;
+                    dot.type = Image.Type.Simple;
+                    dot.preserveAspect = true;
+                    dot.color = Color.white;
+                }
+                else
+                {
+                    dot.sprite = UiKit.Circle;
+                    dot.type = Image.Type.Simple;
+                    dot.color = new Color32(0xFF, 0x3B, 0x5C, 0xFF);
+                }
+            }
+            if (txt != null)
+            {
+                txt.gameObject.SetActive(hasText);
+                if (hasText) txt.text = countText;
+            }
+            dot.gameObject.SetActive(true);
+            dot.transform.SetAsLastSibling();
         }
 
         public void ShowToast(string message)

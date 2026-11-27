@@ -395,6 +395,40 @@ namespace DressSort.EditorTools
             same2.SetLocks(new[] { 0, 1, 0, 0, 0, 0 });
             same2.Deal(40, 4242, 4, 2);
             sb.AppendLine("同一种子发同一盘：" + (Snapshot(same1) == Snapshot(same2) && same1.Verified ? "通过" : "失败"));
+
+            // 临时挂钩：暂存 -> 顶出列底 -> 互换 -> 补满列归位 -> 逐步撤回完全还原
+            var hookBoard = new SortBoard(3, 3, 3, 50);
+            hookBoard.Deal(6, 2026);
+            string hookOrigin = Snapshot(hookBoard);
+            hookBoard.UnlockHook();
+            hookBoard.UseHook(); // 存入挂钩，手里为空
+            bool stored = hookBoard.Held == SortBoard.Empty && hookBoard.Hook != SortBoard.Empty;
+            hookBoard.Play(0);   // 顶出第 0 列底部
+            bool ejected = hookBoard.Held != SortBoard.Empty && hookBoard.CountIn(0) == 2;
+            int prevHeld = hookBoard.Held;
+            int prevHook = hookBoard.Hook;
+            hookBoard.UseHook(); // 手里与挂钩互换
+            bool swapped = hookBoard.Held == prevHook && hookBoard.Hook == prevHeld;
+            hookBoard.Play(0);   // 补回第 0 列，挂钩归位到手里
+            bool refilled = hookBoard.CountIn(0) == 3 && hookBoard.Hook == SortBoard.Empty && hookBoard.Held == prevHeld;
+            hookBoard.Undo();
+            hookBoard.Undo();
+            hookBoard.Undo();
+            hookBoard.Undo();
+            bool hookUndone = Snapshot(hookBoard) == hookOrigin && hookBoard.Hook == SortBoard.Empty;
+            sb.AppendLine("临时挂钩暂存/互换/补列/撤回：" +
+                (stored && ejected && swapped && refilled && hookUndone ? "通过" : "失败"));
+
+            // 闹钟复活拆除
+            var reviveAlarm = new SortBoard(3, 3, 3, 10);
+            reviveAlarm.Load(new[] { new[] { 0, 1, 0 }, new[] { 1, 0, 1 }, new[] { 2, 2, 2 } }, 3);
+            reviveAlarm.PutAlarm(1, 2, 1);
+            reviveAlarm.Play(0);
+            bool rangBefore = reviveAlarm.AlarmRang;
+            int disarmed = reviveAlarm.DisarmAlarmsAndGrantMoves(5);
+            bool revivedAfter = !reviveAlarm.AlarmRang && disarmed == 1 && reviveAlarm.CanPlay(1);
+            sb.AppendLine("闹钟响后看广告拆除复活：" + (rangBefore && revivedAfter ? "通过" : "失败"));
+
             return sb.ToString();
         }
 

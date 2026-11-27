@@ -196,6 +196,7 @@ namespace DressSort
                 return;
             }
             Sfx.Play(SfxId.Craft);
+            Analytics.WorkshopCraft(item.id, item.slot.ToString());
             Refresh();
             DismissCelebrate();
             celebrate = CraftCelebrate.Show(root, item, app.Database, () => WearNow(item), DismissCelebrate);
@@ -264,10 +265,11 @@ namespace DressSort
             dim.raycastTarget = true;
             gmLayer = go;
 
-            Image board = UiKit.Icon(go.transform, "Board", UiKit.Rounded, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(960f, 1560f));
-            board.type = Image.Type.Sliced;
-            board.color = new Color(1f, 0.97f, 0.93f, 1f);
+            Sprite gmBoardSprite = app.Database != null && app.Database.socialBoardStar != null
+                ? app.Database.socialBoardStar : UiKit.Rounded;
+            Image board = UiKit.Slice(go.transform, "Board", gmBoardSprite, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(960f, 1580f),
+                app.Database != null && app.Database.socialBoardStar != null ? Color.white : new Color(1f, 0.97f, 0.93f, 1f));
             board.raycastTarget = true;
 
             UiKit.Label(board.transform, "Title", "发放", new Vector2(0.5f, 0.5f),

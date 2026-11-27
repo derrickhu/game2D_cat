@@ -139,9 +139,10 @@ namespace DressSort
             isBlueprint = reward == null && app.PendingNewPrint && level != null && level.blueprint != null;
             if (isBlueprint)
                 reward = level.blueprint;
-            // 只有直接送进衣柜的裙子才能试穿。图纸、材料、发型都改成回首页。
-            canTryOn = !app.GmPlay && !isBlueprint && reward != null && reward.slot == ItemSlot.Dress;
-            takeLabel.text = canTryOn ? "收下并试穿" : "回到首页";
+            // 直送的裙子、发型、翅膀都可立即收下并穿戴；新图纸可一键去工坊查看制作。
+            canTryOn = !app.GmPlay && !isBlueprint && reward != null;
+            bool canGoWorkshop = !app.GmPlay && isBlueprint && reward != null && app.Wardrobe.WorkshopOpen;
+            takeLabel.text = canTryOn ? "收下并试穿" : canGoWorkshop ? "去工坊看看" : "回到首页";
             LevelDef next = app.GmPlay
                 ? (level != null ? app.LevelAt(level.index + 1) : null)
                 : app.NextLevel;
@@ -683,13 +684,15 @@ namespace DressSort
                 if (hintLabel != null)
                     hintLabel.text = "材料已翻倍";
                 StartCoroutine(PlayDouble());
-            }, () =>
+            }, earlyClose =>
             {
                 matAdBusy = false;
                 doubleButton.interactable = true;
+                if (earlyClose) Analytics.AdClose(scene, WxBridge.RewardAdUnitId, false);
+                else Analytics.AdError(scene, WxBridge.RewardAdUnitId, "load_or_show_failed");
                 Sfx.Play(SfxId.Deny);
                 if (hintLabel != null)
-                    StartCoroutine(FlashHint(hintLabel.text, "广告没看完"));
+                    StartCoroutine(FlashHint(hintLabel.text, earlyClose ? "广告没看完" : "广告暂未准备好"));
             });
         }
 
@@ -787,6 +790,13 @@ namespace DressSort
             {
                 app.Wardrobe.Equip(reward);
                 app.Show(ScreenId.DressUp);
+                return;
+            }
+            if (!app.GmPlay && isBlueprint && reward != null && app.Wardrobe.WorkshopOpen)
+            {
+                app.PendingPrintSlot = reward.slot;
+                app.OpenPrintTab = true;
+                app.Show(ScreenId.Workshop);
                 return;
             }
             app.Show(ScreenId.Home);

@@ -163,6 +163,7 @@ namespace DressSort
                 return;
             }
             TaskCatalog.Reward reward = TaskCatalog.Track[index];
+            Analytics.QuestClaim(index, reward.level);
             FlyReward(index, reward);
             if (reward.items != null)
             {

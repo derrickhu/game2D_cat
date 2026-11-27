@@ -75,6 +75,7 @@ namespace DressSort.EditorTools
             database.gameKey = Load("Ui/Game/key");
             database.gameAlarm = Load("Ui/Game/alarm");
             database.gameBubble = Load("Ui/Game/bubble");
+            database.gameGuidePointer = Load("Ui/Game/guide_pointer");
             database.dressupPanel = Load("Ui/DressUp/wardrobe_panel");
             database.dressupSave = Load("Ui/DressUp/btn_save");
             database.dressupTabOn = Load("Ui/DressUp/tab_on");

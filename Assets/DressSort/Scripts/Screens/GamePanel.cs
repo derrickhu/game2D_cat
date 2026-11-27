@@ -12,11 +12,14 @@ namespace DressSort
         SortBoard logic;
         LevelDef level;
 
+        const int MaxStepsAds = 2;
+
         int shufflesLeft;
         int swapsLeft;
         int shuffleSerial;
         int dealSerial;
-        bool stepsAdUsed;
+        int stepsAdCount;
+        bool alarmAdUsed;
         bool toolAdBusy;
         bool failOpen;
         bool failShown;
@@ -60,8 +63,10 @@ namespace DressSort
             }
             hud.EnsureClear(app.Database);
             hud.EnsureStepsAd(app.Database);
+            hud.EnsureHook(app.Database);
             EnsureFailReady();
             Sfx.BindClick(hud.stepsAdButton, OnStepsAd);
+            Sfx.BindSilent(hud.hookButton, OnHookClicked);
             hud.Wire(OnSwap, OnUndo, OnShuffle,
                 () => { CancelSwap(); CloseFail(); hud.ShowPause(true); },
                 () => hud.ShowPause(false),
@@ -102,7 +107,8 @@ namespace DressSort
                 return;
             }
             TrackLevelStart();
-            stepsAdUsed = false;
+            stepsAdCount = 0;
+            alarmAdUsed = false;
             shuffleSerial = 0;
             Deal(level.seed, true);
         }
@@ -220,6 +226,12 @@ namespace DressSort
             }
             else if (logic.LastOpened.Length > 0)
                 hud.ShowToast("防尘罩拉开了");
+            else if (level != null && level.index == 1 && logic.Steps == 1)
+                hud.ShowToast("看！列底那件顶到手里啦，继续把同款叠满整列", true);
+            else if (logic.LastPlayKind == SortBoard.PlayKind.EjectToHand)
+                hud.ShowToast("已取出列底裙子，随时可点挂钩互换");
+            else if (logic.LastPlayKind == SortBoard.PlayKind.FillAndReturnHook)
+                hud.ShowToast("补齐这一列，挂钩上的衣服回手里啦");
 
             if (logic.IsWin())
             {
@@ -283,13 +295,21 @@ namespace DressSort
             {
                 if (first)
                     Sfx.PlaySting(SfxId.Alarm);
-                hud.ShowFail("闹钟响了", "重新开始，或者回到首页", false);
+                bool canReviveAlarm = !alarmAdUsed;
+                hud.SetFailAdCaption("拆掉闹钟 +5步");
+                hud.ShowFail("闹钟响了",
+                    canReviveAlarm ? "看广告拆掉闹钟，再加 5 步继续" : "重新开始，或者回到首页",
+                    canReviveAlarm);
                 return;
             }
             if (first)
                 Sfx.PlaySting(SfxId.Stuck);
-            bool ad = !stepsAdUsed;
-            hud.ShowFail("步数用完了", ad ? "看广告，再加 5 步" : "这关不能再加步了", ad);
+            bool ad = stepsAdCount < MaxStepsAds;
+            int grant = NextStepsGrant;
+            hud.SetFailAdCaption("看广告 +" + grant + "步");
+            hud.ShowFail("步数用完了",
+                ad ? "看广告，再加 " + grant + " 步继续" : "这关加步次数已用完",
+                ad);
         }
 
         void CloseFail()
@@ -541,42 +561,130 @@ namespace DressSort
             StartCoroutine(SwapRoutine(column, row));
         }
 
+        int NextStepsGrant => stepsAdCount == 0 ? 5 : 8;
+
+        void OnHookClicked()
+        {
+            if (board == null || board.Busy || logic == null || clearing || finished || logic.IsWin() || logic.AlarmRang) return;
+            CancelSwap();
+            if (!logic.HookUnlocked)
+            {
+                if (toolAdBusy) return;
+                int ticket = dealSerial;
+                toolAdBusy = true;
+                const string scene = "temp_hook";
+                Analytics.AdRequest(scene, WxBridge.ToolAdUnitId);
+                WxBridge.ShowRewarded(WxBridge.ToolAdUnitId, () =>
+                {
+                    toolAdBusy = false;
+                    if (ticket != dealSerial || logic == null || hud == null) return;
+                    logic.UnlockHook();
+                    Analytics.AdShow(scene, WxBridge.ToolAdUnitId);
+                    Analytics.AdClose(scene, WxBridge.ToolAdUnitId, true);
+                    Sfx.Play(SfxId.Unlock);
+                    if (fx != null && hud.hookSlot != null)
+                        fx.Sparkles(hud.hookSlot.position, 8, 360f, 48f);
+                    UpdateHud();
+                    if (logic.CanUseHook && !board.Busy)
+                        StartCoroutine(HookUseRoutine(true));
+                    else
+                        hud.ShowToast("本局临时挂钩已解锁！随时暂存或互换");
+                }, earlyClose =>
+                {
+                    toolAdBusy = false;
+                    if (ticket != dealSerial || hud == null) return;
+                    if (earlyClose) Analytics.AdClose(scene, WxBridge.ToolAdUnitId, false);
+                    else Analytics.AdError(scene, WxBridge.ToolAdUnitId, "load_or_show_failed");
+                    Sfx.Play(SfxId.Deny);
+                    hud.ShowToast(earlyClose ? "看完视频即可解锁本局挂钩" : "广告暂未准备好，稍后再试");
+                });
+                return;
+            }
+
+            if (!logic.CanUseHook)
+            {
+                Sfx.Play(SfxId.Deny);
+                return;
+            }
+            StartCoroutine(HookUseRoutine(false));
+        }
+
+        IEnumerator HookUseRoutine(bool justUnlocked)
+        {
+            bool wasEmptyHook = logic.Hook == SortBoard.Empty;
+            bool wasEmptyHand = logic.Held == SortBoard.Empty;
+            yield return board.PlayHook();
+            UpdateHud();
+            if (justUnlocked && wasEmptyHook)
+                hud.ShowToast("挂钩已解锁并暂存！点任意一列取出列底那件");
+            else if (wasEmptyHook)
+                hud.ShowToast("已挂上临时挂钩，点任意一列取出列底那件");
+            else if (wasEmptyHand)
+                hud.ShowToast("已从挂钩取回手里");
+            else
+                hud.ShowToast("已与临时挂钩互换（不耗步数）");
+
+            if (logic.IsWin())
+            {
+                finished = true;
+                hud.ShowToast("");
+                yield return board.Finale("整理完成！");
+                Complete();
+            }
+        }
+
         void OnStepsAd()
         {
-            if (stepsAdUsed || toolAdBusy || logic == null || clearing) return;
-            if (logic.IsWin() || logic.AlarmRang) return;
-            if (logic.MoveLimit - logic.Steps > 5) return;
+            if (toolAdBusy || logic == null || clearing || logic.IsWin()) return;
+            bool isAlarm = logic.AlarmRang;
+            if (isAlarm && alarmAdUsed) return;
+            if (!isAlarm && (stepsAdCount >= MaxStepsAds || logic.MoveLimit - logic.Steps > 5)) return;
+
             int ticket = dealSerial;
+            int grant = isAlarm ? 5 : NextStepsGrant;
             toolAdBusy = true;
             if (hud != null && hud.failAdButton != null)
                 hud.failAdButton.interactable = false;
-            const string scene = "steps";
+            string scene = isAlarm ? "alarm_revive" : "steps";
             Analytics.AdRequest(scene, WxBridge.ToolAdUnitId);
             WxBridge.ShowRewarded(WxBridge.ToolAdUnitId, () =>
             {
                 toolAdBusy = false;
                 if (ticket != dealSerial || logic == null || hud == null) return;
-                stepsAdUsed = true;
-                logic.GrantMoves(5);
-                FlySteps();
+                if (isAlarm)
+                {
+                    alarmAdUsed = true;
+                    logic.DisarmAlarmsAndGrantMoves(grant);
+                    Sfx.Play(SfxId.AlarmOff);
+                    board.Refresh();
+                    hud.ShowToast("闹钟已拆除，再加 " + grant + " 步！");
+                }
+                else
+                {
+                    stepsAdCount++;
+                    logic.GrantMoves(grant);
+                }
+                FlySteps(grant);
                 CloseFail();
                 if (!logic.OutOfMoves && !logic.IsWin() && !logic.AlarmRang)
                     finished = false;
                 Analytics.AdShow(scene, WxBridge.ToolAdUnitId);
                 Analytics.AdClose(scene, WxBridge.ToolAdUnitId, true);
                 UpdateHud();
-            }, () =>
+            }, earlyClose =>
             {
                 toolAdBusy = false;
                 if (ticket != dealSerial || hud == null) return;
                 if (hud.failAdButton != null)
                     hud.failAdButton.interactable = true;
-                Analytics.AdError(scene, WxBridge.ToolAdUnitId, "not_ended");
+                if (earlyClose) Analytics.AdClose(scene, WxBridge.ToolAdUnitId, false);
+                else Analytics.AdError(scene, WxBridge.ToolAdUnitId, "load_or_show_failed");
                 Sfx.Play(SfxId.Deny);
+                string msg = earlyClose ? "广告没看完" : "广告暂未准备好";
                 if (failOpen)
-                    hud.ShowFail("步数用完了", "广告没看完", true);
+                    hud.ShowFail(isAlarm ? "闹钟响了" : "步数用完了", msg, true);
                 else
-                    hud.ShowToast("广告没看完");
+                    hud.ShowToast(msg);
             });
         }
 
@@ -611,16 +719,17 @@ namespace DressSort
                 }
                 if (!board.Busy)
                     DoShuffle();
-            }, () =>
+            }, earlyClose =>
             {
                 toolAdBusy = false;
-                Analytics.AdError(scene, WxBridge.ToolAdUnitId, "not_ended");
+                if (earlyClose) Analytics.AdClose(scene, WxBridge.ToolAdUnitId, false);
+                else Analytics.AdError(scene, WxBridge.ToolAdUnitId, "load_or_show_failed");
                 Sfx.Play(SfxId.Deny);
-                hud.ShowToast("广告没看完");
+                hud.ShowToast(earlyClose ? "广告没看完" : "广告暂未准备好");
             });
         }
 
-        void FlySteps()
+        void FlySteps(int count = 5)
         {
             if (hud == null) return;
             Button from = hud.failAdButton != null && hud.failAdButton.gameObject.activeInHierarchy
@@ -631,7 +740,7 @@ namespace DressSort
             Vector3 aim = hud.stepsPlate != null ? hud.stepsPlate.transform.position : world;
             RewardFly.Play(hud, new[]
             {
-                new RewardFly.Bit { sprite = sprite, count = 5, world = world, aimed = true, aim = aim },
+                new RewardFly.Bit { sprite = sprite, count = count, world = world, aimed = true, aim = aim },
             }, app.Database);
         }
 
@@ -676,7 +785,8 @@ namespace DressSort
                     Analytics.LevelFail(logic.AlarmRang ? "alarm" : "out_of_moves", LevelProgress());
             }
             TrackLevelStart();
-            stepsAdUsed = false;
+            stepsAdCount = 0;
+            alarmAdUsed = false;
             shuffleSerial = 0;
             Deal(level.seed);
             Sfx.Play(SfxId.Shuffle);
@@ -685,15 +795,44 @@ namespace DressSort
 
         void UpdateHud(bool animate = true)
         {
-            if (hud == null || level == null) return;
+            if (hud == null || level == null || logic == null) return;
             if (hud.levelLabel != null)
                 hud.levelLabel.text = (app.GmPlay ? "GM 第 " : "第 ") + level.index + " 关";
             int left = Mathf.Max(0, logic.MoveLimit - logic.Steps);
             hud.SetSteps(left, animate && Application.isPlaying);
             hud.SetCounts(swapsLeft, shufflesLeft);
-            bool offerSteps = !failOpen && !stepsAdUsed && left > 0 && left <= 5
+            hud.PaintHook(app.Database, logic.HookUnlocked, logic.Hook != SortBoard.Empty, logic.Held == SortBoard.Empty);
+            bool offerSteps = !failOpen && stepsAdCount < MaxStepsAds && left > 0 && left <= 5
                 && !logic.IsWin() && !logic.AlarmRang;
+            if (offerSteps)
+                hud.SetStepsAdCaption("看广告 +" + NextStepsGrant + "步");
             hud.SetStepsAd(offerSteps);
+            if (board != null)
+                board.ConfigureHints(PickGuideColumn(), level.index <= 3);
+        }
+
+        int PickGuideColumn()
+        {
+            if (level == null || logic == null || level.index != 1 || logic.Steps >= 2 || logic.IsWin())
+                return -1;
+            if (logic.Steps == 0 && logic.Recipe != null && logic.Recipe.Count > 0 && logic.CanPlay(logic.Recipe[0]))
+                return logic.Recipe[0];
+            int held = logic.Held;
+            if (held >= 0 && held != logic.MysteryIndex)
+            {
+                for (int c = 0; c < logic.ColumnCount; c++)
+                {
+                    if (!logic.CanPlay(c)) continue;
+                    var col = logic.Column(c);
+                    if (col.Count > 0 && col[0] == held)
+                        return c;
+                }
+            }
+            for (int c = 0; c < logic.ColumnCount; c++)
+            {
+                if (logic.CanPlay(c)) return c;
+            }
+            return -1;
         }
 
         void SyncTools()
@@ -706,9 +845,9 @@ namespace DressSort
 
         string StuckText()
         {
-            return stepsAdUsed
+            return stepsAdCount >= MaxStepsAds
                 ? "步数用完了，撤回或者重新开始"
-                : "步数用完了，点步数下的广告加 5 步";
+                : "步数用完了，点步数下的广告加 " + NextStepsGrant + " 步";
         }
 
         void TrackLevelStart()

@@ -58,6 +58,7 @@ namespace DressSort
 
         RectTransform root;
         RectTransform holdRoot;
+        RectTransform hookRoot;
         readonly List<RectTransform> laneRoots = new List<RectTransform>();
         readonly List<List<Image>> laneItems = new List<List<Image>>();
         readonly List<Image> laneWashes = new List<Image>();
@@ -65,6 +66,11 @@ namespace DressSort
         readonly List<List<Image>> laneSparkles = new List<List<Image>>();
         float sparkleClock;
         Image heldItem;
+        Image hookItem;
+        RectTransform guideTag;
+        Text guideText;
+        int guideColumn = -1;
+        bool verboseEjectHint;
 
         readonly List<Image> laneBacks = new List<Image>();
         readonly List<LaneTap> laneTaps = new List<LaneTap>();
@@ -219,6 +225,11 @@ namespace DressSort
             }
             UiKit.Discard(heldItem);
             heldItem = null;
+            UiKit.Discard(hookItem);
+            hookItem = null;
+            UiKit.Discard(guideTag);
+            guideTag = null;
+            guideText = null;
             for (int i = laneWashes.Count - 1; i >= 0; i--)
                 UiKit.Discard(laneWashes[i]);
             for (int i = laneChecks.Count - 1; i >= 0; i--)
@@ -319,7 +330,16 @@ namespace DressSort
             holdRoot = hud != null && hud.holdSlot != null ? hud.holdSlot : holdRoot;
             if (holdRoot == null)
                 holdRoot = UiKit.Rect(root, "Hold", new Vector2(0.5f, 0f),
-                    new Vector2(0f, 400f), new Vector2(200f, 200f));
+                    new Vector2(-56f, 400f), new Vector2(200f, 200f));
+            hookRoot = hud != null && hud.hookSlot != null ? hud.hookSlot : null;
+        }
+
+        public void ConfigureHints(int guideCol, bool showVerboseEject)
+        {
+            guideColumn = guideCol;
+            verboseEjectHint = showVerboseEject;
+            SnapBottomHints();
+            SnapGuide();
         }
 
         /// <summary>防尘罩盖住整列，吊牌上写还差几列。不点它，点击照样落到下面的列热区。</summary>
@@ -771,17 +791,135 @@ namespace DressSort
 
             UiKit.Discard(heldItem);
             heldItem = null;
+            UiKit.Discard(hookItem);
+            hookItem = null;
             if (board.Held != SortBoard.Empty)
             {
                 heldItem = SpawnItem(holdRoot, board.Held, layout.itemSize * 1.15f);
                 PlaceHold(heldItem.rectTransform);
             }
+            if (board.Hook != SortBoard.Empty && hookRoot != null)
+            {
+                hookItem = SpawnHookItem(board.Hook);
+            }
 
             SnapParcels(false);
             SnapBadges();
+            SnapBottomHints();
             SnapSolvedChrome();
             SnapCovers();
             SnapLocks();
+            SnapGuide();
+        }
+
+        Image SpawnHookItem(int type)
+        {
+            if (hookRoot == null) return null;
+            Image item = SpawnItem(hookRoot, type, 122f);
+            RectTransform rt = item.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 16f);
+            if (hud != null && hud.hookAdPill != null)
+                hud.hookAdPill.transform.SetAsLastSibling();
+            return item;
+        }
+
+        /// <summary>每列最下面那件挂一个轻巧的「顶出」小角标，新手一眼看清点这列会换哪件出来。</summary>
+        void SnapBottomHints()
+        {
+            if (board == null) return;
+            for (int c = 0; c < laneItems.Count; c++)
+            {
+                List<Image> views = laneItems[c];
+                bool showCol = !board.IsColumnSolved(c) && !board.IsCovered(c) && !board.IsLocked(c) && views.Count > 0;
+                for (int r = 0; r < views.Count; r++)
+                {
+                    Image view = views[r];
+                    if (view == null) continue;
+                    SetBottomHint(view, showCol && r == views.Count - 1);
+                }
+            }
+            if (heldItem != null) SetBottomHint(heldItem, false);
+            if (hookItem != null) SetBottomHint(hookItem, false);
+        }
+
+        void SetBottomHint(Image view, bool on)
+        {
+            Transform found = view.transform.Find("NextOut");
+            // 仅在前 2 关新手引导阶段展示底部「顶出」小铭牌，常规关卡保持裙摆干净不遮挡
+            if (!on || !verboseEjectHint)
+            {
+                if (found != null) found.gameObject.SetActive(false);
+                return;
+            }
+            Image pill = found != null ? found.GetComponent<Image>() : null;
+            Text txt;
+            Sprite plate = UiKit.Skin != null
+                ? (UiKit.Skin.rewardPlate != null ? UiKit.Skin.rewardPlate : UiKit.Skin.dressupBtnCream)
+                : null;
+            if (pill == null)
+            {
+                pill = UiKit.Slice(view.transform, "NextOut", plate, new Vector2(0.5f, 0f),
+                    new Vector2(0f, 4f), new Vector2(98f, 36f), Color.white);
+                pill.raycastTarget = false;
+                txt = UiKit.Label(pill.transform, "Text", "↓顶出", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 2f), new Vector2(90f, 30f), 19, new Color32(0x4A, 0x26, 0x2C, 0xFF));
+                txt.raycastTarget = false;
+            }
+            else
+            {
+                txt = pill.transform.Find("Text")?.GetComponent<Text>();
+                if (plate != null) UiKit.FitPill(pill, plate, 36f);
+            }
+            pill.gameObject.SetActive(true);
+            pill.rectTransform.sizeDelta = new Vector2(98f, 36f);
+            pill.rectTransform.anchoredPosition = new Vector2(0f, 4f);
+            if (txt != null)
+            {
+                txt.text = "↓顶出";
+                txt.fontSize = 18;
+            }
+        }
+
+        void SnapGuide()
+        {
+            if (board == null || guideColumn < 0 || guideColumn >= board.ColumnCount || board.IsWin())
+            {
+                if (guideTag != null) guideTag.gameObject.SetActive(false);
+                return;
+            }
+            Sprite bubble = UiKit.Skin != null ? UiKit.Skin.gameGuidePointer : null;
+            if (guideTag == null)
+            {
+                Image pill;
+                if (bubble != null)
+                {
+                    pill = UiKit.Icon(root, "GuidePointer", bubble, new Vector2(0.5f, 1f),
+                        Vector2.zero, new Vector2(206f, 88f));
+                    pill.preserveAspect = true;
+                }
+                else
+                {
+                    Sprite fallback = UiKit.Skin != null ? UiKit.Skin.dressupBtnPeach : null;
+                    pill = UiKit.Slice(root, "GuidePointer", fallback, new Vector2(0.5f, 1f),
+                        Vector2.zero, new Vector2(196f, 64f), Color.white);
+                }
+                pill.raycastTarget = false;
+                guideTag = pill.rectTransform;
+                guideText = UiKit.Label(guideTag, "Text", "点这列", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, bubble != null ? 9f : 2f), new Vector2(180f, 52f), 29, Color.white);
+                var sh = guideText.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color32(0x4A, 0x18, 0x28, 0xCC);
+                sh.effectDistance = new Vector2(0f, -2.5f);
+            }
+            Image hanger = hud != null ? hud.Hanger(guideColumn) : null;
+            float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(guideColumn);
+            float y = hanger != null ? hanger.rectTransform.anchoredPosition.y - 32f : -GameHud.RodFromTop - 32f;
+            guideTag.gameObject.SetActive(true);
+            guideTag.anchoredPosition = new Vector2(x, y);
+            guideTag.SetAsLastSibling();
         }
 
         void PlaceOnBoard(RectTransform rect, Vector2 position)
@@ -848,6 +986,19 @@ namespace DressSort
         {
             UpdatePress();
             UpdateIdleHeld();
+            if (guideTag != null && guideTag.gameObject.activeSelf && guideColumn >= 0 && guideColumn < board.ColumnCount)
+            {
+                Image hanger = hud != null ? hud.Hanger(guideColumn) : null;
+                float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(guideColumn);
+                float baseY = hanger != null ? hanger.rectTransform.anchoredPosition.y - 32f : -GameHud.RodFromTop - 32f;
+                float bob = Mathf.Sin(Time.time * 6.2f) * 8f;
+                guideTag.anchoredPosition = new Vector2(x, baseY + bob);
+                if (guideColumn < laneBacks.Count && laneBacks[guideColumn] != null && !pickMode && pressedColumn != guideColumn)
+                {
+                    float glow = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.0f);
+                    laneBacks[guideColumn].color = Color.Lerp(LaneIdle, new Color(1f, 0.94f, 0.68f, 0.82f), glow * 0.7f);
+                }
+            }
             if (laneSparkles.Count == 0) return;
             sparkleClock += Time.deltaTime;
             for (int c = 0; c < laneSparkles.Count; c++)
@@ -1089,6 +1240,191 @@ namespace DressSort
             StopDeny();
             Busy = true;
 
+            Vector2 itemSize = new Vector2(layout.itemSize, layout.itemSize);
+            Vector2 holdSize = itemSize * 1.15f;
+            List<Image> views = laneItems[column];
+
+            // 子分支 1：刚把衣服挂上挂钩、手里为空，点列只把列底那件顶到手里
+            if (board.Held == SortBoard.Empty)
+            {
+                if (views.Count == 0)
+                {
+                    Busy = false;
+                    yield break;
+                }
+                Sfx.Play(SfxId.Whoosh);
+                moveCount++;
+                Image ejected = views[views.Count - 1];
+                views.RemoveAt(views.Count - 1);
+                SetBottomHint(ejected, false);
+                board.Play(column);
+
+                ejected.rectTransform.SetParent(holdRoot, true);
+                ejected.rectTransform.SetAsLastSibling();
+                Vector3 w = ejected.rectTransform.position;
+                ejected.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                ejected.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                ejected.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                ejected.rectTransform.position = w;
+                ejected.rectTransform.sizeDelta = itemSize;
+                RectTransform ejRect = ejected.rectTransform;
+                yield return RunMotions(new List<Motion>
+                {
+                    new Motion
+                    {
+                        rect = ejRect,
+                        from = ejRect.anchoredPosition,
+                        to = Vector2.zero,
+                        sizeFrom = itemSize,
+                        sizeTo = holdSize,
+                        duration = 0.28f,
+                        arc = -34f,
+                        scale = true,
+                        ease = EaseKind.OutCubic,
+                        spin = -360f,
+                        stretch = true,
+                        trail = true,
+                        landAt = 0.82f,
+                        onLand = () =>
+                        {
+                            Sfx.Play(SfxId.Drop);
+                            Squish(ejRect, 0.26f, 0.36f);
+                        },
+                    },
+                });
+                idleClock = 0f;
+                heldItem = ejected;
+                if (board.LastSettles != null && board.LastSettles.Length > 0)
+                {
+                    yield return PulseHold();
+                    yield return AnimateReadySettles();
+                }
+                SnapParcels(true);
+                SnapBadges();
+                SnapBottomHints();
+                yield return OpenLocks();
+                yield return OpenCovers();
+                SnapSolvedChrome();
+                SnapCovers();
+                SnapLocks();
+                SnapGuide();
+                Busy = false;
+                yield break;
+            }
+
+            // 子分支 2：点的是少 1 件的列，手里补进列顶凑满，同时挂钩上的那件飞回手里
+            if (views.Count < board.ColumnHeight && board.Hook != SortBoard.Empty)
+            {
+                Image fillIn = heldItem;
+                if (fillIn == null)
+                {
+                    Busy = false;
+                    yield break;
+                }
+                Sfx.Play(SfxId.Lift);
+                Sfx.Play(SfxId.Whoosh);
+                heldItem = null;
+                moveCount++;
+
+                Vector3 fillWorld = fillIn.rectTransform.position;
+                fillIn.rectTransform.SetParent(laneRoots[column].parent, false);
+                PlaceOnBoard(fillIn.rectTransform, SlotPosition(column, 0));
+                fillIn.rectTransform.position = fillWorld;
+                fillIn.rectTransform.sizeDelta = holdSize;
+                views.Insert(0, fillIn);
+                ApplySiblingOrder(column);
+                fillIn.rectTransform.SetAsLastSibling();
+
+                Image fromHook = hookItem;
+                hookItem = null;
+                if (fromHook == null)
+                    fromHook = SpawnItem(holdRoot, board.Hook, 122f);
+
+                board.Play(column);
+
+                var fillMotions = new List<Motion>();
+                Vector2 topSlot = SlotPosition(column, 0);
+                RectTransform fillRect = fillIn.rectTransform;
+                fillMotions.Add(new Motion
+                {
+                    rect = fillRect,
+                    from = fillRect.anchoredPosition,
+                    to = topSlot,
+                    sizeFrom = holdSize,
+                    sizeTo = itemSize,
+                    duration = 0.28f,
+                    arc = 40f,
+                    scale = true,
+                    ease = EaseKind.OutBack,
+                    spin = 360f,
+                    stretch = true,
+                    trail = true,
+                    landAt = 0.75f,
+                    onLand = () =>
+                    {
+                        Sfx.Play(SfxId.Land);
+                        Squish(fillRect, 0.22f, 0.34f);
+                    },
+                });
+                for (int r = 1; r < views.Count; r++)
+                {
+                    RectTransform rRect = views[r].rectTransform;
+                    fillMotions.Add(new Motion
+                    {
+                        rect = rRect,
+                        from = rRect.anchoredPosition,
+                        to = SlotPosition(column, r),
+                        delay = 0.14f + r * 0.02f,
+                        duration = 0.15f,
+                        ease = EaseKind.OutBack,
+                    });
+                }
+
+                Vector3 hw = fromHook.rectTransform.position;
+                fromHook.rectTransform.SetParent(holdRoot, true);
+                fromHook.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                fromHook.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                fromHook.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                fromHook.rectTransform.position = hw;
+                RectTransform fhRect = fromHook.rectTransform;
+                fillMotions.Add(new Motion
+                {
+                    rect = fhRect,
+                    from = fhRect.anchoredPosition,
+                    to = Vector2.zero,
+                    sizeFrom = new Vector2(122f, 122f),
+                    sizeTo = holdSize,
+                    delay = 0.12f,
+                    duration = 0.26f,
+                    arc = 36f,
+                    scale = true,
+                    ease = EaseKind.OutCubic,
+                    landAt = 0.85f,
+                    onLand = () => Sfx.Play(SfxId.Drop),
+                });
+
+                yield return RunMotions(fillMotions);
+                idleClock = 0f;
+                heldItem = fromHook;
+                if (board.LastSettles != null && board.LastSettles.Length > 0)
+                {
+                    yield return PulseHold();
+                    yield return AnimateReadySettles();
+                }
+                SnapParcels(true);
+                SnapBadges();
+                SnapBottomHints();
+                if (board.IsColumnSolved(column))
+                    yield return Celebrate(column);
+                yield return OpenCovers();
+                SnapSolvedChrome();
+                SnapCovers();
+                SnapLocks();
+                SnapGuide();
+                Busy = false;
+                yield break;
+            }
+
             Image incoming = heldItem;
             if (incoming == null)
             {
@@ -1100,7 +1436,6 @@ namespace DressSort
             heldItem = null;
             moveCount++;
 
-            List<Image> views = laneItems[column];
             Vector3 incomingWorld = incoming.rectTransform.position;
             incoming.rectTransform.SetParent(laneRoots[column].parent, false);
             PlaceOnBoard(incoming.rectTransform, SlotPosition(column, 0));
@@ -1111,14 +1446,13 @@ namespace DressSort
 
             Image outgoing = views[views.Count - 1];
             views.RemoveAt(views.Count - 1);
+            SetBottomHint(outgoing, false);
             ApplySiblingOrder(column);
             incoming.rectTransform.SetAsLastSibling();
 
             board.Play(column);
 
             var motions = new List<Motion>();
-            Vector2 itemSize = new Vector2(layout.itemSize, layout.itemSize);
-            Vector2 holdSize = itemSize * 1.15f;
 
             Vector2 landing = SlotPosition(column, 0);
             RectTransform incomingRect = incoming.rectTransform;
@@ -1215,6 +1549,7 @@ namespace DressSort
             }
             SnapParcels(true);
             SnapBadges();
+            SnapBottomHints();
 
             if (board.IsColumnSolved(column))
                 yield return Celebrate(column);
@@ -1224,6 +1559,99 @@ namespace DressSort
             SnapSolvedChrome();
             SnapCovers();
             SnapLocks();
+            SnapGuide();
+            Busy = false;
+        }
+
+        public Coroutine PlayHook()
+        {
+            return StartCoroutine(HookRoutine());
+        }
+
+        IEnumerator HookRoutine()
+        {
+            if (board == null || !board.CanUseHook || hookRoot == null) yield break;
+            StopDeny();
+            Busy = true;
+            Sfx.Play(SfxId.Swap);
+
+            Vector2 holdSize = new Vector2(layout.itemSize * 1.15f, layout.itemSize * 1.15f);
+            Vector2 hookSize = new Vector2(122f, 122f);
+            var motions = new List<Motion>();
+
+            Image prevHeld = heldItem;
+            Image prevHook = hookItem;
+            heldItem = null;
+            hookItem = null;
+
+            board.UseHook();
+
+            if (prevHeld != null)
+            {
+                Vector3 w = prevHeld.rectTransform.position;
+                prevHeld.rectTransform.SetParent(hookRoot, true);
+                prevHeld.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                prevHeld.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                prevHeld.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                prevHeld.rectTransform.position = w;
+                if (hud != null && hud.hookAdPill != null)
+                    hud.hookAdPill.transform.SetAsLastSibling();
+                RectTransform r = prevHeld.rectTransform;
+                motions.Add(new Motion
+                {
+                    rect = r,
+                    from = r.anchoredPosition,
+                    to = new Vector2(0f, 16f),
+                    sizeFrom = holdSize,
+                    sizeTo = hookSize,
+                    duration = 0.24f,
+                    arc = 42f,
+                    scale = true,
+                    ease = EaseKind.OutBack,
+                });
+                hookItem = prevHeld;
+            }
+
+            if (prevHook != null)
+            {
+                Vector3 w = prevHook.rectTransform.position;
+                prevHook.rectTransform.SetParent(holdRoot, true);
+                prevHook.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                prevHook.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                prevHook.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                prevHook.rectTransform.position = w;
+                RectTransform r = prevHook.rectTransform;
+                motions.Add(new Motion
+                {
+                    rect = r,
+                    from = r.anchoredPosition,
+                    to = Vector2.zero,
+                    sizeFrom = hookSize,
+                    sizeTo = holdSize,
+                    duration = 0.24f,
+                    arc = 42f,
+                    scale = true,
+                    ease = EaseKind.OutCubic,
+                });
+                heldItem = prevHook;
+            }
+
+            if (motions.Count > 0)
+                yield return RunMotions(motions);
+            idleClock = 0f;
+
+            if (board.LastSettles != null && board.LastSettles.Length > 0)
+            {
+                yield return PulseHold();
+                yield return AnimateReadySettles();
+            }
+            SnapParcels(true);
+            SnapBadges();
+            SnapBottomHints();
+            SnapSolvedChrome();
+            SnapCovers();
+            SnapLocks();
+            SnapGuide();
             Busy = false;
         }
 

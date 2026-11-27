@@ -28,7 +28,7 @@ namespace DressSort
         public const string ProfileKey = GameKey + "_wx_profile";
         public const string RankSentKey = GameKey + "_rank_sent";
 
-        public const float StartupTimeout = 6f;
+        public const float StartupTimeout = 2.2f;
         public const float Debounce = 1.5f;
         public const float BaseDelay = 1.5f;
         public const float MaxBackoff = 30f;

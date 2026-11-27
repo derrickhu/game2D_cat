@@ -40,13 +40,14 @@ namespace DressSort
                 Action follow = Follow;
                 Close(false);
                 follow?.Invoke();
-            }, () =>
+            }, earlyClose =>
             {
-                Analytics.AdError("energy", WxBridge.EnergyAdUnitId, "not_ended");
+                if (earlyClose) Analytics.AdClose("energy", WxBridge.EnergyAdUnitId, false);
+                else Analytics.AdError("energy", WxBridge.EnergyAdUnitId, "load_or_show_failed");
                 if (watchButton != null)
                     watchButton.interactable = true;
                 Sfx.Play(SfxId.Deny);
-                Toast("广告没看完");
+                Toast(earlyClose ? "看完视频才能恢复体力" : "广告暂未准备好");
             });
         }
 

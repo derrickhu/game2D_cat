@@ -120,11 +120,32 @@ namespace DressSort
             BindChrome(database);
             UiKit.Skin = database;
             Wardrobe = new WardrobeService(database);
+            database.SelectBg(Wardrobe.EquippedBg);
             ClearBuiltUi();
             BuildCanvas(captureCamera);
             BuildPanels();
             BuildPageCover();
-            Show(ScreenId.Home);
+
+            // 纯新手首次进游戏直接进第 1 关交互引导，减少首屏冷流失；编辑器离线截图仍走首页
+            if (Application.isPlaying && captureCamera == null && !Wardrobe.HasEnteredTutorial)
+            {
+                Wardrobe.MarkTutorialEntered();
+                LevelDef first = LevelAt(1);
+                if (first != null && Wardrobe.SpendEnergy())
+                {
+                    CurrentLevel = first;
+                    Show(ScreenId.Game);
+                }
+                else
+                {
+                    Show(ScreenId.Home);
+                }
+            }
+            else
+            {
+                Show(ScreenId.Home);
+            }
+
             if (Application.isPlaying && !Application.isEditor)
                 StartCoroutine(SettleGm());
 #if UNITY_EDITOR
@@ -137,6 +158,7 @@ namespace DressSort
         {
             if (Wardrobe == null) return;
             Wardrobe.Reload();
+            SetBackground(Wardrobe.EquippedBg);
             if (current != ScreenId.Game && current != ScreenId.Reward)
                 Show(current);
         }
@@ -232,6 +254,19 @@ namespace DressSort
                     db.labelHomeQuest = LoadUiSprite(home + "label_home_quest");
                     db.labelHomeEvent = LoadUiSprite(home + "label_home_event");
                 }
+                if (db.homeRedDot == null)
+                    db.homeRedDot = LoadUiSprite(home + "red_dot");
+            }
+
+            if (db.socialBoardStar == null || db.socialClose == null)
+            {
+                const string social = ui + "Social/";
+                db.socialBoardStar = LoadUiSprite(social + "board_rank");
+                db.socialBoardBlue = LoadUiSprite(social + "board_club");
+                db.socialRibbonPink = LoadUiSprite(social + "ribbon_rank");
+                db.socialRibbonRose = LoadUiSprite(social + "ribbon_checkin");
+                db.socialClose = LoadUiSprite(social + "social_close");
+                db.socialRowMine = LoadUiSprite(social + "rank_row_mine");
             }
 
             if (db.btnGameUndo == null || db.btnGameGear == null)
@@ -263,6 +298,8 @@ namespace DressSort
             }
             if (db.gameAlarm == null)
                 db.gameAlarm = LoadUiSprite(ui + "Game/alarm");
+            if (db.gameGuidePointer == null)
+                db.gameGuidePointer = LoadUiSprite(ui + "Game/guide_pointer");
             if (db.boardPuff == null || db.boardBurst == null)
             {
                 db.boardPuff = LoadUiSprite(ui + "Game/fx_puff");
@@ -590,7 +627,7 @@ namespace DressSort
         public T PanelOf<T>(ScreenId id) where T : Panel =>
             panels.TryGetValue(id, out Panel panel) ? panel as T : null;
 
-        public LevelDef LevelAt(int index) => LevelCatalog.Get(database, index);
+        public LevelDef LevelAt(int index) => LevelCatalog.Get(database, index, Wardrobe);
 
         public int LevelCount => LevelCatalog.Count;
 

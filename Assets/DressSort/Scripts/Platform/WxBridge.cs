@@ -613,6 +613,12 @@ namespace DressSort
 
         public static void ShowRewarded(string adUnitId, Action success, Action fail)
         {
+            ShowRewarded(adUnitId, success, _ => fail?.Invoke());
+        }
+
+        /// <summary>fail(earlyClose)：true 表示玩家主动提前关掉视频，false 表示广告拉取或展示异常。</summary>
+        public static void ShowRewarded(string adUnitId, Action success, Action<bool> fail)
+        {
             if (Application.isEditor || string.IsNullOrEmpty(adUnitId))
             {
                 success?.Invoke();
@@ -631,18 +637,18 @@ namespace DressSort
                     if (res != null && res.isEnded)
                         success?.Invoke();
                     else
-                        fail?.Invoke();
+                        fail?.Invoke(true);
                 });
                 ad.Show(null, _ =>
                 {
                     if (settled) return;
                     settled = true;
-                    fail?.Invoke();
+                    fail?.Invoke(false);
                 });
             }
             catch (Exception)
             {
-                fail?.Invoke();
+                fail?.Invoke(false);
             }
 #else
             success?.Invoke();

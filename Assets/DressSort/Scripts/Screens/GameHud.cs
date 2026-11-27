@@ -62,6 +62,15 @@ namespace DressSort
         public Button failRestartButton;
         public Button failHomeButton;
 
+        public RectTransform hookSlot;
+        public Button hookButton;
+        public Image hookFace;
+        public Image hookHanger;
+        public Image hookAdPill;
+        public Text hookCaption;
+        Image swapAdMark;
+        Image shuffleAdMark;
+
         public static GameHud Assemble(RectTransform parent, GameDatabase db)
         {
             var go = new GameObject("GameScreen", typeof(RectTransform), typeof(GameHud));
@@ -107,10 +116,11 @@ namespace DressSort
             BuildTray(db);
 
             holdSlot = UiKit.Rect(boardRoot, "Hold", new Vector2(0.5f, 0f),
-                new Vector2(0f, TrayTop + 180f), new Vector2(280f, 280f));
+                new Vector2(-42f, TrayTop + 176f), new Vector2(260f, 260f));
+            EnsureHook(db);
 
             toastLabel = UiKit.Label(transform, "Toast", "", new Vector2(0.5f, 0f),
-                new Vector2(0f, TrayTop + 350f), new Vector2(900f, 52f), 32, Cocoa);
+                new Vector2(0f, TrayTop + 356f), new Vector2(960f, 56f), 30, Cocoa);
             var glow = toastLabel.gameObject.AddComponent<Outline>();
             glow.effectColor = new Color(1f, 0.98f, 0.93f, 0.9f);
             glow.effectDistance = new Vector2(2f, -2f);
@@ -436,12 +446,196 @@ namespace DressSort
                 pauseLayer.SetAsLastSibling();
         }
 
+        /// <summary>底部手持位右侧的「临时挂钩」槽位，看广告解锁本局全程可用。</summary>
+        public void EnsureHook(GameDatabase db)
+        {
+            Transform host = boardRoot != null ? (Transform)boardRoot : transform;
+            if (holdSlot != null)
+                holdSlot.anchoredPosition = new Vector2(-56f, TrayTop + 176f);
+
+            if (hookSlot == null)
+            {
+                Transform existing = host.Find("HookSlot");
+                if (existing != null)
+                    hookSlot = existing as RectTransform;
+            }
+            if (hookSlot == null)
+            {
+                hookSlot = UiKit.Rect(host, "HookSlot", new Vector2(0.5f, 0f),
+                    new Vector2(288f, TrayTop + 166f), new Vector2(188f, 198f));
+            }
+            hookSlot.anchoredPosition = new Vector2(288f, TrayTop + 166f);
+            hookSlot.sizeDelta = new Vector2(188f, 198f);
+
+            if (hookFace == null)
+            {
+                Transform t = hookSlot.Find("Face");
+                hookFace = t != null ? t.GetComponent<Image>() : null;
+                if (hookFace == null)
+                {
+                    Sprite card = db != null && db.dressupCard != null ? db.dressupCard : UiKit.Octagon;
+                    hookFace = UiKit.Icon(hookSlot, "Face", card, new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, 8f), new Vector2(174f, 182f));
+                    hookFace.preserveAspect = false;
+                }
+            }
+
+            if (hookHanger == null)
+            {
+                Transform t = hookSlot.Find("HangerMark");
+                hookHanger = t != null ? t.GetComponent<Image>() : null;
+                if (hookHanger == null)
+                {
+                    Sprite h = db != null && db.iconHanger != null ? db.iconHanger : UiKit.Circle;
+                    hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
+                        new Vector2(0f, -34f), new Vector2(88f, 60f));
+                    hookHanger.preserveAspect = true;
+                    hookHanger.color = new Color(1f, 1f, 1f, 0.78f);
+                }
+            }
+
+            if (hookAdPill == null)
+            {
+                Transform t = hookSlot.Find("CaptionPill");
+                hookAdPill = t != null ? t.GetComponent<Image>() : null;
+                if (hookAdPill == null)
+                {
+                    Sprite pill = AdButton.Face(db) ?? UiKit.Rounded;
+                    hookAdPill = Capsule(hookSlot, "CaptionPill", pill, new Vector2(0f, -72f),
+                        new Vector2(184f, 54f));
+                    hookAdPill.raycastTarget = false;
+                    Sprite mark = AdButton.Mark(db);
+                    Image adIcon = UiKit.Icon(hookAdPill.transform, "AdMark", mark, new Vector2(0f, 0.5f),
+                        new Vector2(26f, 1f), new Vector2(34f, 34f));
+                    adIcon.preserveAspect = true;
+                    adIcon.raycastTarget = false;
+                    adIcon.gameObject.SetActive(mark != null);
+                    hookCaption = Label(hookAdPill.transform, "临时挂钩", new Vector2(14f, 2f),
+                        new Vector2(138f, 44f), 24, Cocoa);
+                }
+            }
+            if (hookCaption == null && hookAdPill != null)
+            {
+                Transform t = hookAdPill.transform.Find("Text");
+                if (t != null) hookCaption = t.GetComponent<Text>();
+            }
+
+            if (hookButton == null)
+            {
+                hookButton = hookFace.GetComponent<Button>();
+                if (hookButton == null)
+                    hookButton = MakeHit(hookFace);
+                PressScale.Attach(hookButton, 0.90f);
+            }
+
+            EnsureToolAdBadges(db);
+        }
+
+        public void EnsureToolAdBadges(GameDatabase db)
+        {
+            swapAdMark = EnsureOneToolAdMark(swapCount, db);
+            shuffleAdMark = EnsureOneToolAdMark(shuffleCount, db);
+        }
+
+        static Image EnsureOneToolAdMark(Text countLabel, GameDatabase db)
+        {
+            Sprite mark = AdButton.Mark(db);
+            if (countLabel == null || mark == null) return null;
+            Transform badge = countLabel.transform.parent;
+            if (badge == null) return null;
+            Transform existing = badge.Find("VideoMark");
+            Image img = existing != null ? existing.GetComponent<Image>() : null;
+            if (img == null)
+            {
+                img = UiKit.Icon(badge, "VideoMark", mark, new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 1f), new Vector2(44f, 44f));
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+            img.sprite = mark;
+            img.gameObject.SetActive(false);
+            return img;
+        }
+
+        public void PaintHook(GameDatabase db, bool unlocked, bool hasHookItem, bool handEmpty)
+        {
+            if (hookFace == null) return;
+            if (db != null)
+            {
+                Sprite unlockedCard = db.dressupCard != null ? db.dressupCard : UiKit.Octagon;
+                Sprite lockedCard = db.dressupCardLock != null ? db.dressupCardLock : unlockedCard;
+                hookFace.sprite = unlocked ? unlockedCard : lockedCard;
+            }
+            if (hookHanger != null)
+                hookHanger.color = new Color(1f, 1f, 1f, hasHookItem ? 0.35f : (unlocked ? 0.92f : 0.68f));
+
+            if (hookAdPill == null) return;
+            Transform adMark = hookAdPill.transform.Find("AdMark");
+            bool showAd = !unlocked && adMark != null && AdButton.Mark(db) != null;
+            if (adMark != null)
+                adMark.gameObject.SetActive(showAd);
+
+            Sprite pill = !unlocked
+                ? (AdButton.Face(db) ?? UiKit.Rounded)
+                : (db != null && db.dressupBtnCream != null ? db.dressupBtnCream : UiKit.Rounded);
+            UiKit.FitPill(hookAdPill, pill, 54f);
+
+            if (hookCaption != null)
+            {
+                hookCaption.rectTransform.anchoredPosition = new Vector2(showAd ? 15f : 0f, 2f);
+                hookCaption.rectTransform.sizeDelta = new Vector2(showAd ? 136f : 168f, 44f);
+                hookCaption.text = !unlocked
+                    ? "临时挂钩"
+                    : !hasHookItem
+                        ? "点此暂存"
+                        : handEmpty
+                            ? "点此取回"
+                            : "点此互换";
+            }
+            hookAdPill.transform.SetAsLastSibling();
+        }
+
+        public void SetFailAdCaption(string caption)
+        {
+            if (failAdButton == null) return;
+            Text t = failAdButton.GetComponentInChildren<Text>();
+            if (t != null)
+                t.text = caption;
+        }
+
+        public void SetStepsAdCaption(string caption)
+        {
+            if (stepsAdButton == null) return;
+            Text t = stepsAdButton.GetComponentInChildren<Text>();
+            if (t != null)
+                t.text = caption;
+        }
+
         public void SetCounts(int swaps, int shuffles)
         {
-            if (swapCount != null) swapCount.text = swaps > 0 ? swaps.ToString() : "+";
-            if (shuffleCount != null) shuffleCount.text = shuffles > 0 ? shuffles.ToString() : "+";
+            UpdateToolBadge(swapCount, swapAdMark, swaps);
+            UpdateToolBadge(shuffleCount, shuffleAdMark, shuffles);
             Dim(swapButton, true);
             Dim(shuffleButton, true);
+        }
+
+        static void UpdateToolBadge(Text label, Image adMark, int count)
+        {
+            if (label == null) return;
+            bool has = count > 0;
+            if (adMark != null && adMark.sprite != null)
+            {
+                adMark.gameObject.SetActive(!has);
+                label.gameObject.SetActive(has);
+                if (has) label.text = count.ToString();
+                Image badgeBg = label.transform.parent != null ? label.transform.parent.GetComponent<Image>() : null;
+                if (badgeBg != null)
+                    badgeBg.color = has ? Color.white : new Color32(0x76, 0xDF, 0xA8, 0xFF);
+                return;
+            }
+            label.gameObject.SetActive(true);
+            label.text = has ? count.ToString() : "视频";
+            label.fontSize = has ? 32 : 20;
         }
 
         public void SetSwapArmed(bool armed)

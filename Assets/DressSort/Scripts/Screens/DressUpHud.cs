@@ -11,7 +11,7 @@ namespace DressSort
     public class DressUpHud : MonoBehaviour
     {
         public const int Columns = 4;
-        public const int MaxSlots = 48;
+        public const int MaxSlots = 96;
         public const float CardW = 196f;
         public const float CardH = 211f;
         public const float GapX = 24f;
@@ -43,9 +43,15 @@ namespace DressSort
         public Button[] cardButtons = new Button[MaxSlots];
         UnityAction<int> cardHandler;
         public Button saveButton;
+        public Text saveLabel;
+        public Button stageButton;
+        public Text stageLabel;
+        public Button showcaseButton;
+        public Text showcaseLabel;
 
         public Sprite cardSprite;
         public Sprite cardLockSprite;
+        public Sprite lockIconSprite;
 
         public static DressUpHud Assemble(RectTransform parent, GameDatabase db)
         {
@@ -133,6 +139,7 @@ namespace DressSort
 
             cardSprite = db != null ? db.dressupCard : null;
             cardLockSprite = db != null ? db.dressupCardLock : null;
+            lockIconSprite = db != null && db.gameLock != null ? db.gameLock : (db != null ? db.iconLock : null);
             faces = new Image[0];
             selected = new Image[0];
             icons = new Image[0];
@@ -149,9 +156,9 @@ namespace DressSort
 
             Image save = Capsule(panel.transform, "Save", db != null ? db.dressupSave : null,
                 new Vector2(0f, saveY - panelH * 0.5f), new Vector2(440f, saveH));
-            Text saveText = Label(save.transform, "保存搭配", new Vector2(0f, 7f), new Vector2(420f, 80f), 42,
+            saveLabel = Label(save.transform, "保存搭配", new Vector2(0f, 7f), new Vector2(420f, 80f), 42,
                 Color.white);
-            var shadow = saveText.gameObject.AddComponent<Shadow>();
+            var shadow = saveLabel.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.29f, 0.08f, 0.14f, 0.7f);
             shadow.effectDistance = new Vector2(0f, -3f);
             saveButton = MakeHit(save);
@@ -169,7 +176,114 @@ namespace DressSort
             chip.raycastTarget = false;
             starLabel = Label(chip.transform, "0", new Vector2(28f, 3f), new Vector2(120f, 70f), 40, Color.white);
 
+            EnsureTopExtras(db);
             ShowTab(ItemSlot.Dress);
+        }
+
+        public void EnsureTopExtras(GameDatabase db)
+        {
+            if (lockIconSprite == null && db != null)
+                lockIconSprite = db.gameLock != null ? db.gameLock : db.iconLock;
+            if (saveLabel == null && saveButton != null)
+                saveLabel = saveButton.GetComponentInChildren<Text>();
+
+            Transform host = topBar != null ? (Transform)topBar : transform;
+            if (stageButton == null)
+            {
+                Transform existing = host.Find("StageBtn");
+                if (existing != null) stageButton = existing.GetComponent<Button>();
+                if (stageButton == null)
+                {
+                    Sprite pill = db != null && db.dressupBtnCream != null ? db.dressupBtnCream : UiKit.Rounded;
+                    Image face = Capsule(host, "StageBtn", pill, Vector2.zero, new Vector2(216f, 76f));
+                    RectTransform rt = face.rectTransform;
+                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+                    rt.anchoredPosition = new Vector2(40f + 108f, -188f);
+                    stageLabel = Label(face.transform, "★ 换舞台", new Vector2(0f, 3f), new Vector2(198f, 58f), 28, Cocoa);
+                    stageButton = MakeHit(face);
+                    PressScale.Attach(stageButton, 0.92f);
+                }
+            }
+            if (stageLabel == null && stageButton != null)
+                stageLabel = stageButton.GetComponentInChildren<Text>();
+
+            if (showcaseButton == null)
+            {
+                Transform existing = host.Find("ShowcaseBtn");
+                if (existing != null) showcaseButton = existing.GetComponent<Button>();
+                if (showcaseButton == null)
+                {
+                    Sprite pill = db != null && db.dressupBtnPeach != null ? db.dressupBtnPeach : UiKit.Rounded;
+                    Image face = Capsule(host, "ShowcaseBtn", pill, Vector2.zero, new Vector2(216f, 76f));
+                    RectTransform rt = face.rectTransform;
+                    rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+                    rt.anchoredPosition = new Vector2(-40f - 108f, -188f);
+                    showcaseLabel = Label(face.transform, "拍大片", new Vector2(0f, 3f), new Vector2(198f, 58f), 28, Cocoa);
+                    showcaseButton = MakeHit(face);
+                    PressScale.Attach(showcaseButton, 0.92f);
+                }
+            }
+            if (showcaseLabel == null && showcaseButton != null)
+                showcaseLabel = showcaseButton.GetComponentInChildren<Text>();
+        }
+
+        public void SetShowcaseBadge(bool showDot)
+        {
+            if (showcaseButton == null) return;
+            Transform found = showcaseButton.transform.Find("RedDot");
+            if (!showDot)
+            {
+                if (found != null) found.gameObject.SetActive(false);
+                return;
+            }
+            Image dot = found != null ? found.GetComponent<Image>() : null;
+            Sprite pillSprite = UiKit.Skin != null ? UiKit.Skin.dressupSave : null;
+            if (dot == null)
+            {
+                dot = UiKit.Slice(showcaseButton.transform, "RedDot", pillSprite, new Vector2(1f, 1f),
+                    new Vector2(-18f, -4f), new Vector2(88f, 40f),
+                    pillSprite != null ? Color.white : new Color32(0xFF, 0x3B, 0x5C, 0xFF));
+                dot.raycastTarget = false;
+                Text t = UiKit.Label(dot.transform, "Text", "送礼", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 3f), new Vector2(80f, 32f), 20, Color.white);
+                t.raycastTarget = false;
+                var sh = t.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(0.28f, 0.08f, 0.14f, 0.75f);
+                sh.effectDistance = new Vector2(0f, -2f);
+            }
+            if (pillSprite != null)
+            {
+                dot.color = Color.white;
+                UiKit.FitPill(dot, pillSprite, 40f);
+            }
+            dot.gameObject.SetActive(true);
+            dot.transform.SetAsLastSibling();
+        }
+
+        public void SetSaveCaption(string text, Sprite pill, float width, int fontSize, bool darkInk = false)
+        {
+            if (saveButton == null) return;
+            if (saveLabel == null)
+                saveLabel = saveButton.GetComponentInChildren<Text>();
+            RectTransform rt = saveButton.transform as RectTransform;
+            if (rt != null)
+                rt.sizeDelta = new Vector2(width, 116f);
+            Image img = saveButton.targetGraphic as Image;
+            if (img != null && pill != null)
+                UiKit.FitPill(img, pill, 116f);
+            if (saveLabel != null)
+            {
+                saveLabel.text = text;
+                saveLabel.fontSize = fontSize;
+                saveLabel.fontStyle = FontStyle.Normal;
+                saveLabel.color = darkInk ? Cocoa : Color.white;
+                var sh = saveLabel.GetComponent<Shadow>();
+                if (sh != null) sh.enabled = !darkInk;
+                saveLabel.rectTransform.sizeDelta = new Vector2(width - 40f, 84f);
+                saveLabel.resizeTextForBestFit = true;
+                saveLabel.resizeTextMinSize = 24;
+                saveLabel.resizeTextMaxSize = fontSize;
+            }
         }
 
         public int SlotCount => faces == null ? 0 : faces.Length;
@@ -243,7 +357,7 @@ namespace DressSort
             }
         }
 
-        public void PaintCard(int index, Sprite icon, bool unlocked, bool equipped, bool empty)
+        public void PaintCard(int index, Sprite icon, bool unlocked, bool activeMark, bool empty)
         {
             if (faces == null || index < 0 || index >= faces.Length || faces[index] == null) return;
             GameObject cell = faces[index].transform.parent.gameObject;
@@ -254,12 +368,32 @@ namespace DressSort
             }
 
             cell.SetActive(true);
-            faces[index].sprite = unlocked ? cardSprite : cardLockSprite;
-            faces[index].enabled = !equipped || !unlocked;
-            selected[index].gameObject.SetActive(unlocked && equipped);
-            icons[index].enabled = unlocked && icon != null;
+            faces[index].sprite = unlocked ? cardSprite : (cardLockSprite != null ? cardLockSprite : cardSprite);
+            faces[index].enabled = !activeMark;
+            selected[index].gameObject.SetActive(activeMark);
+            icons[index].enabled = icon != null;
             icons[index].sprite = icon;
-            icons[index].color = Color.white;
+            icons[index].color = unlocked
+                ? Color.white
+                : (activeMark ? new Color(0.92f, 0.90f, 0.95f, 0.92f) : new Color(0.72f, 0.68f, 0.76f, 0.72f));
+
+            Transform lockT = cell.transform.Find("LockBadge");
+            if (unlocked)
+            {
+                if (lockT != null) lockT.gameObject.SetActive(false);
+                return;
+            }
+            Image lockImg = lockT != null ? lockT.GetComponent<Image>() : null;
+            if (lockImg == null)
+            {
+                Sprite ls = lockIconSprite != null ? lockIconSprite : UiKit.Circle;
+                lockImg = UiKit.Icon(cell.transform, "LockBadge", ls, new Vector2(1f, 0f),
+                    new Vector2(-34f, 36f), new Vector2(44f, 44f));
+                lockImg.preserveAspect = true;
+                lockImg.raycastTarget = false;
+            }
+            lockImg.gameObject.SetActive(true);
+            lockImg.transform.SetAsLastSibling();
         }
 
         public void Wire(UnityAction onBack, UnityAction onSave, UnityAction<ItemSlot> onTab,

@@ -218,6 +218,11 @@ namespace DressSort
         {
             if (Skin != null)
             {
+                Sprite candy = chip == Chip.Teal ? (Skin.craftBtnMint != null ? Skin.craftBtnMint : Skin.adBtn)
+                    : chip == Chip.Pink ? (Skin.dressupBtnPeach != null ? Skin.dressupBtnPeach : Skin.dressupSave)
+                    : Skin.dressupBtnCream;
+                if (candy != null) return candy;
+
                 Sprite art = chip == Chip.Teal ? Skin.uiBtnTeal
                     : chip == Chip.Pink ? Skin.uiBtnPink
                     : Skin.uiBtnWhite;
@@ -230,14 +235,20 @@ namespace DressSort
         {
             if (Skin != null)
             {
+                Sprite candy = selected && Skin.dressupCardOn != null ? Skin.dressupCardOn : Skin.dressupCard;
+                if (candy != null) return candy;
                 Sprite art = selected && Skin.uiCardOn != null ? Skin.uiCardOn : Skin.uiCard;
                 if (art != null) return art;
             }
             return Rounded;
         }
 
-        public static Color TextOn(Chip chip) =>
-            chip == Chip.White ? Palette.Ink : Color.white;
+        public static Color TextOn(Chip chip)
+        {
+            if (Skin != null && (Skin.dressupBtnCream != null || Skin.craftBtnMint != null))
+                return new Color32(0x4A, 0x26, 0x2C, 0xFF);
+            return chip == Chip.White ? Palette.Ink : Color.white;
+        }
 
         public static Image Slice(Transform parent, string name, Sprite sprite, Vector2 anchor,
             Vector2 offset, Vector2 size, Color color)
@@ -245,10 +256,35 @@ namespace DressSort
             RectTransform rect = Rect(parent, name, anchor, offset, size);
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = sprite != null ? sprite : Rounded;
-            image.type = Image.Type.Sliced;
+            AutoSlice(image, size);
             image.color = color;
             image.raycastTarget = false;
             return image;
+        }
+
+        /// <summary>按控件实际宽高自适应九宫格缩放倍率，防止大圆角胶囊在小尺寸下被挤成尖梭子形。</summary>
+        public static void AutoSlice(Image image, Vector2 size)
+        {
+            if (image == null || image.sprite == null) return;
+            Vector4 b = image.sprite.border;
+            if (b.sqrMagnitude <= 0.01f)
+            {
+                image.type = Image.Type.Simple;
+                return;
+            }
+            image.type = Image.Type.Sliced;
+            float scale = 100f / Mathf.Max(1f, image.sprite.pixelsPerUnit);
+            float bx = (b.x + b.z) * scale;
+            float by = (b.y + b.w) * scale;
+            float mul = 1f;
+            if (size.x > 1f && bx > size.x * 0.9f)
+                mul = Mathf.Max(mul, bx / (size.x * 0.9f));
+            if (size.y > 1f && by > size.y * 0.9f)
+                mul = Mathf.Max(mul, by / (size.y * 0.9f));
+            Rect sr = image.sprite.rect;
+            if (size.y > 1f && sr.width > sr.height * 1.35f && by >= sr.height * scale * 0.5f)
+                mul = Mathf.Max(mul, (sr.height * scale) / size.y);
+            image.pixelsPerUnitMultiplier = mul;
         }
 
         public static Image Backdrop(Transform parent, Sprite sprite)
@@ -338,7 +374,7 @@ namespace DressSort
             RectTransform rect = Rect(parent, "Btn_" + caption, anchor, offset, size);
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = sprite != null ? sprite : Rounded;
-            image.type = Image.Type.Sliced;
+            AutoSlice(image, size);
             image.color = Color.white;
 
             Label(rect, "Text", caption, new Vector2(0.5f, 0.5f), Vector2.zero,

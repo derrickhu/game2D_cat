@@ -73,6 +73,15 @@ namespace DressSort
                 LevelDef next = app.NextLevel;
                 hud.SetStartCaption(next != null ? "第" + next.index + "关" : "已通关");
                 hud.EnsureShare(app.Database);
+                WardrobeService w = app.Wardrobe;
+                hud.SetSideBadge("checkin", !w.CheckedInToday);
+                hud.SetSideBadge("quest", w.AnyTaskReady);
+                hud.SetSideBadge("workshop", w.AnyCraftReady);
+                int packLeft = w.PackPlaysLeft;
+                hud.SetSideBadge("event", packLeft > 0, packLeft > 0 ? packLeft + "/" + WardrobeService.PackPlaysPerDay : null);
+                hud.SetSideBadge("circle", false);
+                hud.SetSideBadge("rank", false);
+                hud.SetDressBadge(w.ShareReady);
             }
             if (!string.IsNullOrEmpty(app.Notice))
             {
@@ -144,14 +153,15 @@ namespace DressSort
             dim.raycastTarget = true;
             gmLayer = go;
 
-            Image board = UiKit.Icon(go.transform, "Board", UiKit.Rounded, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(680f, 760f));
-            board.type = Image.Type.Sliced;
-            board.color = new Color(1f, 0.97f, 0.93f, 1f);
+            Sprite gmBoardSprite = app.Database != null && app.Database.socialBoardStar != null
+                ? app.Database.socialBoardStar : UiKit.Rounded;
+            Image board = UiKit.Slice(go.transform, "Board", gmBoardSprite, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(740f, 840f),
+                app.Database != null && app.Database.socialBoardStar != null ? Color.white : new Color(1f, 0.97f, 0.93f, 1f));
             board.raycastTarget = true;
 
             UiKit.Label(board.transform, "Title", "指定关卡", new Vector2(0.5f, 1f),
-                new Vector2(0f, -48f), new Vector2(400f, 56f), 36, Palette.Ink);
+                new Vector2(0f, -96f), new Vector2(400f, 56f), 36, Palette.Ink);
             gmNumber = UiKit.Label(board.transform, "Number", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 36f), new Vector2(280f, 72f), 48, Palette.Ink);
             PaintGmNumber();
@@ -226,14 +236,15 @@ namespace DressSort
             dim.raycastTarget = true;
             gmUnlock = go;
 
-            Image board = UiKit.Icon(go.transform, "Board", UiKit.Rounded, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(860f, 1280f));
-            board.type = Image.Type.Sliced;
-            board.color = new Color(1f, 0.97f, 0.93f, 1f);
+            Sprite unlockBoardSprite = app.Database != null && app.Database.socialBoardStar != null
+                ? app.Database.socialBoardStar : UiKit.Rounded;
+            Image board = UiKit.Slice(go.transform, "Board", unlockBoardSprite, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(900f, 1340f),
+                app.Database != null && app.Database.socialBoardStar != null ? Color.white : new Color(1f, 0.97f, 0.93f, 1f));
             board.raycastTarget = true;
 
             UiKit.Label(board.transform, "Title", "解锁装饰", new Vector2(0.5f, 1f),
-                new Vector2(0f, -56f), new Vector2(400f, 64f), 40, Palette.Ink);
+                new Vector2(0f, -96f), new Vector2(400f, 64f), 40, Palette.Ink);
             for (int i = 0; i < GmSlotNames.Length; i++)
             {
                 int index = i;

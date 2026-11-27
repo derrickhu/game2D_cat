@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: wing_glacier
   m_EditorClassIdentifier: 
   id: wing_glacier
-  displayName: "\u51b0\u5ddd\u68f1\u7ffc"
+  displayName: "\u51B0\u5DDD\u68F1\u7FFC"
   slot: 1
   icon: {fileID: 21300000, guid: 315c17eac10c434fb0b659b66aab2a82, type: 3}
   worn: {fileID: 21300000, guid: 8a3adab29c3f45c295f98b62e38a792d, type: 3}
   wornBack: {fileID: 0}
   boardEligible: 0
-  accent: {r: 0.55, g: 0.78, b: 0.95, a: 1}
+  accent: {r: 0.43529412, g: 0.8117647, b: 0.78431374, a: 1}
   unlockedFromStart: 0
   layeredWithHair: 0
