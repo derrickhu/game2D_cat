@@ -318,6 +318,17 @@ namespace DressSort
 
         // ------------------------------------------------------------ 星光舞台切换弹窗
 
+        void FitModalBoard(RectTransform board, Vector2 boardSize, float topOverflow = 96f)
+        {
+            float availW = Mathf.Max(640f, ScreenFit.CanvasW - 36f);
+            float availH = Mathf.Max(900f, ScreenFit.CanvasH - ScreenFit.TopPad - ScreenFit.BottomPad - 24f);
+            float totalW = boardSize.x + 28f;
+            float totalH = boardSize.y + topOverflow + 24f;
+            float scale = Mathf.Min(1f, availW / totalW, availH / totalH);
+            board.localScale = new Vector3(scale, scale, 1f);
+            board.anchoredPosition = new Vector2(0f, -topOverflow * 0.45f * scale);
+        }
+
         void OpenStageModal()
         {
             if (stageModal != null) return;
@@ -335,20 +346,22 @@ namespace DressSort
             dim.raycastTarget = true;
             stageModal = go;
 
-            var boardSize = new Vector2(940f, 1380f);
-            Sprite boardSprite = app.Database.socialBoardStar != null ? app.Database.socialBoardStar : app.Database.dressupCard;
+            var boardSize = new Vector2(880f, 1200f);
+            Sprite boardSprite = app.Database.socialBoardStage != null ? app.Database.socialBoardStage
+                : (app.Database.socialBoardStar != null ? app.Database.socialBoardStar : app.Database.dressupCard);
             Image board = UiKit.Slice(go.transform, "Board", boardSprite,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -34f), boardSize, Color.white);
+                new Vector2(0.5f, 0.5f), Vector2.zero, boardSize, Color.white);
             board.raycastTarget = true;
             RectTransform b = board.rectTransform;
+            FitModalBoard(b, boardSize, 92f);
 
             float top = boardSize.y * 0.5f;
             Sprite ribbonSprite = app.Database.socialRibbonPink != null ? app.Database.socialRibbonPink : app.Database.rewardRibbon;
             Image ribbon = UiKit.Icon(b, "TitleRibbon", ribbonSprite, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top + 10f), new Vector2(700f, 172f));
+                new Vector2(0f, top + 6f), new Vector2(640f, 158f));
             ribbon.preserveAspect = true;
             Text title = UiKit.Label(ribbon.transform, "Title", "星光舞台", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 16f), new Vector2(520f, 90f), 54, Color.white);
+                new Vector2(0f, 14f), new Vector2(480f, 84f), 50, Color.white);
             var titleShadow = title.gameObject.AddComponent<Shadow>();
             titleShadow.effectColor = new Color(0.28f, 0.10f, 0.22f, 0.65f);
             titleShadow.effectDistance = new Vector2(0f, -4f);
@@ -356,15 +369,24 @@ namespace DressSort
             AttachModalClose(b, boardSize, top);
 
             UiKit.Label(b, "Sub", "当前累计 ★ " + app.Wardrobe.Stars + " · 闯关集星免费解锁新舞台",
-                new Vector2(0.5f, 1f), new Vector2(0f, -156f), new Vector2(740f, 44f), 28, SubInk);
+                new Vector2(0.5f, 1f), new Vector2(0f, -138f), new Vector2(720f, 44f), 27, SubInk);
 
+            // 上排 3 张 + 下排 2 张竖版舞台画廊卡（与 9:16 竖图比例一致，不裁剪不变形）
             for (int n = 0; n < StageDisplayOrder.Length; n++)
             {
                 int bgIndex = StageDisplayOrder[n];
-                int col = n % 2;
-                int row = n / 2;
-                float x = n == 4 ? 0f : (col == 0 ? -194f : 194f);
-                float y = -346f - row * 324f;
+                float x;
+                float y;
+                if (n < 3)
+                {
+                    x = (n - 1) * 262f;
+                    y = -396f;
+                }
+                else
+                {
+                    x = (n == 3 ? -136f : 136f);
+                    y = -850f;
+                }
                 BuildStageCard(b, bgIndex, new Vector2(x, y));
             }
         }
@@ -374,7 +396,7 @@ namespace DressSort
             if (app.Database.socialClose != null)
             {
                 Image x = UiKit.Icon(board, "Close", app.Database.socialClose, new Vector2(0.5f, 0.5f),
-                    new Vector2(boardSize.x * 0.5f - 40f, top - 36f), new Vector2(104f, 111f));
+                    new Vector2(boardSize.x * 0.5f - 36f, top - 34f), new Vector2(96f, 102f));
                 x.raycastTarget = true;
                 var closeBtn = x.gameObject.AddComponent<Button>();
                 closeBtn.targetGraphic = x;
@@ -398,34 +420,45 @@ namespace DressSort
 
             Sprite frameSprite = unlocked ? app.Database.dressupCard : app.Database.dressupCardLock;
             Image card = UiKit.Slice(parent, "Stage_" + bgIndex, frameSprite,
-                new Vector2(0.5f, 1f), offset, new Vector2(364f, 298f),
-                active ? new Color32(0xFF, 0xEE, 0xF2, 0xFF) : Color.white);
+                new Vector2(0.5f, 1f), offset, new Vector2(244f, 434f),
+                active ? new Color32(0xFF, 0xEC, 0xF2, 0xFF) : Color.white);
             card.raycastTarget = true;
 
-            var thumbMaskGo = new GameObject("ThumbMask", typeof(RectTransform), typeof(RectMask2D));
-            thumbMaskGo.transform.SetParent(card.transform, false);
-            var thumbMask = (RectTransform)thumbMaskGo.transform;
-            thumbMask.anchorMin = thumbMask.anchorMax = new Vector2(0.5f, 1f);
-            thumbMask.pivot = new Vector2(0.5f, 0.5f);
-            thumbMask.anchoredPosition = new Vector2(0f, -100f);
-            thumbMask.sizeDelta = new Vector2(314f, 154f);
+            // 竖版圆角预览窗（按原图 9:16 比例等比铺满，绝不压扁变形）
+            var thumbFrame = UiKit.Slice(card.transform, "ThumbFrame", UiKit.Rounded,
+                new Vector2(0.5f, 1f), new Vector2(0f, -158f), new Vector2(204f, 272f),
+                new Color32(0xFF, 0xF8, 0xF0, 0xFF));
+            var mask = thumbFrame.gameObject.AddComponent<Mask>();
+            mask.showMaskGraphic = true;
 
-            Image thumb = UiKit.Icon(thumbMask, "Thumb", preview, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(314f, 172f));
-            thumb.preserveAspect = false;
-            thumb.color = unlocked ? Color.white : new Color(0.68f, 0.65f, 0.72f, 0.82f);
+            Image thumb = UiKit.Icon(thumbFrame.rectTransform, "Thumb", preview, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(204f, 362f));
+            thumb.preserveAspect = true;
+            var fitter = thumb.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = preview != null && preview.rect.height > 0f
+                ? preview.rect.width / preview.rect.height
+                : 9f / 16f;
+            thumb.color = unlocked ? Color.white : new Color(0.66f, 0.63f, 0.72f, 0.85f);
 
-            Text title = UiKit.Label(card.transform, "Name", name, new Vector2(0.5f, 0f),
-                new Vector2(-78f, 58f), new Vector2(168f, 44f), 29, Cocoa, TextAnchor.MiddleLeft);
+            if (!unlocked && app.Database.gameLock != null)
+            {
+                Image lockBadge = UiKit.Icon(thumbFrame.rectTransform, "Lock", app.Database.gameLock,
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(68f, 68f));
+                lockBadge.preserveAspect = true;
+            }
 
-            string status = active ? "使用中" : unlocked ? "切换" : ("需 " + goal + " ★");
+            UiKit.Label(card.transform, "Name", name, new Vector2(0.5f, 0f),
+                new Vector2(0f, 108f), new Vector2(204f, 40f), 27, Cocoa, TextAnchor.MiddleCenter);
+
+            string status = active ? "使用中" : unlocked ? "切换" : ("★ " + goal + " 解锁");
             Sprite pill = active ? app.Database.dressupBtnPeach
                 : unlocked ? app.Database.craftBtnMint
                 : app.Database.dressupBtnCream;
             Button btn = UiKit.Button(card.transform, status, new Vector2(0.5f, 0f),
-                new Vector2(88f, 58f), new Vector2(146f, 60f), pill,
-                Cocoa, 25, () => OnPickStage(bgIndex));
-            UiKit.FitPill(btn.targetGraphic as Image, pill, 60f);
+                new Vector2(0f, 52f), new Vector2(188f, 56f), pill,
+                Cocoa, 24, () => OnPickStage(bgIndex));
+            UiKit.FitPill(btn.targetGraphic as Image, pill, 56f);
         }
 
         void OnPickStage(int bgIndex)
@@ -468,66 +501,74 @@ namespace DressSort
             dim.raycastTarget = true;
             showcaseModal = go;
 
-            var boardSize = new Vector2(920f, 1380f);
+            var boardSize = new Vector2(880f, 1280f);
             Sprite boardSprite = app.Database.socialBoardBlue != null ? app.Database.socialBoardBlue : app.Database.dressupCard;
             Image frame = UiKit.Slice(go.transform, "Board", boardSprite, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -34f), boardSize, Color.white);
+                Vector2.zero, boardSize, Color.white);
             frame.raycastTarget = true;
             RectTransform f = frame.rectTransform;
+            FitModalBoard(f, boardSize, 92f);
 
             float top = boardSize.y * 0.5f;
             Sprite ribbonSprite = app.Database.socialRibbonRose != null ? app.Database.socialRibbonRose : app.Database.rewardRibbon;
             Image ribbon = UiKit.Icon(f, "TitleRibbon", ribbonSprite, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top + 10f), new Vector2(700f, 172f));
+                new Vector2(0f, top + 6f), new Vector2(640f, 158f));
             ribbon.preserveAspect = true;
             Text rTitle = UiKit.Label(ribbon.transform, "Title", "穿搭大片", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 16f), new Vector2(520f, 90f), 54, Color.white);
+                new Vector2(0f, 14f), new Vector2(480f, 84f), 50, Color.white);
             var rShadow = rTitle.gameObject.AddComponent<Shadow>();
             rShadow.effectColor = new Color(0.28f, 0.08f, 0.16f, 0.70f);
             rShadow.effectDistance = new Vector2(0f, -4f);
 
             AttachModalClose(f, boardSize, top);
 
-            // 相纸外框（使用衣柜手绘奶油描边卡框）+ 画幅裁切区
+            // 相纸外框（使用衣柜手绘奶油描边卡框）+ 画幅裁切区（保持 9:16 竖图比例不变形）
             Image photoCard = UiKit.Slice(f, "PhotoFrame", app.Database.dressupCard, new Vector2(0.5f, 1f),
-                new Vector2(0f, -568f), new Vector2(716f, 848f), Color.white);
-            var photoGo = new GameObject("Photo", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+                new Vector2(0f, -518f), new Vector2(680f, 780f), Color.white);
+            var photoGo = new GameObject("Photo", typeof(RectTransform), typeof(RectMask2D));
             photoGo.transform.SetParent(photoCard.transform, false);
             var photo = (RectTransform)photoGo.transform;
             photo.anchorMin = photo.anchorMax = new Vector2(0.5f, 0.5f);
             photo.pivot = new Vector2(0.5f, 0.5f);
             photo.anchoredPosition = new Vector2(0f, 4f);
-            photo.sizeDelta = new Vector2(666f, 796f);
-            var bgImg = photoGo.GetComponent<Image>();
-            bgImg.sprite = app.Database.ActiveBg != null ? app.Database.ActiveBg : app.Database.dressupBg;
-            bgImg.preserveAspect = false;
+            photo.sizeDelta = new Vector2(632f, 730f);
 
-            PaperDoll shotDoll = PaperDoll.Create(photo, new Vector2(0.5f, 0f), new Vector2(0f, 360f), new Vector2(500f, 625f));
+            Sprite activeBgSprite = app.Database.ActiveBg != null ? app.Database.ActiveBg : app.Database.dressupBg;
+            Image bgImg = UiKit.Icon(photo, "Bg", activeBgSprite, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(632f, 1124f));
+            bgImg.preserveAspect = true;
+            var bgFitter = bgImg.gameObject.AddComponent<AspectRatioFitter>();
+            bgFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            bgFitter.aspectRatio = activeBgSprite != null && activeBgSprite.rect.height > 0f
+                ? activeBgSprite.rect.width / activeBgSprite.rect.height
+                : 9f / 16f;
+
+            PaperDoll shotDoll = PaperDoll.Create(photo, new Vector2(0.5f, 0f), new Vector2(0f, 336f), new Vector2(476f, 595f));
             shotDoll.Show(app.Wardrobe.EquippedDress, app.Wardrobe.EquippedWings, app.Wardrobe.EquippedHair);
 
             Sprite tagSprite = app.Database.rewardPlate != null ? app.Database.rewardPlate : app.Database.dressupBtnCream;
             Image badge = UiKit.Slice(photo, "Tag", tagSprite, new Vector2(0.5f, 1f),
-                new Vector2(0f, -46f), new Vector2(460f, 66f), Color.white);
-            UiKit.FitPill(badge, tagSprite, 66f);
+                new Vector2(0f, -44f), new Vector2(440f, 62f), Color.white);
+            UiKit.FitPill(badge, tagSprite, 62f);
             int bgIdx = app.Wardrobe.EquippedBg;
             string bgName = bgIdx >= 0 && bgIdx < GameDatabase.UiBgNames.Length ? GameDatabase.UiBgNames[bgIdx] : "秀台";
             UiKit.Label(badge.transform, "Text",
                 "一裙又一裙 · " + bgName + "大片", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 3f), new Vector2(430f, 52f), 27, Cocoa);
+                new Vector2(0f, 3f), new Vector2(410f, 50f), 26, Cocoa);
 
             ItemDef wornDress = app.Wardrobe.EquippedDress;
             string dressTitle = wornDress != null ? wornDress.displayName : "甜心穿搭";
             UiKit.Label(f, "Caption",
                 "「" + dressTitle + "」 · 已收集 " + app.Wardrobe.UnlockedCount + " 件美衣",
-                new Vector2(0.5f, 0f), new Vector2(0f, 256f), new Vector2(720f, 50f), 30, Cocoa);
+                new Vector2(0.5f, 0f), new Vector2(0f, 232f), new Vector2(690f, 48f), 29, Cocoa);
 
             bool bonusReady = app.Wardrobe.ShareReady;
             string shareText = bonusReady ? "转发秀穿搭（送随机×1+蕾丝×1）" : "转发给好友炫耀";
             Sprite shareFace = app.Database.craftBtnMint != null ? app.Database.craftBtnMint : app.Database.dressupSave;
             Color shareInk = app.Database.craftBtnMint != null ? Cocoa : Color.white;
             Button shareBtn = UiKit.Button(f, shareText, new Vector2(0.5f, 0f),
-                new Vector2(0f, 148f), new Vector2(640f, 108f), shareFace, shareInk, 30, OnShareShowcase);
-            UiKit.FitPill(shareBtn.targetGraphic as Image, shareFace, 108f);
+                new Vector2(0f, 130f), new Vector2(616f, 102f), shareFace, shareInk, 29, OnShareShowcase);
+            UiKit.FitPill(shareBtn.targetGraphic as Image, shareFace, 102f);
         }
 
         void OnShareShowcase()

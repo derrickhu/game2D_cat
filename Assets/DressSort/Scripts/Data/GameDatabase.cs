@@ -85,6 +85,7 @@ namespace DressSort
 
         [Header("通用弹窗框")]
         public Sprite socialBoardStar;
+        public Sprite socialBoardStage;
         public Sprite socialBoardBlue;
         public Sprite socialRibbonPink;
         public Sprite socialRibbonRose;

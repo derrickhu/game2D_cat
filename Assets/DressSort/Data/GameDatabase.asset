@@ -184,6 +184,7 @@ MonoBehaviour:
   gameBubble: {fileID: 21300000, guid: f4ac1afc57bc74274aaf37575c706df8, type: 3}
   gameGuidePointer: {fileID: 21300000, guid: acb4423d0cae344d8aeb1d7a0a3105a3, type: 3}
   socialBoardStar: {fileID: 21300000, guid: 51100b54bab8f4e0a891ca6487660af3, type: 3}
+  socialBoardStage: {fileID: 21300000, guid: 65ee7e7f1db784355b1b10e41bfac125, type: 3}
   socialBoardBlue: {fileID: 21300000, guid: fcb76cdcd5ff94605b20ef0d57cc5ba6, type: 3}
   socialRibbonPink: {fileID: 21300000, guid: bf7508bd904d84edfa735413ef182f72, type: 3}
   socialRibbonRose: {fileID: 21300000, guid: 2e33f39da81a7482d81b6dc922470c60, type: 3}

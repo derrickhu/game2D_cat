@@ -258,15 +258,17 @@ namespace DressSort
                     db.homeRedDot = LoadUiSprite(home + "red_dot");
             }
 
-            if (db.socialBoardStar == null || db.socialClose == null)
+            if (db.socialBoardStar == null || db.socialClose == null || db.socialBoardStage == null)
             {
                 const string social = ui + "Social/";
-                db.socialBoardStar = LoadUiSprite(social + "board_rank");
-                db.socialBoardBlue = LoadUiSprite(social + "board_club");
-                db.socialRibbonPink = LoadUiSprite(social + "ribbon_rank");
-                db.socialRibbonRose = LoadUiSprite(social + "ribbon_checkin");
-                db.socialClose = LoadUiSprite(social + "social_close");
-                db.socialRowMine = LoadUiSprite(social + "rank_row_mine");
+                if (db.socialBoardStar == null) db.socialBoardStar = LoadUiSprite(social + "board_rank");
+                if (db.socialBoardStage == null) db.socialBoardStage = LoadUiSprite(social + "board_stage");
+                if (db.socialBoardBlue == null) db.socialBoardBlue = LoadUiSprite(social + "board_club");
+                if (db.socialRibbonPink == null) db.socialRibbonPink = LoadUiSprite(social + "ribbon_rank");
+                if (db.socialRibbonRose == null) db.socialRibbonRose = LoadUiSprite(social + "ribbon_checkin");
+                if (db.socialClose == null) db.socialClose = LoadUiSprite(social + "social_close");
+                if (db.socialRowMine == null) db.socialRowMine = LoadUiSprite(social + "rank_row_mine");
+                UnityEditor.EditorUtility.SetDirty(db);
             }
 
             if (db.btnGameUndo == null || db.btnGameGear == null)
