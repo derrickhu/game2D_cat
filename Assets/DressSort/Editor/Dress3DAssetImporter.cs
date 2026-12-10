@@ -93,7 +93,8 @@ namespace DressSort.EditorTools
                 bool ultraRes = assetPath.Contains("/hair_");
                 bool hiRes = assetPath.EndsWith("body_skin.png")
                     || assetPath.EndsWith("face_atlas.png")
-                    || assetPath.Contains("/dress_");
+                    || assetPath.Contains("/dress_")
+                    || assetPath.Contains("/tpl_");
                 ti.maxTextureSize = ultraRes ? 2048 : (hiRes ? 1024 : 512);
                 ti.wrapMode = TextureWrapMode.Clamp;
             }
@@ -158,6 +159,7 @@ namespace DressSort.EditorTools
             string[] shaderPaths =
             {
                 Root3D + "Shaders/DressComicToon.shader",
+                Root3D + "Shaders/DressPartMask.shader",
                 Root3D + "Shaders/DressPremulUI.shader",
             };
             var graphicsObj = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
@@ -273,31 +275,47 @@ namespace DressSort.EditorTools
 
             if (tag == "720x1280")
             {
-                // 2) 装扮页：切换粉格裙 + 奶茶长发 + 樱粉翼（正面）
+                // 2) 装扮页：水手裙正侧面 90°（复现用户图 3 角度，验收 0 穿袖与分层内描边！）
+                app.Wardrobe.Equip(db.Find("teal_sailor"));
+                app.Wardrobe.Equip(db.Find("hair_apricot"));
+                app.Wardrobe.Equip(db.Find("wing_rose"));
+                app.Show(ScreenId.DressUp);
+                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                    st.SetYaw(92f);
+                RenderAll3DStages();
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_02_dressup_side_sailor.png"));
+
+                // 3) 装扮页：草莓开衫裙正面（复现用户图 2 穿搭，验收无袖版 0 穿帮与无破烂 UV！）
+                app.Wardrobe.Equip(db.Find("strawberry"));
+                app.Wardrobe.Equip(db.Find("hair_apricot"));
+                app.Wardrobe.Equip(db.Find("wing_rose"));
+                app.Show(ScreenId.DressUp);
+                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                    st.SetYaw(0f);
+                RenderAll3DStages();
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_03_dressup_strawberry.png"));
+
+                // 4) 装扮页：粉格泡泡袖 + 奶茶长发 + 玫瑰仙翼（正面）
                 app.Wardrobe.Equip(db.Find("pink_gingham"));
                 app.Wardrobe.Equip(db.Find("hair_milktea_long"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
-                RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_02_dressup_gingham.png"));
-
-                // 3) 装扮页：360° 拖动旋转至右后 148° 背面视角（验背发、蝴蝶结、双翼与 0 穿模）
                 foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
-                    st.SetYaw(148f);
+                    st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_03_dressup_back34.png"));
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_04_dressup_gingham.png"));
 
-                // 4) 装扮页：切换母版 1 无袖黑裙白结 + 杏橙短发（无翅膀，验证双母版 0 穿模）
+                // 5) 装扮页：双层蛋糕黑裙白结 + 背面 150°（验背面大蝴蝶结、双层裙摆深度描边与 0 穿模）
                 app.Wardrobe.Equip(db.Find("black_ribbon"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Unequip(ItemSlot.Wings);
                 app.Show(ScreenId.DressUp);
                 foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
-                    st.SetYaw(-14f);
+                    st.SetYaw(150f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_04_dressup_black.png"));
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_05_dressup_cake_back.png"));
 
-                // 5) 局内第 1 关：5 款 Blender 2.5D 立体棋盘裙 + 底部实时 3D 手持裙
+                // 6) 局内第 1 关：顶部 2.5D 立体棋盘裙 + 底部实时 3D 手持裙（验证棋盘零回退）
                 app.CurrentLevel = app.LevelAt(1);
                 app.Show(ScreenId.Game);
                 var game = app.PanelOf<GamePanel>(ScreenId.Game);
@@ -305,7 +323,7 @@ namespace DressSort.EditorTools
                 foreach (var rig in Object.FindObjectsOfType<FlyingDress3DRig>(true))
                     rig.SetFlightSpin(26f, 0.35f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_05_board_25d_3d.png"));
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_06_board_25d_3d.png"));
             }
 
             cam.targetTexture = null;

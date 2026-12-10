@@ -5,11 +5,19 @@ Shader "DressSort/PremulUI"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
 
-        // 屏幕空间 16 向抗锯齿漫画外描边 + 可选贴纸白边（WebGL1 100% 兼容，与 Blender 2.5D 烘焙描边完全同款！）
-        _OutlineColor ("Comic Ink Color", Color) = (0.28, 0.14, 0.16, 1)
+        // 屏幕空间 16 向抗锯齿漫画外描边 + 可选贴纸白边 + 双 RT 分层内描边（部位交界彩线 + 深度重叠结构线）
+        _OutlineColor ("Comic Ink Color", Color) = (0.26, 0.13, 0.15, 1)
         _OutlinePx ("Comic Ink Radius (RT px)", Float) = 4.0
         _StickerColor ("Sticker Halo Color", Color) = (1.0, 0.995, 0.985, 1)
         _StickerPx ("Sticker Halo Width (RT px)", Float) = 0.0
+
+        _MaskTex ("Part+Depth Mask RT", 2D) = "black" {}
+        _UsePartMask ("Use Layered Inner Outline", Float) = 0.0
+        _InnerColor ("Inner Boundary Ink Color", Color) = (0.32, 0.16, 0.18, 1)
+        _InnerPx ("Part Boundary Radius (RT px)", Float) = 2.6
+        _InnerStrength ("Part Boundary Strength", Range(0, 1)) = 0.84
+        _CreasePx ("Depth Overlap Radius (RT px)", Float) = 1.8
+        _CreaseStrength ("Depth Overlap Strength", Range(0, 1)) = 0.50
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -73,11 +81,18 @@ Shader "DressSort/PremulUI"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
+            sampler2D _MaskTex;
+            float _UsePartMask;
             fixed4 _Color;
             fixed4 _OutlineColor;
             float _OutlinePx;
             fixed4 _StickerColor;
             float _StickerPx;
+            fixed4 _InnerColor;
+            float _InnerPx;
+            float _InnerStrength;
+            float _CreasePx;
+            float _CreaseStrength;
             float4 _ClipRect;
 
             v2f vert(appdata_t v)
@@ -131,9 +146,70 @@ Shader "DressSort/PremulUI"
                 return lerp(c0, avg, saturate(edge) * 0.65);
             }
 
+            void AccumMaskTap(float2 uv, float2 dir, float2 dPart, float2 dCrease, fixed4 m0, float depthThresh,
+                              inout float partHits, inout float creaseHits)
+            {
+                fixed4 mp = tex2D(_MaskTex, uv + dir * dPart);
+                if (mp.a > 0.5)
+                {
+                    float pDiff = abs(m0.r - mp.r);
+                    // 头部(0.22)与素体颈柱(0.42)在共面切口处不勾锯齿缝，仅在真实前后遮挡(>0.018)处勾柔美下巴/长发影线；
+                    // 衣服/领口/蝴蝶结/袖口/翅膀等光滑部位交界则全量勾出清晰暖棕手办墨线！
+                    bool skinCoplanarSeam = (m0.r < 0.50 && mp.r < 0.50 && (m0.g - mp.g) < 0.018);
+                    if (!skinCoplanarSeam && pDiff > 0.075 && mp.g <= m0.g + 0.015)
+                        partHits += 1.0;
+                }
+
+                fixed4 mc = tex2D(_MaskTex, uv + dir * dCrease);
+                if (mc.a > 0.5 && abs(m0.r - mc.r) <= 0.075)
+                {
+                    float dJump = m0.g - mc.g;
+                    creaseHits += smoothstep(depthThresh, depthThresh + 0.024, dJump);
+                }
+            }
+
+            // 业内级分层内描边采样（完全展开 8 方向，零数组下标，WebGL 1.0 / GLES 2.0 100% 兼容）：
+            // L2 部位/子部位交界线（头/领/袖/裙/结/腿/翼）+ L3 深度重叠结构线（刘海/蛋糕裙叠层）
+            float EvalLayeredInnerOutline(float2 uv)
+            {
+                fixed4 m0 = tex2D(_MaskTex, uv);
+                if (m0.a < 0.5) return 0.0;
+
+                float2 dPart = _MainTex_TexelSize.xy * _InnerPx;
+                float2 dCrease = _MainTex_TexelSize.xy * _CreasePx;
+                float depthThresh = 0.024 + (1.0 - m0.b) * 0.080;
+
+                float partHits = 0.0;
+                float creaseHits = 0.0;
+                AccumMaskTap(uv, float2( 1.000,  0.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2( 0.707,  0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2( 0.000,  1.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2(-0.707,  0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2(-1.000,  0.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2(-0.707, -0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2( 0.000, -1.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                AccumMaskTap(uv, float2( 0.707, -0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+
+                float l2 = saturate(partHits / 2.2) * _InnerStrength;
+                float l3 = saturate(creaseHits / 2.5) * _CreaseStrength;
+                return saturate(max(l2, l3));
+            }
+
             fixed4 frag(v2f i) : SV_Target
             {
                 fixed4 fg = SampleSmoothFG(i.texcoord);
+
+                // 对主体内部叠加 L2 部位交界彩线 + L3 深度重叠结构线（彩线自动吸取底色，柔和如手绘赛璐璐！）
+                if (_UsePartMask > 0.5 && fg.a > 0.35)
+                {
+                    float innerMask = EvalLayeredInnerOutline(i.texcoord);
+                    if (innerMask > 0.005)
+                    {
+                        float3 straightFg = fg.rgb / max(fg.a, 0.001);
+                        float3 tintedInk = _InnerColor.rgb * lerp(float3(1.0, 1.0, 1.0), saturate(straightFg * 1.45), 0.38);
+                        fg.rgb = lerp(fg.rgb, tintedInk * fg.a, innerMask);
+                    }
+                }
 
                 float inkMask = fg.a;
                 if (_OutlinePx > 0.05)

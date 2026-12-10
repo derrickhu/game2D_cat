@@ -545,36 +545,59 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
 
     qa_strip = render_4views_strip([raw], albedo, frame_size=qa_frame)
 
-    # 按颈部精确切分：Hair_Apricot（含左侧低马尾） + ChibiLimbs + ChibiTorsoInner
+    # 按颈部与精准肩臂/短裤切片拆分：
+    # - Hair_Apricot     : 完整头部 + 左侧低马尾
+    # - ChibiCoreLimbs   : 小臂+手 (|x|>=0.252)、小腿+袜鞋 (z<0.345)、颈柱 (z>=0.745 & |x|<0.115) — 始终显示
+    # - ChibiUpperArms   : 肩膀+上臂 (0.172<=|x|<0.252 & z>=0.46) — 穿有袖裙自动隐藏，无袖裙保留，彻底杜绝穿袖！
+    # - ChibiTorsoInner  : 躯干+白背心+短裤 — 穿任何连衣裙自动隐藏！
     neck_z = lm["neck_z"]
-    sh_x = lm["shoulder_x"]
-    pelvis_z = lm["pelvis_z"]
 
     def is_head_or_ponytail(c: mathutils.Vector) -> bool:
         if c.z >= neck_z - 0.012:
             return True
-        # 左侧低马尾位于 x < -0.175 且偏后侧且高于手臂 (z > 0.69)
+        # 左侧低马尾位于 x < -0.19 且偏后侧且高于手臂
         if c.z >= neck_z - 0.105 and c.x < -0.19 and c.y > -0.04:
             return True
         return False
 
+    def is_upper_arm(c: mathutils.Vector) -> bool:
+        if is_head_or_ponytail(c):
+            return False
+        ax = abs(c.x)
+        return (0.172 <= ax < 0.252) and (c.z >= 0.46)
+
+    def is_core_limb(c: mathutils.Vector) -> bool:
+        if is_head_or_ponytail(c) or is_upper_arm(c):
+            return False
+        ax = abs(c.x)
+        # 小腿 + 袜子 + 玛丽珍鞋（位于裙摆下方，绝不穿透裙身）
+        if c.z < 0.345:
+            return True
+        # 小臂 + 小手（从有袖裙袖口自然探出）
+        if ax >= 0.252:
+            return True
+        # 细颈柱（与头模下巴自然衔接）
+        if c.z >= 0.748 and ax < 0.115:
+            return True
+        return False
+
     head_obj = split_obj_by_predicate(raw, "Hair_Apricot", is_head_or_ponytail)
-    limbs_obj = split_obj_by_predicate(
-        raw, "ChibiLimbs",
-        lambda c: (not is_head_or_ponytail(c)) and not (pelvis_z - 0.04 < c.z < neck_z - 0.042 and abs(c.x) < sh_x * 0.96),
-    )
+    limbs_obj = split_obj_by_predicate(raw, "ChibiCoreLimbs", is_core_limb)
+    upper_arms_obj = split_obj_by_predicate(raw, "ChibiUpperArms", is_upper_arm)
     torso_obj = split_obj_by_predicate(
         raw, "ChibiTorsoInner",
-        lambda c: (not is_head_or_ponytail(c)) and (pelvis_z - 0.04 <= c.z <= neck_z - 0.042 and abs(c.x) < sh_x * 0.96),
+        lambda c: (not is_head_or_ponytail(c)) and (not is_core_limb(c)) and (not is_upper_arm(c)),
     )
     bpy.data.objects.remove(raw, do_unlink=True)
 
     t_head = decimate_smooth_and_vcol(head_obj, 5200, outline_alpha=0.52)
     t_limbs = decimate_smooth_and_vcol(limbs_obj, 3400, outline_alpha=0.55)
+    t_uarm = decimate_smooth_and_vcol(upper_arms_obj, 900, outline_alpha=0.50)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
 
     arm_obj = create_standard_hero_armature(lm)
     assign_body_limb_weights(limbs_obj, arm_obj, lm)
+    assign_body_limb_weights(upper_arms_obj, arm_obj, lm)
     assign_body_limb_weights(torso_obj, arm_obj, lm)
 
     # 头部绑定 Head 骨
@@ -585,9 +608,9 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     mod_h.object = arm_obj
     head_obj.parent = arm_obj
 
-    kb_rig = export_rigged_fbx(arm_obj, [limbs_obj, torso_obj], MODELS_DIR / "hero_chibi_rig.fbx")
+    kb_rig = export_rigged_fbx(arm_obj, [limbs_obj, upper_arms_obj, torso_obj], MODELS_DIR / "hero_chibi_rig.fbx")
     kb_head = export_rigged_fbx(arm_obj, [head_obj], MODELS_DIR / "hair_apricot.fbx")
-    print(f"📦 [hero_chibi_rig.fbx] {t_limbs + t_torso} tris ({kb_rig} KB) | [hair_apricot.fbx] {t_head} tris ({kb_head} KB)")
+    print(f"📦 [hero_chibi_rig.fbx] {t_limbs + t_uarm + t_torso} tris (core={t_limbs}, uarm={t_uarm}, torso={t_torso}, {kb_rig} KB) | [hair_apricot.fbx] {t_head} tris ({kb_head} KB)")
     return qa_strip
 
 

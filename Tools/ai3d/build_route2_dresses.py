@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""路线二（工业级标准母版裙）Blender 5.2.1 全自动建模与绑定管线：
+基于 hero_apricot_base 实测解剖截面，用 Catmull-Clark 光滑四边面构建 4 套圆润饱满的 Q 版黏土人标准母版裙，
+严格对齐 20 骨 HeroRig 并写入 3 区顶点色着色掩码（R=主布料 / G=领口蕾丝边 / B=蝴蝶结腰带）与统一 6 槽洁净 UV。
+
+产出 4 套光滑零穿帮标准穿戴母版：
+  1. Assets/DressSort/Resources/Dress3D/Models/tpl_sailor_puff.fbx    — 泡泡短袖水手领百褶裙
+  2. Assets/DressSort/Resources/Dress3D/Models/tpl_peterpan_puff.fbx  — 娃娃领泡泡袖蓬蓬裙
+  3. Assets/DressSort/Resources/Dress3D/Models/tpl_sleeveless_a.fbx   — 无袖娃娃领/背心 A 字伞裙（贴合肩臂 0 穿帮）
+  4. Assets/DressSort/Resources/Dress3D/Models/tpl_tiered_cake.fbx    — 双层蛋糕公主礼裙（含后背大蝴蝶结）
+
+同时自动与真实 hero_chibi_rig + hair_apricot 合体渲染 4 视角（正面 / 左前 35° / 侧面 90° / 背面 180°）防穿模质检拼图：
+  Tools/ai3d/out_hy3d/route2_4templates_qa.png
+
+用法：
+  /Applications/Blender.app/Contents/MacOS/Blender --background \
+    --python Tools/ai3d/build_route2_dresses.py
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import bmesh
+import bpy
+import mathutils
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "Tools" / "ai3d"))
+from process_hy3d_assets import (  # noqa: E402
+    LANDMARKS_FILE,
+    MODELS_DIR,
+    OUT_HY3D,
+    TEX_DIR,
+    create_standard_hero_armature,
+    export_rigged_fbx,
+    render_4views_strip,
+    save_rgba_png,
+)
+
+# 与 gen_route2_textures.py 100% 一致的 6 槽 UV 图集坐标 (u0, v0, u1, v1)
+UV_SKIRT     = (0.02, 0.02, 0.98, 0.44)
+UV_BODICE    = (0.02, 0.48, 0.52, 0.72)
+UV_COLLAR    = (0.56, 0.48, 0.98, 0.72)
+UV_SLEEVE    = (0.02, 0.76, 0.44, 0.98)
+UV_BOW       = (0.48, 0.76, 0.74, 0.98)
+UV_PETTICOAT = (0.78, 0.76, 0.98, 0.98)
+
+# 3 区顶点色通道掩码：R=主布料, G=白领/花边/衬裙, B=蝴蝶结/腰带
+VCOL_FABRIC = (1.0, 0.0, 0.0, 1.0)
+VCOL_TRIM   = (0.0, 1.0, 0.0, 1.0)
+VCOL_BOW    = (0.0, 0.0, 1.0, 1.0)
+
+# 基于 hero_apricot_base_raw.glb 精确测得的躯干与手臂中心参数
+TORSO_CY = -0.052
+NECK_Z   = 0.782
+WAIST_Z  = 0.505
+
+
+def _ensure_uv_and_col(bm: bmesh.types.BMesh):
+    uv_layer = bm.loops.layers.uv.verify()
+    col_layer = bm.loops.layers.color.verify()
+    return uv_layer, col_layer
+
+
+def _add_revolved_tube(
+    bm: bmesh.types.BMesh,
+    rings: List[List[Tuple[float, float, float]]],
+    uv_rect: Tuple[float, float, float, float],
+    vcol: Tuple[float, float, float, float],
+    closed_u: bool = True,
+    flip_normal: bool = False,
+    ring_vs: List[float] | None = None,
+) -> None:
+    """用四边面环形扫描构建光滑回转/放样曲面，使用 per-loop UV 消除背面接缝拉伸！"""
+    uv_layer, col_layer = _ensure_uv_and_col(bm)
+    u0, v0, u1, v1 = uv_rect
+    nr = len(rings)
+    ns = len(rings[0])
+
+    bm_rings = [[bm.verts.new(p) for p in ring] for ring in rings]
+    n_quads_u = ns if closed_u else (ns - 1)
+
+    for ir in range(nr - 1):
+        # v 从下(v0)到上(v1)，支持自定义每圈归一化 v 坐标（避免底边内衬吞掉外裙摆花纹！）
+        ta = ring_vs[ir] if ring_vs is not None else (ir / float(nr - 1))
+        tb = ring_vs[ir + 1] if ring_vs is not None else ((ir + 1) / float(nr - 1))
+        va = v0 + (v1 - v0) * ta
+        vb = v0 + (v1 - v0) * tb
+        for iseg in range(n_quads_u):
+            jseg = (iseg + 1) % ns
+            ua = u0 + (u1 - u0) * (iseg / float(n_quads_u))
+            ub = u0 + (u1 - u0) * ((iseg + 1) / float(n_quads_u))
+            v_a = bm_rings[ir][iseg]
+            v_b = bm_rings[ir][jseg]
+            v_c = bm_rings[ir + 1][jseg]
+            v_d = bm_rings[ir + 1][iseg]
+            verts = [v_a, v_d, v_c, v_b] if flip_normal else [v_a, v_b, v_c, v_d]
+            uvs = [(ua, va), (ua, vb), (ub, vb), (ub, va)] if flip_normal else [(ua, va), (ub, va), (ub, vb), (ua, vb)]
+            try:
+                f = bm.faces.new(verts)
+                f.smooth = True
+                for lp, uv in zip(f.loops, uvs):
+                    lp[uv_layer].uv = uv
+                    lp[col_layer] = vcol
+            except ValueError:
+                pass
+
+
+def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool) -> None:
+    """构建圆润贴身的 Q 版连衣裙上身（带厚实内收领口，完美遮盖素体白背心与躯干）。"""
+    ns = 20
+    # 沿身高从腰线 (0.492) 向上到领口 (0.770)，再向内折入形成实体领壁
+    if sleeveless:
+        # 无袖版：领口顶端藏入白领内侧 (z=0.754)，中下侧收至 0.168 让裸上臂零穿帮自然伸出！
+        profile = [
+            (0.492, 0.184, 0.156, -0.052),
+            (0.555, 0.174, 0.154, -0.052),
+            (0.630, 0.170, 0.152, -0.054),
+            (0.705, 0.174, 0.145, -0.052),
+            (0.744, 0.132, 0.116, -0.045),
+            (0.756, 0.102, 0.096, -0.040),
+            (0.740, 0.090, 0.086, -0.040),
+        ]
+    else:
+        profile = [
+            (0.492, 0.186, 0.158, -0.052),
+            (0.555, 0.184, 0.158, -0.052),
+            (0.635, 0.188, 0.156, -0.053),
+            (0.710, 0.188, 0.148, -0.050),
+            (0.744, 0.134, 0.116, -0.045),
+            (0.756, 0.102, 0.096, -0.040),
+            (0.740, 0.090, 0.086, -0.040),
+        ]
+
+    rings = []
+    for z, rx, ry, cy in profile:
+        ring = []
+        for i in range(ns):
+            # theta=0 在正背面 (+Y), theta=pi 在正前面 (-Y)，让 u=0.5 恰好落在正前面中心！
+            theta = -math.pi + (2.0 * math.pi * i) / ns
+            # 略微方圆肩/胸廓塑形（手办饱满圆润感）
+            x = rx * math.sin(theta)
+            y = cy - ry * math.cos(theta)
+            # 无袖款在肩侧微凹收进袖笼曲线
+            if sleeveless and 0.58 <= z <= 0.75:
+                side = abs(math.sin(theta))
+                x *= (1.0 - 0.045 * (side ** 2))
+            ring.append((x, y, z))
+        rings.append(ring)
+
+    _add_revolved_tube(bm, rings, UV_BODICE, VCOL_FABRIC, closed_u=True)
+
+
+def build_pleated_skirt_mesh(
+    bm: bmesh.types.BMesh,
+    z_top: float,
+    z_bot: float,
+    rx_top: float,
+    ry_top: float,
+    rx_bot: float,
+    ry_bot: float,
+    pleats: int,
+    pleat_amp: float,
+    uv_rect: Tuple[float, float, float, float],
+    vcol: Tuple[float, float, float, float],
+    bell_power: float = 0.76,
+    scallop_amp: float = 0.008,
+) -> None:
+    """构建带饱满钟形曲线、自然正弦波浪褶皱与厚实回折内衬底边的四边面裙摆。"""
+    ns = max(28, pleats * 2)
+    n_steps = 5
+    rings = []
+    ring_vs = []
+
+    # 先放样厚实底边回折内衬（2 圈从内收拢再翻出外裙摆，彻底杜绝纸片边缘！）
+    def sample_ring(t_down: float, scale_mul: float = 1.0, z_bias: float = 0.0):
+        # t_down: 0 = 腰顶, 1 = 裙摆底
+        bell = math.pow(max(0.0, t_down), bell_power)
+        rx = rx_top + (rx_bot - rx_top) * bell
+        ry = ry_top + (ry_bot - ry_top) * bell
+        z_base = z_top - (z_top - z_bot) * t_down + z_bias
+        amp = pleat_amp * math.pow(max(0.0, t_down), 1.15)
+        sc_amp = scallop_amp * math.pow(max(0.0, t_down), 1.5)
+        cy = TORSO_CY + 0.006 * t_down
+        ring = []
+        for i in range(ns):
+            theta = -math.pi + (2.0 * math.pi * i) / ns
+            wave = math.cos(pleats * theta)
+            r_mod = (1.0 + amp * wave) * scale_mul
+            x = rx * r_mod * math.sin(theta)
+            y = cy - ry * r_mod * math.cos(theta)
+            z = z_base - sc_amp * wave
+            ring.append((x, y, z))
+        return ring
+
+    # 内衬收底全映射 v=0.0，可见外裙面完整占满 [0.0..1.0]，确保裙摆花边/双白杠/草莓印花 100% 正面露出！
+    rings.append(sample_ring(0.84, scale_mul=0.58, z_bias=0.045)); ring_vs.append(0.0)
+    rings.append(sample_ring(0.96, scale_mul=0.91, z_bias=0.012)); ring_vs.append(0.0)
+    rings.append(sample_ring(1.00, scale_mul=0.985, z_bias=-0.004)); ring_vs.append(0.0)
+    for k in range(n_steps, -1, -1):
+        t = k / float(n_steps)
+        rings.append(sample_ring(t, scale_mul=1.0, z_bias=0.0))
+        ring_vs.append(1.0 - t)
+
+    _add_revolved_tube(bm, rings, uv_rect, vcol, closed_u=True, ring_vs=ring_vs)
+
+
+def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 1.0) -> None:
+    """沿真实测得的手臂轴线构建蓬松泡泡短袖 + 圆润撞色松紧袖口 + 封闭内壁（0 穿帮！）。"""
+    # side = +1 (+X 右臂) 或 -1 (-X 左臂)
+    p0 = mathutils.Vector((side * 0.140, -0.032, 0.708))
+    p1 = mathutils.Vector((side * 0.214, -0.016, 0.642))
+    p2 = mathutils.Vector((side * 0.286, -0.018, 0.574))
+    axis = (p2 - p0).normalized()
+    up_ref = mathutils.Vector((0.0, 0.0, 1.0))
+    fwd = axis.cross(up_ref).normalized()
+    if fwd.y > 0:
+        fwd = -fwd
+    up_perp = fwd.cross(axis).normalized()
+    if up_perp.z < 0:
+        up_perp = -up_perp
+
+    ns = 14
+    # 从袖口内壁 -> 撞色松紧袖口 -> 蓬松泡泡袖主体 -> 肩根
+    samples = [
+        (0.76, 0.048, 0.052, 0.00, True),
+        (0.98, 0.064, 0.068, 0.00, True),
+        (1.01, 0.075, 0.079, 0.01, True),
+        (0.92, 0.078, 0.082, 0.02, True),
+        (0.76, 0.096 * puffy, 0.104 * puffy, 0.06, False),
+        (0.50, 0.110 * puffy, 0.118 * puffy, 0.07, False),
+        (0.24, 0.096 * puffy, 0.104 * puffy, 0.04, False),
+        (0.00, 0.074, 0.084, 0.00, False),
+    ]
+
+    rings = []
+    for t, rf, ru, pl, _ in samples:
+        # 二次贝塞尔柔和贴合自然垂臂弧线
+        c = ((1 - t) ** 2) * p0 + 2 * (1 - t) * t * p1 + (t ** 2) * p2
+        ring = []
+        for i in range(ns):
+            ang = -math.pi + (2.0 * math.pi * i) / ns
+            mod = 1.0 + pl * math.cos(8 * ang)
+            pt = c + fwd * (math.cos(ang) * rf * mod) + up_perp * (math.sin(ang) * ru * mod)
+            ring.append((pt.x, pt.y, pt.z))
+        rings.append(ring)
+
+    # 袖口段用 VCOL_TRIM (前 4 圈)，袖身用 VCOL_FABRIC (其余圈)
+    _add_revolved_tube(bm, rings[:4], UV_PETTICOAT, VCOL_TRIM, closed_u=True, flip_normal=(side < 0))
+    _add_revolved_tube(bm, rings[3:], UV_SLEEVE, VCOL_FABRIC, closed_u=True, flip_normal=(side < 0))
+
+
+def build_waist_sash(bm: bmesh.types.BMesh, z_mid: float = 0.505, half_h: float = 0.022,
+                     rx: float = 0.197, ry: float = 0.168) -> None:
+    """构建圆润立体腰带缎带（增加腰部立体分割与深度描边层次）。"""
+    ns = 20
+    profile = [
+        (z_mid - half_h * 1.10, rx - 0.010, ry - 0.010),
+        (z_mid - half_h * 0.85, rx,         ry),
+        (z_mid,                 rx + 0.006, ry + 0.006),
+        (z_mid + half_h * 0.85, rx,         ry),
+        (z_mid + half_h * 1.10, rx - 0.010, ry - 0.010),
+    ]
+    rings = []
+    for z, rxi, ryi in profile:
+        ring = []
+        for i in range(ns):
+            theta = -math.pi + (2.0 * math.pi * i) / ns
+            ring.append((rxi * math.sin(theta), TORSO_CY - ryi * math.cos(theta), z))
+        rings.append(ring)
+    _add_revolved_tube(bm, rings, UV_BOW, VCOL_BOW, closed_u=True)
+
+
+def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
+    """构建厚实立体的 3D 水手领 / 娃娃领（厚 1.4cm，带柔美圆角边缘，彻底立体不贴片）。"""
+    ns = 24
+    # 沿颈圈内侧 -> 领面上沿 -> 领外边 -> 厚实领外沿 -> 领下沿回折贴胸
+    rings_outer = []
+    rings_inner = []
+    for i in range(ns):
+        theta = -math.pi + (2.0 * math.pi * i) / ns
+        # theta=0 为正前中心 (-Y), |theta|=pi 为正后背 (+Y)
+        s = math.sin(theta)
+        c = math.cos(theta)
+        abs_t = abs(theta)
+
+        # 颈根基准圆（自然环绕颈柱，完全包覆上身领口不露布边）
+        r_neck_x, r_neck_y = 0.106, 0.098
+        z_neck = 0.768
+
+        if style == "sailor":
+            front_v = math.exp(-((abs_t / 0.55) ** 2))
+            back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.95) * 6.0))
+            rx_out = (0.212 if not sleeveless else 0.204) + 0.018 * back_sq
+            ry_out = 0.180 + 0.025 * front_v + 0.018 * back_sq
+            z_out = 0.710 - 0.098 * front_v - 0.125 * back_sq
+        else:
+            petal = math.sin(min(abs_t * 2.2, math.pi)) ** 0.7 if abs_t < 1.35 else 0.82
+            notch = math.exp(-((abs_t / 0.18) ** 2))
+            # 无袖娃娃领优雅包覆肩顶 (0.208)，彻底遮盖素体原背心肩带与上臂切口，裸臂从下方自然探出！
+            rx_out = (0.206 if not sleeveless else 0.208)
+            ry_out = 0.172 + 0.018 * petal - 0.015 * notch
+            z_out = 0.714 - 0.068 * petal + 0.036 * notch
+
+        x0, y0 = r_neck_x * s, (TORSO_CY + 0.008) - r_neck_y * c
+        x1, y1 = rx_out * s, TORSO_CY - ry_out * c
+        xm, ym = (x0 + x1) * 0.52, (y0 + y1) * 0.52
+        zm = (z_neck + z_out) * 0.50 + 0.014
+
+        rings_inner.append((x0, y0, z_neck))
+        rings_outer.append((x1, y1, z_out, xm, ym, zm))
+
+    # 组成 5 圈厚实枕形领子截面：底贴胸 -> 外下边 -> 外圆角 -> 外上边 -> 颈根顶
+    r_bot_in = [(p[3] * 0.94, p[4] * 0.94, p[5] - 0.016) for p in rings_outer]
+    r_out_lo = [(p[0] * 0.99, p[1] * 0.99, p[2] - 0.008) for p in rings_outer]
+    r_out_hi = [(p[0] * 1.01, p[1] * 1.01, p[2] + 0.006) for p in rings_outer]
+    r_mid_hi = [(p[3], p[4], p[5] + 0.008) for p in rings_outer]
+    r_top_in = rings_inner
+
+    _add_revolved_tube(bm, [r_bot_in, r_out_lo, r_out_hi, r_mid_hi, r_top_in],
+                       UV_COLLAR, VCOL_TRIM, closed_u=True)
+
+
+def _add_ellipsoid_part(
+    bm: bmesh.types.BMesh,
+    center: Tuple[float, float, float],
+    radii: Tuple[float, float, float],
+    rot_euler: Tuple[float, float, float],
+    uv_rect: Tuple[float, float, float, float],
+    vcol: Tuple[float, float, float, float],
+    u_seg: int = 16,
+    v_seg: int = 10,
+    pinch_x: float = 0.0,
+) -> None:
+    """用光滑四边面生成饱满枕形 3D 蝴蝶结瓣/结心/飘带。"""
+    uv_layer, col_layer = _ensure_uv_and_col(bm)
+    mat = mathutils.Euler(rot_euler, "XYZ").to_matrix()
+    ctr = mathutils.Vector(center)
+    u0, v0, u1, v1 = uv_rect
+
+    rings = []
+    for iv in range(v_seg + 1):
+        phi = -0.5 * math.pi + math.pi * (iv / float(v_seg))
+        cp, sp = math.cos(phi), math.sin(phi)
+        ring = []
+        for iu in range(u_seg):
+            th = (2.0 * math.pi * iu) / u_seg
+            lx = cp * math.cos(th) * radii[0]
+            ly = cp * math.sin(th) * radii[1]
+            lz = sp * radii[2]
+            if pinch_x != 0.0:
+                # 让蝴蝶结一端收窄捏进结心、另一端饱满蓬起
+                t_pinch = max(0.22, min(1.35, 0.85 + pinch_x * (lx / max(radii[0], 1e-4))))
+                ly *= t_pinch
+                lz *= t_pinch
+            wpt = ctr + mat @ mathutils.Vector((lx, ly, lz))
+            ring.append(bm.verts.new((wpt.x, wpt.y, wpt.z)))
+        rings.append(ring)
+
+    for iv in range(v_seg):
+        va = v0 + (v1 - v0) * (iv / float(v_seg))
+        vb = v0 + (v1 - v0) * ((iv + 1) / float(v_seg))
+        for iu in range(u_seg):
+            ju = (iu + 1) % u_seg
+            ua = u0 + (u1 - u0) * (iu / float(u_seg))
+            ub = u0 + (u1 - u0) * ((iu + 1) / float(u_seg))
+            verts = [rings[iv][iu], rings[iv][ju], rings[iv + 1][ju], rings[iv + 1][iu]]
+            uvs = [(ua, va), (ub, va), (ub, vb), (ua, vb)]
+            try:
+                f = bm.faces.new(verts)
+                f.smooth = True
+                for lp, uv in zip(f.loops, uvs):
+                    lp[uv_layer].uv = uv
+                    lp[col_layer] = vcol
+            except ValueError:
+                pass
+
+
+def build_3d_bow(bm: bmesh.types.BMesh, center: Tuple[float, float, float],
+                 scale: float = 1.0, facing_back: bool = False) -> None:
+    """构建超精致饱满的 3D 双瓣蝴蝶结 + 结心 + 飘逸双缎带尾。"""
+    cx, cy, cz = center
+    sign_y = 1.0 if facing_back else -1.0
+    # 结心小枕头
+    _add_ellipsoid_part(bm, (cx, cy, cz),
+                        (0.022 * scale, 0.016 * scale, 0.020 * scale),
+                        (0.0, 0.0, 0.0), UV_BOW, VCOL_BOW, u_seg=10, v_seg=6)
+    # 左右饱满结瓣
+    for s in (-1.0, 1.0):
+        _add_ellipsoid_part(
+            bm,
+            (cx + s * 0.048 * scale, cy + sign_y * 0.005 * scale, cz + 0.006 * scale),
+            (0.048 * scale, 0.018 * scale, 0.032 * scale),
+            (0.0, s * 0.16, -s * sign_y * 0.22),
+            UV_BOW, VCOL_BOW, u_seg=10, v_seg=6, pinch_x=s * 0.55,
+        )
+        # 优雅飘带尾
+        _add_ellipsoid_part(
+            bm,
+            (cx + s * 0.026 * scale, cy + sign_y * 0.002 * scale, cz - 0.046 * scale),
+            (0.016 * scale, 0.009 * scale, 0.048 * scale),
+            (sign_y * 0.12, -s * 0.28, 0.0),
+            UV_BOW, VCOL_BOW, u_seg=8, v_seg=6,
+        )
+
+
+def assign_dress_rig_weights(obj: bpy.types.Object, arm_obj: bpy.types.Object, lm: Dict[str, float]) -> None:
+    """给母版裙赋予平滑零拉扯的 20 骨 HeroRig 权重（躯干+泡泡袖跟抬臂+4 骨弹性裙摆飘扬！）。"""
+    pelvis_z = lm["pelvis_z"]
+    sh_z = lm["shoulder_z"]
+    sh_x = lm["shoulder_x"]
+
+    bmap: Dict[str, List[Tuple[int, float]]] = {}
+    for vi, v in enumerate(obj.data.vertices):
+        x, y, z = v.co.x, v.co.y, v.co.z
+        ax = abs(x)
+        if z > WAIST_Z + 0.035 and ax > sh_x * 1.12:
+            # 泡泡袖根部向 Chest 平滑过渡，外半段跟 UpperArm 自然呼吸起伏，绝不撕裂腋下！
+            side = ".L" if x >= 0 else ".R"
+            t = float(np.clip((ax - sh_x * 1.12) / 0.095, 0.0, 1.0))
+            w = [("UpperArm" + side, 0.55 * t), ("Chest", 1.0 - 0.55 * t)]
+        elif z >= WAIST_Z + 0.015:
+            t = float(np.clip((z - WAIST_Z) / max(sh_z - WAIST_Z, 0.12), 0.0, 1.0))
+            w = [("Chest", 0.35 + 0.65 * t), ("Spine", 0.65 * (1.0 - t))]
+        else:
+            t_sk = float(np.clip((WAIST_Z + 0.015 - z) / 0.26, 0.0, 1.0))
+            sk_w = 0.85 * t_sk
+            pel_w = 1.0 - sk_w
+            w = [("Pelvis", pel_w)]
+            if sk_w > 0.01:
+                ang = math.atan2(x, -(y - TORSO_CY))
+                w_f = max(0.0, math.cos(ang))
+                w_b = max(0.0, -math.cos(ang))
+                w_l = max(0.0, math.sin(ang))
+                w_r = max(0.0, -math.sin(ang))
+                tot = max(w_f + w_b + w_l + w_r, 1e-4)
+                for bn, val in [("Skirt.F", w_f), ("Skirt.B", w_b), ("Skirt.L", w_l), ("Skirt.R", w_r)]:
+                    if val > 0.01:
+                        w.append((bn, sk_w * (val / tot)))
+        for bn, wt in w:
+            bmap.setdefault(bn, []).append((vi, float(wt)))
+
+    obj.vertex_groups.clear()
+    for bn, pairs in bmap.items():
+        vg = obj.vertex_groups.new(name=bn)
+        for vi, wt in pairs:
+            vg.add([vi], wt, "REPLACE")
+    mod = obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm_obj
+    obj.parent = arm_obj
+
+
+def finalize_smooth_mesh(bm: bmesh.types.BMesh, name: str, subsurf_levels: int = 1) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+
+    # Catmull-Clark 细分让每一条褶皱、领边、泡泡袖与蝴蝶结都呈现陶瓷盲盒手办般圆润质感！
+    if subsurf_levels > 0:
+        sub = obj.modifiers.new("Subsurf", "SUBSURF")
+        sub.levels = subsurf_levels
+        sub.render_levels = subsurf_levels
+        sub.uv_smooth = "PRESERVE_BOUNDARIES"
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+
+    obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.calc_loop_triangles()
+    return obj
+
+
+def create_dress_template(tpl_name: str, lm: Dict[str, float]) -> Tuple[bpy.types.Object, bpy.types.Object, int]:
+    bm = bmesh.new()
+
+    if tpl_name == "tpl_sailor_puff":
+        build_bodice_mesh(bm, sleeveless=False)
+        build_puff_sleeve(bm, +1, puffy=0.95)
+        build_puff_sleeve(bm, -1, puffy=0.95)
+        build_pleated_skirt_mesh(
+            bm, z_top=0.505, z_bot=0.242, rx_top=0.186, ry_top=0.158,
+            rx_bot=0.365, ry_bot=0.315, pleats=12, pleat_amp=0.055,
+            uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.72, scallop_amp=0.008,
+        )
+        # 撞色水手荷叶衬裙下摆
+        build_pleated_skirt_mesh(
+            bm, z_top=0.335, z_bot=0.208, rx_top=0.255, ry_top=0.220,
+            rx_bot=0.352, ry_bot=0.305, pleats=16, pleat_amp=0.048,
+            uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.85, scallop_amp=0.011,
+        )
+        build_waist_sash(bm, z_mid=0.505, half_h=0.018, rx=0.194, ry=0.165)
+        build_collar(bm, style="sailor", sleeveless=False)
+        build_3d_bow(bm, (0.0, -0.212, 0.618), scale=1.08, facing_back=False)
+
+    elif tpl_name == "tpl_peterpan_puff":
+        build_bodice_mesh(bm, sleeveless=False)
+        build_puff_sleeve(bm, +1, puffy=1.05)
+        build_puff_sleeve(bm, -1, puffy=1.05)
+        build_pleated_skirt_mesh(
+            bm, z_top=0.508, z_bot=0.238, rx_top=0.188, ry_top=0.158,
+            rx_bot=0.378, ry_bot=0.326, pleats=14, pleat_amp=0.058,
+            uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.70, scallop_amp=0.009,
+        )
+        build_pleated_skirt_mesh(
+            bm, z_top=0.330, z_bot=0.212, rx_top=0.260, ry_top=0.224,
+            rx_bot=0.358, ry_bot=0.310, pleats=18, pleat_amp=0.042,
+            uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.88, scallop_amp=0.010,
+        )
+        build_waist_sash(bm, z_mid=0.508, half_h=0.020, rx=0.195, ry=0.166)
+        build_collar(bm, style="peterpan", sleeveless=False)
+        build_3d_bow(bm, (0.0, -0.214, 0.652), scale=1.18, facing_back=False)
+
+    elif tpl_name == "tpl_sleeveless_a":
+        build_bodice_mesh(bm, sleeveless=True)
+        build_pleated_skirt_mesh(
+            bm, z_top=0.508, z_bot=0.242, rx_top=0.184, ry_top=0.156,
+            rx_bot=0.355, ry_bot=0.308, pleats=10, pleat_amp=0.052,
+            uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.76, scallop_amp=0.008,
+        )
+        build_pleated_skirt_mesh(
+            bm, z_top=0.330, z_bot=0.214, rx_top=0.248, ry_top=0.216,
+            rx_bot=0.340, ry_bot=0.296, pleats=16, pleat_amp=0.040,
+            uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.88, scallop_amp=0.009,
+        )
+        build_waist_sash(bm, z_mid=0.508, half_h=0.018, rx=0.192, ry=0.164)
+        build_collar(bm, style="peterpan", sleeveless=True)
+        build_3d_bow(bm, (0.0, -0.210, 0.658), scale=1.00, facing_back=False)
+
+    elif tpl_name == "tpl_tiered_cake":
+        build_bodice_mesh(bm, sleeveless=False)
+        build_puff_sleeve(bm, +1, puffy=1.12)
+        build_puff_sleeve(bm, -1, puffy=1.12)
+        # 上层蛋糕蓬蓬荷叶裙
+        build_pleated_skirt_mesh(
+            bm, z_top=0.512, z_bot=0.335, rx_top=0.190, ry_top=0.160,
+            rx_bot=0.345, ry_bot=0.298, pleats=14, pleat_amp=0.062,
+            uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.66, scallop_amp=0.012,
+        )
+        # 下层公主大蓬裙
+        build_pleated_skirt_mesh(
+            bm, z_top=0.370, z_bot=0.222, rx_top=0.275, ry_top=0.238,
+            rx_bot=0.400, ry_bot=0.346, pleats=18, pleat_amp=0.056,
+            uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.78, scallop_amp=0.010,
+        )
+        # 底层雪白蕾丝衬裙
+        build_pleated_skirt_mesh(
+            bm, z_top=0.285, z_bot=0.198, rx_top=0.320, ry_top=0.276,
+            rx_bot=0.386, ry_bot=0.334, pleats=20, pleat_amp=0.044,
+            uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.90, scallop_amp=0.010,
+        )
+        build_waist_sash(bm, z_mid=0.512, half_h=0.024, rx=0.198, ry=0.169)
+        build_collar(bm, style="peterpan", sleeveless=False)
+        build_3d_bow(bm, (0.0, -0.214, 0.654), scale=0.96, facing_back=False)
+        # 背面大公主蝴蝶结（360° 转圈惊喜焦点！）
+        build_3d_bow(bm, (0.0, 0.128, 0.505), scale=1.42, facing_back=True)
+
+    obj = finalize_smooth_mesh(bm, f"Dress_{tpl_name}", subsurf_levels=1)
+    tris = len(obj.data.loop_triangles)
+    arm_obj = create_standard_hero_armature(lm)
+    assign_dress_rig_weights(obj, arm_obj, lm)
+    return obj, arm_obj, tris
+
+
+def apply_preview_mat(obj: bpy.types.Object, png_path: Path) -> None:
+    mat = bpy.data.materials.new(f"Preview_{obj.name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(png_path))
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if "Roughness" in bsdf.inputs:
+        bsdf.inputs["Roughness"].default_value = 0.85
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
+def render_dressed_hero_qa(tpl_name: str, tex_png: Path, sleeveless: bool) -> np.ndarray:
+    """将刚生成的母版裙穿在真实 hero_chibi_rig + hair_apricot 上，渲染 正/斜/正侧90°/背 4 视角零穿模质检条！"""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(MODELS_DIR / "hero_chibi_rig.fbx"))
+    bpy.ops.import_scene.fbx(filepath=str(MODELS_DIR / "hair_apricot.fbx"))
+    bpy.ops.import_scene.fbx(filepath=str(MODELS_DIR / f"{tpl_name}.fbx"))
+
+    keep_objs = []
+    for o in list(bpy.context.scene.objects):
+        if o.type != "MESH":
+            continue
+        n = o.name
+        if "TorsoInner" in n:
+            o.hide_render = True
+            o.hide_viewport = True
+            continue
+        if "UpperArms" in n and not sleeveless:
+            o.hide_render = True
+            o.hide_viewport = True
+            continue
+        if "Hair" in n:
+            apply_preview_mat(o, TEX_DIR / "hair_apricot.png")
+        elif "Dress_" in n:
+            apply_preview_mat(o, tex_png)
+        else:
+            apply_preview_mat(o, TEX_DIR / "body_skin.png")
+        keep_objs.append(o)
+
+    return render_4views_strip(keep_objs, None, frame_size=288)
+
+
+def main() -> None:
+    lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))
+    specs = [
+        ("tpl_sailor_puff",   TEX_DIR / "tpl_teal_sailor.png",  False),
+        ("tpl_peterpan_puff", TEX_DIR / "tpl_pink_gingham.png", False),
+        ("tpl_sleeveless_a",  TEX_DIR / "tpl_strawberry.png",   True),
+        ("tpl_tiered_cake",   TEX_DIR / "tpl_black_ribbon.png", False),
+    ]
+
+    for tpl_name, _, _ in specs:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        obj, arm_obj, tris = create_dress_template(tpl_name, lm)
+        kb = export_rigged_fbx(arm_obj, [obj], MODELS_DIR / f"{tpl_name}.fbx")
+        print(f"👗 [{tpl_name}.fbx] {tris} tris ({kb} KB)")
+
+    qa_rows = []
+    for tpl_name, tex_png, sleeveless in specs:
+        if tex_png.exists():
+            qa_rows.append(render_dressed_hero_qa(tpl_name, tex_png, sleeveless))
+
+    if qa_rows:
+        grid = np.concatenate(qa_rows, axis=0)
+        out_qa = OUT_HY3D / "route2_4templates_qa.png"
+        save_rgba_png(grid, out_qa)
+        print(f"🖼️ 路线二 4 母版合体 4 视角防穿模质检图 -> {out_qa}")
+
+
+if __name__ == "__main__":
+    main()

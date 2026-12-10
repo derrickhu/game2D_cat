@@ -17,11 +17,29 @@ namespace DressSort
     {
         const string ResBase = "Dress3D/";
 
+        static readonly HashSet<string> SailorDressIds = new HashSet<string>
+        {
+            "teal_sailor", "navy_stripe", "sea_navy", "grape_school",
+            "macaron_sky", "mint_latte", "tennis_dress",
+        };
+
         static readonly HashSet<string> SleevelessIds = new HashSet<string>
         {
-            "black_ribbon", "lemon_print", "orange_slice", "ivory_lace", "black_gold", "apple_denim",
-            "cherry_red", "coral_sun", "cream_collar", "blueberry", "candy_berry",
-            "candy_blueberry", "candy_grape", "cream_cat", "cream_cloud",
+            "ivory_lace", "orange_slice", "strawberry", "berry_buns", "candy_berry",
+            "candy_blueberry", "candy_grape", "mint_bow", "mint_apron", "honey_bow",
+            "coral_sun", "blueberry", "cream_cat", "cream_cloud", "cream_collar",
+            "apple_denim", "hawthorn_jumper", "matcha_pinafore", "fruit_melon",
+            "starfish_dress", "cherry_red", "lemon_raincoat", "sunflower",
+        };
+
+        static readonly HashSet<string> TieredCakeIds = new HashSet<string>
+        {
+            "black_ribbon", "black_gold", "night_gown", "ivory_pearl", "lilac_lace",
+            "peach_dance", "rose_velvet", "rose_wine", "ruby_heart", "sapphire_star",
+            "wisteria_jewel", "glacier_gold", "lavender_star", "camel_cape", "snow_coat",
+            "maple_coat", "pine_velvet", "camellia", "festival_hydrangea", "festival_lantern",
+            "festival_matcha", "fruit_mango", "fruit_plum", "honey_amber",
+            "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "mystery",
         };
 
         static int s_nextStudioSlot;
@@ -29,8 +47,10 @@ namespace DressSort
         int studioSlot;
         RawImage display;
         RenderTexture rt;
+        RenderTexture maskRt;
         GameObject studioRoot;
         Camera rigCam;
+        Camera maskCam;
         Transform turntabRoot;
         GameObject heroInstance;
         readonly Dictionary<string, Transform> boneMap = new Dictionary<string, Transform>();
@@ -40,6 +60,7 @@ namespace DressSort
         readonly Dictionary<string, Vector3> restLocalPos = new Dictionary<string, Vector3>();
 
         Shader toonShader;
+        Shader partMaskShader;
         Shader premulUiShader;
         Material faceMat;
         Material bodyMat;
@@ -49,6 +70,7 @@ namespace DressSort
         Material uiMat;
 
         GameObject torsoInnerGo;
+        GameObject upperArmsGo;
         GameObject activeDressGo;
         GameObject activeHairGo;
         GameObject activeWingGo;
@@ -119,6 +141,8 @@ namespace DressSort
             toonShader = Resources.Load<Shader>(ResBase + "Shaders/DressComicToon")
                 ?? Shader.Find("DressSort/ComicToon3D")
                 ?? Shader.Find("Standard");
+            partMaskShader = Resources.Load<Shader>(ResBase + "Shaders/DressPartMask")
+                ?? Shader.Find("DressSort/PartMask3D");
             premulUiShader = Resources.Load<Shader>(ResBase + "Shaders/DressPremulUI")
                 ?? Shader.Find("DressSort/PremulUI");
 
@@ -131,7 +155,7 @@ namespace DressSort
 
             studioSlot = s_nextStudioSlot++;
             // WebGL1 真机上 SystemInfo.graphicsMemorySize 常报 <=512 且禁用 RT MSAA；
-            // 统一使用 1024x1284 超采样 RT（约 2x Retina 超采样抗锯齿），确保手机真机清晰锐利不糊！
+            // 统一使用 1024x1284 超采样彩色 RT + 同分辨率 PartID/Depth 辅助 RT 实现业内三层漫画描边！
             int rtW = 1024;
             int rtH = 1284;
             rt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
@@ -143,15 +167,38 @@ namespace DressSort
             };
             rt.Create();
 
+            if (partMaskShader != null)
+            {
+                maskRt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "DressPaperDoll3D_MaskRT_" + studioSlot,
+                    antiAliasing = 1,
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                maskRt.Create();
+            }
+
             display.texture = rt;
             display.color = Color.white;
             if (premulUiShader != null)
             {
                 uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
-                // 在 1024x1284 超采样 RT 上绘制清晰、连续、与 2D 按钮线宽一致的 5.4px 深可可棕漫画外描边！
+                // L1 外轮廓：5.4px 深可可棕（与 2D 按钮线宽一致）
                 uiMat.SetColor("_OutlineColor", new Color(0.25f, 0.12f, 0.14f, 1f));
                 uiMat.SetFloat("_OutlinePx", 5.4f);
                 uiMat.SetFloat("_StickerPx", 0.0f);
+                if (maskRt != null)
+                {
+                    // L2 部位/子部位交界彩线 + L3 深度重叠结构线（头/领/袖/裙/结/腿/翼全部清晰分界！）
+                    uiMat.SetTexture("_MaskTex", maskRt);
+                    uiMat.SetFloat("_UsePartMask", 1.0f);
+                    uiMat.SetColor("_InnerColor", new Color(0.32f, 0.16f, 0.18f, 1f));
+                    uiMat.SetFloat("_InnerPx", 2.6f);
+                    uiMat.SetFloat("_InnerStrength", 0.82f);
+                    uiMat.SetFloat("_CreasePx", 1.8f);
+                    uiMat.SetFloat("_CreaseStrength", 0.46f);
+                }
                 display.material = uiMat;
             }
 
@@ -161,7 +208,7 @@ namespace DressSort
 
             var camGo = new GameObject("StudioCam");
             camGo.transform.SetParent(studioRoot.transform, false);
-            // 弱透视 24° + 6° 柔和轻俯视，角色脚底恰好贴合 2D 秀台圆盘！
+            // 弱透视 23.5° + 4.5° 柔和轻俯视，角色脚底恰好贴合 2D 秀台圆盘！
             camGo.transform.localPosition = new Vector3(0f, 1.04f, -4.15f);
             camGo.transform.localRotation = Quaternion.Euler(4.5f, 0f, 0f);
             rigCam = camGo.AddComponent<Camera>();
@@ -174,7 +221,27 @@ namespace DressSort
             rigCam.targetTexture = rt;
             rigCam.allowMSAA = true;
             rigCam.allowHDR = false;
-            rigCam.depth = -40 - studioSlot;
+            rigCam.depth = -40 - studioSlot * 2;
+
+            if (partMaskShader != null && maskRt != null)
+            {
+                var mCamGo = new GameObject("StudioMaskCam");
+                mCamGo.transform.SetParent(camGo.transform, false);
+                mCamGo.transform.localPosition = Vector3.zero;
+                mCamGo.transform.localRotation = Quaternion.identity;
+                maskCam = mCamGo.AddComponent<Camera>();
+                maskCam.orthographic = false;
+                maskCam.fieldOfView = rigCam.fieldOfView;
+                maskCam.nearClipPlane = rigCam.nearClipPlane;
+                maskCam.farClipPlane = rigCam.farClipPlane;
+                maskCam.clearFlags = CameraClearFlags.SolidColor;
+                maskCam.backgroundColor = new Color(0f, 1f, 0.5f, 0f);
+                maskCam.targetTexture = maskRt;
+                maskCam.allowMSAA = false;
+                maskCam.allowHDR = false;
+                maskCam.depth = rigCam.depth - 1;
+                maskCam.SetReplacementShader(partMaskShader, "");
+            }
 
             turntabRoot = new GameObject("Turntable").transform;
             turntabRoot.SetParent(studioRoot.transform, false);
@@ -190,15 +257,15 @@ namespace DressSort
 
             CacheSkeleton(heroInstance.transform);
 
-            // 创建 5 套轻量赛璐璐材质（共用同一个 Shader，极低状态切换）
-            // 适配混元 3D 黏土人盲盒手办贴图：细腻轻描边 + 柔暖亮脸模式，彻底消除高模细碎黑纹！
-            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0032f, 1.0f);
+            // 创建 5 套轻量赛璐璐材质 + 精准部位 ID（用于双 RT 分层内描边）
+            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 1.0f, 0.22f);
             faceMat.mainTextureScale = Vector2.one;
             faceMat.mainTextureOffset = Vector2.zero;
-            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0035f, 0.45f);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/dress_teal_sailor", 0.0038f, 0.25f);
-            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0032f, 0.78f);
-            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0026f, 0.30f);
+            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.45f, 0.42f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.20f, 0.62f);
+            dressMat.SetFloat("_SubPartMode", 1.0f);
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.78f, 0.22f);
+            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.30f, 1.00f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -212,19 +279,28 @@ namespace DressSort
                     smr.sharedMaterial = bodyMat;
                     torsoInnerGo = smr.gameObject;
                 }
+                else if (n.Contains("UpperArms"))
+                {
+                    smr.sharedMaterial = bodyMat;
+                    upperArmsGo = smr.gameObject;
+                }
                 else
                     smr.sharedMaterial = bodyMat;
             }
         }
 
-        Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft)
+        Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft, float partId)
         {
             var mat = new Material(toonShader) { name = matName };
             Texture2D tex = Resources.Load<Texture2D>(texResPath);
             if (tex != null) mat.mainTexture = tex;
             mat.SetColor("_Color", Color.white);
+            mat.SetColor("_TrimColor", new Color(1.0f, 0.992f, 0.978f, 1f));
+            mat.SetColor("_AccentColor", new Color(0.98f, 0.68f, 0.76f, 1f));
+            mat.SetFloat("_UseMaskTint", 0.0f);
+            mat.SetFloat("_PartId", partId);
+            mat.SetFloat("_SubPartMode", 0.0f);
             mat.SetColor("_OutlineColor", new Color(0.30f, 0.17f, 0.19f, 1f));
-            mat.SetColor("_ShadowTint", new Color(0.89f, 0.83f, 0.91f, 1f));
             mat.SetFloat("_OutlineWidth", outlineW);
             mat.SetFloat("_IsFace", faceSoft);
             mat.SetFloat("_RimStrength", Mathf.Lerp(0.22f, 0.08f, faceSoft));
@@ -289,20 +365,16 @@ namespace DressSort
             string id = dress != null && !string.IsNullOrEmpty(dress.id) ? dress.id : "teal_sailor";
             bool sleeveless = SleevelessIds.Contains(id);
 
-            // 优先加载该款专属混元 3D 穿戴裙模（Models/dress_{id}.fbx），否则按无袖/短袖回退至混元 3D 代表母版或程序化母版
-            string bespokeModel = "dress_" + id;
+            // 路线二：全衣柜 66 款连衣裙统一路由至 4 套光滑四边面精修母版（零碎边、零穿帮、统一洁净 6 槽 UV！）
             string archetype;
-            if (Resources.Load<GameObject>(ResBase + "Models/" + bespokeModel) != null)
-            {
-                archetype = bespokeModel;
-            }
+            if (SailorDressIds.Contains(id))
+                archetype = "tpl_sailor_puff";
+            else if (sleeveless)
+                archetype = "tpl_sleeveless_a";
+            else if (TieredCakeIds.Contains(id))
+                archetype = "tpl_tiered_cake";
             else
-            {
-                string hyFallback = sleeveless ? "dress_ivory_lace" : "dress_teal_sailor";
-                archetype = Resources.Load<GameObject>(ResBase + "Models/" + hyFallback) != null
-                    ? hyFallback
-                    : (sleeveless ? "dress_m01_sleeveless_a" : "dress_m02_puff_short");
-            }
+                archetype = "tpl_peterpan_puff";
 
             if (loadedDressArchetype != archetype || activeDressGo == null)
             {
@@ -311,24 +383,51 @@ namespace DressSort
                 loadedDressArchetype = archetype;
             }
 
-            // 穿连衣裙时自动隐藏躯干内衬，物理杜绝穿模！
+            // 物理级 0 穿帮分区遮罩：穿裙隐藏躯干内衬；穿有袖母版自动隐藏素体上臂，无袖母版保留裸臂！
             if (torsoInnerGo != null)
                 torsoInnerGo.SetActive(activeDressGo == null);
+            if (upperArmsGo != null)
+                upperArmsGo.SetActive(activeDressGo == null || sleeveless);
 
-            Texture2D bespoke = Resources.Load<Texture2D>(ResBase + "Textures/dress_" + id);
+            // 优先匹配专属手绘 1024px 母版贴图（草莓系共享 tpl_strawberry），其余款走 3 区精准染色保雪白领口+撞色结！
+            string bespokeKey = (id == "berry_buns" || id == "candy_berry") ? "strawberry" : id;
+            Texture2D bespoke = Resources.Load<Texture2D>(ResBase + "Textures/tpl_" + bespokeKey);
             if (bespoke != null)
             {
                 dressMat.mainTexture = bespoke;
+                dressMat.SetFloat("_UseMaskTint", 0.0f);
                 dressMat.SetColor("_Color", Color.white);
             }
             else
             {
-                // 其余未单独建混元 3D 的款式自动复用同廓形混元母版网 + 柔和马卡龙色调叠加，确保全衣柜 100% 可试穿！
-                Texture2D neutralBase = Resources.Load<Texture2D>(ResBase + "Textures/"
-                    + (sleeveless ? "dress_ivory_lace" : "dress_teal_sailor"));
-                dressMat.mainTexture = neutralBase != null ? neutralBase : Texture2D.whiteTexture;
-                Color accent = dress != null ? dress.accent : new Color(0.96f, 0.66f, 0.76f, 1f);
-                dressMat.SetColor("_Color", Color.Lerp(Color.white, accent, 0.55f));
+                string baseTexName = "tpl_base_solid";
+                if (id.Contains("check") || id.Contains("gingham") || id.Contains("school") || id.Contains("plaid"))
+                    baseTexName = "tpl_base_gingham";
+                else if (id.Contains("dot") || id.Contains("star") || id.Contains("candy") || id.Contains("berry")
+                      || id.Contains("sakura") || id.Contains("cat") || id.Contains("cloud") || id.Contains("jewel")
+                      || id.Contains("pearl") || id.Contains("fruit"))
+                    baseTexName = "tpl_base_polka";
+
+                Texture2D baseTex = Resources.Load<Texture2D>(ResBase + "Textures/" + baseTexName)
+                    ?? Resources.Load<Texture2D>(ResBase + "Textures/tpl_base_solid");
+                dressMat.mainTexture = baseTex != null ? baseTex : Texture2D.whiteTexture;
+                dressMat.SetFloat("_UseMaskTint", 1.0f);
+
+                Color acc = dress != null ? dress.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
+                float lum = acc.r * 0.299f + acc.g * 0.587f + acc.b * 0.114f;
+                // 主布料保持清爽马卡龙糖果色（深色礼裙保浓郁质感，亮色裙不过曝）
+                Color fabricCol = lum < 0.30f
+                    ? Color.Lerp(acc, new Color(0.24f, 0.22f, 0.30f, 1f), 0.18f)
+                    : Color.Lerp(acc, Color.white, 0.12f);
+                Color trimCol = new Color(1.0f, 0.992f, 0.976f, 1f);
+                // 蝴蝶结与腰带自动配高颜值撞色（深裙配奶油金/浅粉结，浅裙配鲜明饱和糖果结）
+                Color bowCol = lum < 0.35f
+                    ? new Color(1.0f, 0.92f, 0.72f, 1f)
+                    : Color.Lerp(acc, new Color(0.94f, 0.42f, 0.56f, 1f), 0.42f);
+
+                dressMat.SetColor("_Color", fabricCol);
+                dressMat.SetColor("_TrimColor", trimCol);
+                dressMat.SetColor("_AccentColor", bowCol);
             }
         }
 
@@ -490,7 +589,10 @@ namespace DressSort
 
         public void RenderNow()
         {
-            if (rigCam != null && rt != null && studioRoot != null && studioRoot.activeSelf)
+            if (studioRoot == null || !studioRoot.activeSelf) return;
+            if (maskCam != null && maskRt != null)
+                maskCam.Render();
+            if (rigCam != null && rt != null)
                 rigCam.Render();
         }
 
@@ -661,11 +763,17 @@ namespace DressSort
         void OnDestroy()
         {
             if (rigCam != null) rigCam.targetTexture = null;
+            if (maskCam != null) maskCam.targetTexture = null;
             if (studioRoot != null) SafeDestroy(studioRoot);
             if (rt != null)
             {
                 rt.Release();
                 SafeDestroy(rt);
+            }
+            if (maskRt != null)
+            {
+                maskRt.Release();
+                SafeDestroy(maskRt);
             }
             if (faceMat != null) SafeDestroy(faceMat);
             if (bodyMat != null) SafeDestroy(bodyMat);
