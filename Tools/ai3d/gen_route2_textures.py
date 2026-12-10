@@ -267,20 +267,21 @@ def draw_standard_collar(img: Image.Image, collar_col: RGB, stripe_col: RGB | No
                          double_stripe: bool = False, eyelet: bool = False) -> None:
     box = uv_box("collar")
     in_b = uv_inner("collar")
-    fill_vertical_gradient(img, box, lighten(collar_col, 0.06), darken(collar_col, 0.06))
+    fill_vertical_gradient(img, box, lighten(collar_col, 0.06), darken(collar_col, 0.05))
     draw = ImageDraw.Draw(img)
     x0, y0, x1, y1 = in_b
+    h = y1 - y0
     ink = darken(collar_col, 0.58)
-    # 领子外沿（v=0.48 -> PIL y1）画精致暖棕勾边与水手双杠
+    # 领子可见顶面外沿 (v∈[0.08..0.42] -> y1 向上) 绘制清晰饱满的水手双杠 / 蕾丝花边，正面 100% 醒目！
     if stripe_col:
-        draw.rectangle((box[0], y1 - 54, box[2], y1 - 36), fill=stripe_col)
+        draw.rectangle((box[0], y1 - int(h * 0.22), box[2], y1 - int(h * 0.12)), fill=stripe_col)
         if double_stripe:
-            draw.rectangle((box[0], y1 - 84, box[2], y1 - 70), fill=stripe_col)
+            draw.rectangle((box[0], y1 - int(h * 0.38), box[2], y1 - int(h * 0.30)), fill=stripe_col)
     if eyelet:
         for cx in range(x0 + 24, x1 - 16, 44):
-            draw.ellipse((cx - 8, y1 - 44, cx + 8, y1 - 28), fill=darken(collar_col, 0.22))
-    draw.line([(box[0], y1 - 10), (box[2], y1 - 10)], fill=ink, width=8)
-    draw.line([(box[0], y0 + 8), (box[2], y0 + 8)], fill=ink, width=6)
+            draw.ellipse((cx - 9, y1 - int(h * 0.24), cx + 9, y1 - int(h * 0.24) + 18), fill=darken(collar_col, 0.24))
+    draw.line([(box[0], y1 - 14), (box[2], y1 - 14)], fill=ink, width=8)
+    draw.line([(box[0], y0 + 10), (box[2], y0 + 10)], fill=ink, width=6)
 
 
 def draw_standard_sleeve(img: Image.Image, sleeve_col: RGB, cuff_col: RGB,

@@ -521,6 +521,56 @@ def split_obj_by_predicate(src: bpy.types.Object, name_keep: str, pred_fn) -> bp
     return dup
 
 
+def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -> None:
+    """用光滑细分蜜桃肤色颈胸内柱替换 AI 原模锯齿白背心颈口：
+    底端深插进连衣裙领口内 (z=0.615)，顶端深插进头模颅底内 (z=0.848)，
+    采样 body_skin.png 实测手臂纯肤色 UV (0.706, 0.801)，彻底 0 白背心带、0 颈部断层、0 锯齿黑点！
+    """
+    bm = bmesh.new()
+    bm.from_mesh(limbs_obj.data)
+    uv_layer = bm.loops.layers.uv.verify()
+    col_layer = bm.loops.layers.color.verify()
+
+    skin_uv = (0.706, 0.801)
+    vcol = (1.0, 1.0, 1.0, 0.48)
+    ns = 24
+    # (z, rx, ry, cy) — 严格贴合 hero_apricot_base_raw 实测颈部截面 (cy=-0.040, ry=0.090)
+    profile = [
+        (0.615, 0.118, 0.108, -0.046),
+        (0.675, 0.112, 0.102, -0.044),
+        (0.735, 0.100, 0.092, -0.041),
+        (0.775, 0.094, 0.088, -0.039),
+        (0.812, 0.092, 0.086, -0.040),
+        (0.858, 0.088, 0.082, -0.044),
+    ]
+
+    rings = []
+    for z, rx, ry, cy in profile:
+        ring = []
+        for i in range(ns):
+            th = (2.0 * math.pi * i) / ns
+            x = rx * math.sin(th)
+            y = cy - ry * math.cos(th)
+            ring.append(bm.verts.new((x, y, z)))
+        rings.append(ring)
+
+    for ir in range(len(rings) - 1):
+        for i in range(ns):
+            j = (i + 1) % ns
+            try:
+                f = bm.faces.new([rings[ir][i], rings[ir][j], rings[ir + 1][j], rings[ir + 1][i]])
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_layer].uv = skin_uv
+                    lp[col_layer] = vcol
+            except ValueError:
+                pass
+
+    bm.to_mesh(limbs_obj.data)
+    bm.free()
+    limbs_obj.data.polygons.foreach_set("use_smooth", [True] * len(limbs_obj.data.polygons))
+
+
 def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarray:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     raw = import_and_join_glb(glb_path, "HeroApricotRaw", yaw_deg)
@@ -546,14 +596,17 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     qa_strip = render_4views_strip([raw], albedo, frame_size=qa_frame)
 
     # 按颈部与精准肩臂/短裤切片拆分：
-    # - Hair_Apricot     : 完整头部 + 左侧低马尾
-    # - ChibiCoreLimbs   : 小臂+手 (|x|>=0.252)、小腿+袜鞋 (z<0.345)、颈柱 (z>=0.745 & |x|<0.115) — 始终显示
-    # - ChibiUpperArms   : 肩膀+上臂 (0.172<=|x|<0.252 & z>=0.46) — 穿有袖裙自动隐藏，无袖裙保留，彻底杜绝穿袖！
+    # - Hair_Apricot     : 完整头部 + 左侧低马尾（干脆切在 z>=0.796，彻底剥离旧白背心领边！）
+    # - ChibiCoreLimbs   : 小臂+手 (|x|>=0.248)、小腿+袜鞋 (z<0.345) + 光滑无缝蜜桃肤色颈柱 — 始终显示
+    # - ChibiUpperArms   : 肩膀+上臂 (0.172<=|x|<0.248 & z>=0.46) — 穿有袖裙自动隐藏，无袖裙保留，彻底杜绝穿袖！
     # - ChibiTorsoInner  : 躯干+白背心+短裤 — 穿任何连衣裙自动隐藏！
     neck_z = lm["neck_z"]
 
     def is_head_or_ponytail(c: mathutils.Vector) -> bool:
-        if c.z >= neck_z - 0.012:
+        # 保留前下巴尖 (y <= -0.11) 在 0.798，同时把耳后/后颈残留的细碎原颈柱切干净到 0.818，交给光滑皮肤颈柱无缝承接！
+        if c.z >= neck_z + 0.017:
+            return True
+        if c.z >= neck_z - 0.003 and (c.y <= -0.105 or abs(c.x) >= 0.135):
             return True
         # 左侧低马尾位于 x < -0.19 且偏后侧且高于手臂
         if c.z >= neck_z - 0.105 and c.x < -0.19 and c.y > -0.04:
@@ -564,7 +617,7 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
         if is_head_or_ponytail(c):
             return False
         ax = abs(c.x)
-        return (0.172 <= ax < 0.252) and (c.z >= 0.46)
+        return (0.172 <= ax < 0.248) and (c.z >= 0.46) and (c.z < 0.765)
 
     def is_core_limb(c: mathutils.Vector) -> bool:
         if is_head_or_ponytail(c) or is_upper_arm(c):
@@ -574,10 +627,7 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
         if c.z < 0.345:
             return True
         # 小臂 + 小手（从有袖裙袖口自然探出）
-        if ax >= 0.252:
-            return True
-        # 细颈柱（与头模下巴自然衔接）
-        if c.z >= 0.748 and ax < 0.115:
+        if ax >= 0.248:
             return True
         return False
 
@@ -592,6 +642,10 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
 
     t_head = decimate_smooth_and_vcol(head_obj, 5200, outline_alpha=0.52)
     t_limbs = decimate_smooth_and_vcol(limbs_obj, 3400, outline_alpha=0.55)
+    # 减面后再拼入光滑无缝皮肤颈胸柱（保持颈柱 100% 规整圆柱拓扑不被减面破坏！）
+    append_smooth_skin_neck(limbs_obj, lm)
+    limbs_obj.data.calc_loop_triangles()
+    t_limbs = len(limbs_obj.data.loop_triangles)
     t_uarm = decimate_smooth_and_vcol(upper_arms_obj, 900, outline_alpha=0.50)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
 
@@ -599,6 +653,25 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     assign_body_limb_weights(limbs_obj, arm_obj, lm)
     assign_body_limb_weights(upper_arms_obj, arm_obj, lm)
     assign_body_limb_weights(torso_obj, arm_obj, lm)
+
+    # 覆盖光滑颈柱区域的骨骼平滑过渡（z<=0.74 Chest -> 0.78 Neck -> >=0.82 Head，点头呼吸永不裂开！）
+    vg_chest = limbs_obj.vertex_groups.get("Chest") or limbs_obj.vertex_groups.new(name="Chest")
+    vg_neck = limbs_obj.vertex_groups.get("Neck") or limbs_obj.vertex_groups.new(name="Neck")
+    vg_head = limbs_obj.vertex_groups.get("Head") or limbs_obj.vertex_groups.new(name="Head")
+    for vi, v in enumerate(limbs_obj.data.vertices):
+        if abs(v.co.x) < 0.13 and v.co.z >= 0.60:
+            for vg in limbs_obj.vertex_groups:
+                vg.remove([vi])
+            if v.co.z <= 0.73:
+                vg_chest.add([vi], 1.0, "REPLACE")
+            elif v.co.z <= 0.79:
+                t = (v.co.z - 0.73) / 0.06
+                vg_chest.add([vi], 1.0 - t, "REPLACE")
+                vg_neck.add([vi], t, "REPLACE")
+            else:
+                t = min(1.0, (v.co.z - 0.79) / 0.05)
+                vg_neck.add([vi], 1.0 - t, "REPLACE")
+                vg_head.add([vi], t, "REPLACE")
 
     # 头部绑定 Head 骨
     head_obj.vertex_groups.clear()
