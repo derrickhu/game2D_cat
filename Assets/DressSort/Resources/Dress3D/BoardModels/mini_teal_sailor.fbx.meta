@@ -45,8 +45,8 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 2
-    totalVerticesCount: 1602
-    totalTrianglesCount: 3096
+    totalVerticesCount: 2250
+    totalTrianglesCount: 1798
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
@@ -147,12 +147,12 @@ ModelImporter:
       reserveDetailLevel: 0
     selectedVGMeshes:
     - index: 0
-      meshName: Mini_teal_sailor
+      meshName: Dress_teal_sailor
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: Mini_teal_sailor
+      meshName: Dress_teal_sailor
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: Wige5nitU3/lOnMxFDCwL5yEtmfUkssviE18JG55aI6g6KBWjiWXGzk=
+guid: DH4WvXuuASkgwPq36RXtYHS9Rsn7iaLEsuka5haQXLMbg0hfBej+JHY=
 ModelImporter:
   serializedVersion: 22361
   internalIDToNameTable: []
@@ -45,8 +45,8 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 2
-    totalVerticesCount: 1614
-    totalTrianglesCount: 3000
+    totalVerticesCount: 2909
+    totalTrianglesCount: 3200
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1

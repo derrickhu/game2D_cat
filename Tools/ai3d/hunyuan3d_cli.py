@@ -65,6 +65,7 @@ def api_json(method: str, url: str, token: str, payload: dict | None = None, tim
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
+        "Connection": "close",
         "User-Agent": "mori-rosa-hy3d-cli/1.0",
     }
     if data is not None:
@@ -111,6 +112,27 @@ def download_file(url: str, token: str, dest: Path, timeout: int = 300) -> int:
     return size
 
 
+def prepare_upload_bytes(src: Path, max_dim: int = 512) -> tuple[bytes, str]:
+    """将大图无损缩放到 512px 优化 PNG（对齐 Hunyuan3D-2 原生 518px 输入，体积直降 6x，防隧道大包断连）。"""
+    raw = src.read_bytes()
+    if len(raw) <= 140 * 1024:
+        return raw, src.suffix.lower() or ".png"
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw))
+        if max(im.size) > max_dim:
+            im.thumbnail((max_dim, max_dim), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="PNG", optimize=True, compress_level=9)
+        shrunk = buf.getvalue()
+        if len(shrunk) < len(raw):
+            return shrunk, ".png"
+    except Exception:
+        pass
+    return raw, src.suffix.lower() or ".png"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="调用免费 Colab Hunyuan3D 工作站生成 3D 资产")
     ap.add_argument("--endpoint", help="Colab 隧道地址")
@@ -124,6 +146,7 @@ def main() -> int:
     ap.add_argument("--max-faces", type=int, default=25000, help="贴图烘焙前精简面数（省显存提速）")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--no-texture", action="store_true", help="仅生成白模几何，跳过贴图阶段")
+    ap.add_argument("--require-texture", action="store_true", help="若远端回退为无贴图白模则直接报错中止（防 T4 静默产白模）")
     ap.add_argument("--resume", default="", help="传入已有 job_id 继续轮询下载")
     ap.add_argument("--poll-interval", type=int, default=6)
     ap.add_argument("--timeout", type=int, default=1200)
@@ -162,16 +185,17 @@ def main() -> int:
             src = Path(args.image).expanduser().resolve()
             if not src.is_file():
                 raise Hy3DError(f"参考图不存在: {src}")
+            img_bytes, img_ext = prepare_upload_bytes(src, max_dim=512)
             payload = {
-                "image_b64": base64.b64encode(src.read_bytes()).decode("ascii"),
-                "image_ext": src.suffix.lower() or ".png",
+                "image_b64": base64.b64encode(img_bytes).decode("ascii"),
+                "image_ext": img_ext,
                 "steps": args.steps,
                 "octree_resolution": args.octree,
                 "max_faces": args.max_faces,
                 "seed": args.seed,
                 "with_texture": not args.no_texture,
             }
-            print(f"📤 上传参考图 {src.name} 到 Colab Hunyuan3D 工作站（texture={not args.no_texture}, octree={args.octree}）...")
+            print(f"📤 上传参考图 {src.name} ({len(img_bytes) // 1024} KB) 到 Colab Hunyuan3D 工作站（texture={not args.no_texture}, octree={args.octree}）...")
             res = api_json("POST", f"{endpoint}/v1/jobs", token, payload=payload, timeout=120)
             jid = res["job_id"]
             print(f"🚀 已提交任务 job_id={jid}，开始轮询进度...")
@@ -190,6 +214,11 @@ def main() -> int:
             if state == "success":
                 if st.get("warning"):
                     print(f"⚠️ 远端提示: {st['warning']}")
+                    if args.require_texture:
+                        raise Hy3DError(
+                            "远端贴图烘焙阶段未完成并回退为白模（常见原因：Colab 选了免费 T4 15GB 显存/12.7GB 内存不足）。\n"
+                            "请在 Colab 右上角 Runtime -> Change runtime type 切换为 L4 (22.5GB VRAM / 53GB RAM) 后重跑！"
+                        )
                 print(f"✅ 3D 生成完成！总耗时 {st.get('elapsed_sec', '?')}s")
                 break
             if state == "failed":

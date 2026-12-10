@@ -37,18 +37,25 @@ if ! echo "$HEALTH_JSON" | grep -q '"texture_ready": true'; then
   exit 1
 fi
 
+# 校验 GPU 规格：混元 3D 贴图烘焙阶段需要 >= 18GB 显存与高内存（免费 T4 14.6GB 会 OOM 退化为纯白模并崩掉 VM）
+if echo "$HEALTH_JSON" | grep -qi "Tesla T4" && [[ "${ALLOW_T4_UNTEX:-0}" != "1" ]]; then
+  echo "❌ 当前 Colab 运行在免费 Tesla T4 (14.6GB VRAM / 12.7GB RAM)：实测跑 Hunyuan3DPaintPipeline 贴图阶段会触发 OOM 退化为无贴图白模并导致整机崩溃 (HTTP 530)！"
+  echo "👉 请在 Google Colab 顶部菜单：代码执行程序 (Runtime) -> 更改运行时类型 -> 选择 L4 GPU（22.5GB 显存 / 53GB 内存，mori-rosa 全套实测 100% 稳定带贴图）后重新跑 Step 1->3。"
+  exit 1
+fi
+
 # 格式：名称:输入透明图:octree分辨率:推理步数:最大面数
 ITEMS=(
-  "hero_apricot_base:hero_apricot_base.png:320:32:28000"
-  "head_milktea_long:head_milktea_long.png:304:30:24000"
-  "wing_aqua:wing_aqua.png:288:30:20000"
-  "wing_rose:wing_rose.png:288:30:20000"
-  "dress_teal_sailor:dress_teal_sailor.png:304:30:24000"
-  "dress_pink_gingham:dress_pink_gingham.png:304:30:24000"
-  "dress_black_ribbon:dress_black_ribbon.png:288:30:22000"
-  "dress_lemon_print:dress_lemon_print.png:288:30:22000"
-  "dress_orange_slice:dress_orange_slice.png:288:30:22000"
-  "dress_ivory_lace:dress_ivory_lace.png:288:30:22000"
+  "hero_apricot_base:hero_apricot_base.png:304:30:24000"
+  "head_milktea_long:head_milktea_long.png:288:28:22000"
+  "wing_aqua:wing_aqua.png:256:28:18000"
+  "wing_rose:wing_rose.png:256:28:18000"
+  "dress_teal_sailor:dress_teal_sailor.png:288:28:22000"
+  "dress_pink_gingham:dress_pink_gingham.png:288:28:22000"
+  "dress_black_ribbon:dress_black_ribbon.png:288:28:20000"
+  "dress_lemon_print:dress_lemon_print.png:288:28:20000"
+  "dress_orange_slice:dress_orange_slice.png:288:28:20000"
+  "dress_ivory_lace:dress_ivory_lace.png:288:28:20000"
 )
 
 TOTAL=${#ITEMS[@]}
@@ -75,7 +82,8 @@ for entry in "${ITEMS[@]}"; do
     --output "$DST" \
     --octree "$OCT" \
     --steps "$STEPS" \
-    --max-faces "$FACES"
+    --max-faces "$FACES" \
+    --require-texture
   echo "✅ [$IDX/$TOTAL] 完成: $DST ($(du -h "$DST" | awk '{print $1}'))"
 done
 

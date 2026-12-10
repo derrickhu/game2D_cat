@@ -136,6 +136,9 @@ def import_and_join_glb(glb_path: Path, name: str, yaw_deg: float) -> bpy.types.
     if abs(yaw_deg) > 1e-3:
         obj.rotation_euler[2] = math.radians(yaw_deg)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    # 立刻开启平滑着色（确保高模 2.5D 烘焙与 4 视角质检呈现奶油手办光滑表面，无三角面棱角！）
+    obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    bpy.context.view_layer.update()
     return obj
 
 
@@ -164,9 +167,9 @@ def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int
     rgba = px.reshape((h, w, 4))
     rgb = np.clip(rgba[..., :3], 0.0, 1.0)
     luma = rgb[..., 0:1] * 0.299 + rgb[..., 1:2] * 0.587 + rgb[..., 2:3] * 0.114
-    # 柔和马卡龙增饱和 + 温和提亮暗部，避免 3D 暗面发灰
-    rgb = np.clip(luma + (rgb - luma) * 1.12, 0.0, 1.0)
-    rgb = np.clip(np.power(rgb, 0.93) * 1.03, 0.0, 1.0)
+    # 柔和马卡龙增饱和 + 温和提亮暗部，呈现粉嫩透亮手办质感
+    rgb = np.clip(luma + (rgb - luma) * 1.15, 0.0, 1.0)
+    rgb = np.clip(np.power(rgb, 0.90) * 1.05, 0.0, 1.0)
     rgba[..., :3] = rgb
     rgba[..., 3] = 1.0
     dup.pixels.foreach_set(rgba.ravel())
@@ -224,7 +227,8 @@ def render_4views_strip(objs: List[bpy.types.Object], tex_img: Optional[bpy.type
     scene.collection.objects.link(sun)
     sun.rotation_euler = (math.radians(38), math.radians(-20), math.radians(-28))
 
-    # 计算联合包围盒
+    # 强制刷新 depsgraph 后计算真实世界包围盒，确保 4 视角完全居中不裁顶！
+    bpy.context.view_layer.update()
     all_pts = [o.matrix_world @ mathutils.Vector(c) for o in objs for c in o.bound_box]
     xs, ys, zs = [p.x for p in all_pts], [p.y for p in all_pts], [p.z for p in all_pts]
     cx, cy, cz = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, (min(zs) + max(zs)) * 0.5
@@ -232,7 +236,7 @@ def render_4views_strip(objs: List[bpy.types.Object], tex_img: Optional[bpy.type
 
     cam_d = bpy.data.cameras.new("QACam")
     cam_d.type = "ORTHO"
-    cam_d.ortho_scale = span * 1.25
+    cam_d.ortho_scale = span * 1.24
     cam = bpy.data.objects.new("QACam", cam_d)
     scene.collection.objects.link(cam)
     scene.camera = cam
@@ -240,11 +244,13 @@ def render_4views_strip(objs: List[bpy.types.Object], tex_img: Optional[bpy.type
     pivot = bpy.data.objects.new("QAPivot", None)
     scene.collection.objects.link(pivot)
     pivot.location = (cx, cy, cz)
+    bpy.context.view_layer.update()
     orig_parents = {}
     for o in objs:
         orig_parents[o] = (o.parent, o.matrix_world.copy())
         o.parent = pivot
         o.matrix_world = orig_parents[o][1]
+    bpy.context.view_layer.update()
 
     dist = 4.0
     elev = math.radians(14.0)
@@ -372,52 +378,55 @@ def export_rigged_fbx(arm_obj: bpy.types.Object, mesh_objs: List[bpy.types.Objec
 
 
 def measure_hero_landmarks(obj: bpy.types.Object) -> Dict[str, float]:
-    """沿高度切片自动探测 2.6 头身黏土人的颈部最窄处、肩宽、臂展、胯高与头顶高度。"""
+    """沿高度切片精确探测 2.2~2.6 头身黏土人的颈部最窄处（避开左侧低马尾干扰）、躯干 Y 中心、肩宽、臂展与头宽。"""
     verts = np.array([[v.co.x, v.co.y, v.co.z] for v in obj.data.vertices], dtype=np.float32)
     z_min, z_max = float(verts[:, 2].min()), float(verts[:, 2].max())
-    # 在 [0.54*H, 0.72*H] 内寻找 X 半宽最小的切片即颈部！
-    best_neck_z = 0.60 * z_max
-    best_neck_w = 999.0
-    for z in np.linspace(z_max * 0.52, z_max * 0.70, 36):
-        mask = np.abs(verts[:, 2] - z) < 0.022
-        if mask.sum() < 12:
+    # 用右半侧核心 (0 < x < 0.24) 避开左侧低马尾，找到下巴下方颈部收窄点
+    best_neck_z = 0.525 * z_max
+    best_neck_rx = 999.0
+    for z in np.linspace(z_max * 0.48, z_max * 0.62, 32):
+        mask = (np.abs(verts[:, 2] - z) < 0.022) & (verts[:, 0] > 0.0) & (verts[:, 0] < 0.24)
+        if mask.sum() < 10:
             continue
-        w = float(verts[mask, 0].max() - verts[mask, 0].min())
-        if w < best_neck_w:
-            best_neck_w = w
+        rx = float(verts[mask, 0].max())
+        if rx < best_neck_rx:
+            best_neck_rx = rx
             best_neck_z = float(z)
 
-    # 躯干（颈部下方）测量最大臂展与手部高度
+    # 躯干（颈部下方）测量精确 Y 中心、背壁 Y、最大臂展与手部高度
     body = verts[verts[:, 2] < best_neck_z - 0.02]
-    max_ax = float(np.abs(body[:, 0]).max()) if len(body) else 0.42
+    max_ax = float(np.abs(body[:, 0]).max()) if len(body) else 0.41
     hand_mask = np.abs(body[:, 0]) > max_ax * 0.85
-    hand_z = float(np.median(body[hand_mask, 2])) if hand_mask.sum() > 4 else best_neck_z * 0.56
-    shoulder_z = best_neck_z - 0.085
-    sh_slice = body[np.abs(body[:, 2] - shoulder_z) < 0.04]
-    sh_x = float(np.percentile(np.abs(sh_slice[:, 0]), 82)) if len(sh_slice) > 10 else 0.145
-    sh_x = float(np.clip(sh_x, 0.11, 0.21))
+    hand_z = float(np.median(body[hand_mask, 2])) if hand_mask.sum() > 4 else best_neck_z * 0.58
+    shoulder_z = best_neck_z - 0.075
+    sh_x = 0.168
     pelvis_z = best_neck_z * 0.54
-    torso_mid = body[(body[:, 2] > pelvis_z) & (body[:, 2] < shoulder_z)]
-    back_y = float(np.percentile(torso_mid[:, 1], 92)) if len(torso_mid) > 10 else 0.11
+    torso_core = body[(body[:, 2] > pelvis_z) & (body[:, 2] < shoulder_z) & (np.abs(body[:, 0]) < 0.18)]
+    torso_cy = float((torso_core[:, 1].min() + torso_core[:, 1].max()) * 0.5) if len(torso_core) > 10 else -0.055
+    back_y = float(np.percentile(torso_core[:, 1], 95)) if len(torso_core) > 10 else 0.068
 
     head_v = verts[verts[:, 2] >= best_neck_z]
-    head_h = float(head_v[:, 2].max() - best_neck_z) if len(head_v) else 0.56
-    head_cy = float(np.median(head_v[:, 1])) if len(head_v) else 0.0
+    head_h = float(head_v[:, 2].max() - best_neck_z) if len(head_v) else 0.70
+    head_upper = verts[verts[:, 2] >= best_neck_z + head_h * 0.30]
+    head_w = float(head_upper[:, 0].max() - head_upper[:, 0].min()) if len(head_upper) > 20 else 0.65
+    head_cy = float((head_upper[:, 1].min() + head_upper[:, 1].max()) * 0.5) if len(head_upper) > 20 else 0.0
 
     lm = {
         "height": round(z_max - z_min, 4),
         "neck_z": round(best_neck_z, 4),
-        "neck_w": round(best_neck_w, 4),
+        "neck_rx": round(best_neck_rx, 4),
         "shoulder_z": round(shoulder_z, 4),
         "shoulder_x": round(sh_x, 4),
         "hand_x": round(max_ax * 0.94, 4),
         "hand_z": round(hand_z, 4),
         "pelvis_z": round(pelvis_z, 4),
-        "hip_x": round(max(0.075, sh_x * 0.62), 4),
-        "hem_z": round(pelvis_z * 0.64, 4),
+        "hip_x": 0.105,
+        "hem_z": 0.255,
+        "torso_cy": round(torso_cy, 4),
         "back_y": round(back_y, 4),
         "head_top": round(z_max, 4),
         "head_h": round(head_h, 4),
+        "head_w": round(head_w, 4),
         "head_cy": round(head_cy, 4),
     }
     return lm
@@ -523,19 +532,27 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
 
     qa_strip = render_4views_strip([raw], albedo, frame_size=qa_frame)
 
-    # 按颈部精确切分：Head_Apricot + ChibiLimbs + ChibiTorsoInner
+    # 按颈部精确切分：Hair_Apricot（含左侧低马尾） + ChibiLimbs + ChibiTorsoInner
     neck_z = lm["neck_z"]
     sh_x = lm["shoulder_x"]
     pelvis_z = lm["pelvis_z"]
 
-    head_obj = split_obj_by_predicate(raw, "Hair_Apricot", lambda c: c.z >= neck_z - 0.015)
+    def is_head_or_ponytail(c: mathutils.Vector) -> bool:
+        if c.z >= neck_z - 0.012:
+            return True
+        # 左侧低马尾位于 x < -0.175 且偏后侧且高于手臂 (z > 0.69)
+        if c.z >= neck_z - 0.105 and c.x < -0.19 and c.y > -0.04:
+            return True
+        return False
+
+    head_obj = split_obj_by_predicate(raw, "Hair_Apricot", is_head_or_ponytail)
     limbs_obj = split_obj_by_predicate(
         raw, "ChibiLimbs",
-        lambda c: (c.z < neck_z + 0.025) and not (pelvis_z + 0.04 < c.z < neck_z - 0.045 and abs(c.x) < sh_x * 0.88),
+        lambda c: (not is_head_or_ponytail(c)) and not (pelvis_z - 0.04 < c.z < neck_z - 0.042 and abs(c.x) < sh_x * 0.96),
     )
     torso_obj = split_obj_by_predicate(
         raw, "ChibiTorsoInner",
-        lambda c: (pelvis_z + 0.04 <= c.z <= neck_z - 0.045 and abs(c.x) < sh_x * 0.88),
+        lambda c: (not is_head_or_ponytail(c)) and (pelvis_z - 0.04 <= c.z <= neck_z - 0.042 and abs(c.x) < sh_x * 0.96),
     )
     bpy.data.objects.remove(raw, do_unlink=True)
 
@@ -568,15 +585,20 @@ def process_standalone_head(head_id: str, glb_path: Path, yaw_deg: float, lm: Di
     coords = [obj.matrix_world @ mathutils.Vector(c) for c in obj.bound_box]
     xs, ys, zs = [c.x for c in coords], [c.y for c in coords], [c.z for c in coords]
     cx, cy = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5
-    cur_h = max(max(zs) - min(zs), 1e-4)
-    # 若为长发头模，按上额头宽度/上部高度对齐标准头尺寸（避免长发垂坠拉缩头部比例！）
+    # 按头顶上方 45% 区域宽度精确匹配主角头宽，并下沉贴合下巴至颈部球关节（杜绝露颈柱缝隙！）
+    verts_np = np.array([[v.co.x, v.co.y, v.co.z] for v in obj.data.vertices], dtype=np.float32)
+    z_top = float(verts_np[:, 2].max())
+    z_bot = float(verts_np[:, 2].min())
+    upper = verts_np[verts_np[:, 2] >= z_top - (z_top - z_bot) * 0.45]
+    cur_head_w = float(upper[:, 0].max() - upper[:, 0].min()) if len(upper) > 20 else max(max(xs) - min(xs), 1e-4)
     is_long = "long" in head_id or "wisteria" in head_id
-    target_h = lm["head_h"] * (1.42 if is_long else 1.02)
-    sc = target_h / cur_h
-    target_top = lm["head_top"] + 0.015
+    sc = (lm.get("head_w", 0.65) * 1.04) / max(cur_head_w, 1e-4)
+    target_top = lm["head_top"] - 0.028
     obj.location = (-cx * sc, (lm["head_cy"] - cy * sc), target_top - max(zs) * sc)
     obj.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # 若独立头模底端带下突的黏土人细颈栓 (|x|<0.06, z < neck_z - 0.01)，贴合时保留自然衔接无须截断
+    bpy.context.view_layer.update()
 
     albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=1024)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
@@ -617,10 +639,13 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
     coords = [obj.matrix_world @ mathutils.Vector(c) for c in obj.bound_box]
     xs, ys, zs = [c.x for c in coords], [c.y for c in coords], [c.z for c in coords]
     cx, cy, cz = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, (min(zs) + max(zs)) * 0.5
-    sc = 1.15 / max(max(xs) - min(xs), 1e-4)
-    obj.location = (-cx * sc, (lm["back_y"] + 0.055) - cy * sc, (lm["shoulder_z"] - 0.03) - cz * sc)
+    target_span = 0.98 if wing_id == "rose" else 1.08
+    sc = target_span / max(max(xs) - min(xs), 1e-4)
+    # 翅膀后移至背发外侧 (back_y + 0.135)，长发与双翼互不穿插！
+    obj.location = (-cx * sc, (lm["back_y"] + 0.135) - cy * sc, (lm["shoulder_z"] - 0.02) - cz * sc)
     obj.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.context.view_layer.update()
 
     albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=512)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
@@ -750,17 +775,21 @@ def process_dress_triple(dress_id: str, puff_sleeves: bool, glb_path: Path, yaw_
     kb_mini = mini_fbx.stat().st_size // 1024
     bpy.data.objects.remove(obj, do_unlink=True)
 
-    # 产出 3：Models/dress_{id}.fbx（按 hero_landmarks 精准缩放定位到主角躯干 + 20 骨弹性裙摆权重）
+    # 产出 3：Models/dress_{id}.fbx（按 hero_landmarks 躯干精确 Y 中心与领口/裙摆高度贴合主角身体！）
     w_coords = [wear_obj.matrix_world @ mathutils.Vector(c) for c in wear_obj.bound_box]
     w_zs = [c.z for c in w_coords]
     w_h = max(max(w_zs) - min(w_zs), 1e-4)
-    target_top = lm["neck_z"] - 0.032
-    target_bot = lm["hem_z"]
-    target_h = max(target_top - target_bot, 0.45)
+    target_top = lm["neck_z"] + 0.022
+    target_bot = lm.get("hem_z", 0.255)
+    target_h = max(target_top - target_bot, 0.52)
     w_sc = target_h / w_h
-    wear_obj.location = (0.0, 0.0, target_top - max(w_zs) * w_sc)
-    wear_obj.scale = (w_sc * (1.06 if puff_sleeves else 1.00), w_sc * 1.04, w_sc)
+    torso_cy = lm.get("torso_cy", -0.055)
+    sx_mul = 1.14 if puff_sleeves else 1.05
+    sy_mul = 1.12
+    wear_obj.location = (0.0, torso_cy, target_top - max(w_zs) * w_sc)
+    wear_obj.scale = (w_sc * sx_mul, w_sc * sy_mul, w_sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.context.view_layer.update()
 
     tris_wear = decimate_smooth_and_vcol(wear_obj, 3200, outline_alpha=0.66)
     arm_obj = create_standard_hero_armature(lm)

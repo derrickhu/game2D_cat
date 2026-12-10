@@ -90,8 +90,9 @@ namespace DressSort
 
             dressMat = new Material(toonShader) { name = "Mat_MiniBoardDress3D" };
             dressMat.SetColor("_OutlineColor", new Color(0.28f, 0.14f, 0.16f, 1f));
-            dressMat.SetFloat("_OutlineWidth", 0.013f);
-            dressMat.SetFloat("_RimStrength", 0.26f);
+            dressMat.SetColor("_ShadowTint", new Color(0.89f, 0.83f, 0.91f, 1f));
+            dressMat.SetFloat("_OutlineWidth", 0.0085f);
+            dressMat.SetFloat("_RimStrength", 0.22f);
             dressMat.SetVector("_LightDir", new Vector4(-0.38f, 0.72f, -0.58f, 0f));
 
             if (premulUiShader != null)

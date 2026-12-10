@@ -23,6 +23,7 @@ Shader "DressSort/ComicToon3D"
             Cull Front
             ZWrite On
             ZTest LEqual
+            Offset 4, 4
             ColorMask RGBA
 
             CGPROGRAM
@@ -53,7 +54,9 @@ Shader "DressSort/ComicToon3D"
                 float weight = lerp(0.45, 1.15, v.color.a);
                 float3 worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 float3 worldN = normalize(mul((float3x3)unity_ObjectToWorld, smoothN));
-                worldPos += worldN * (_OutlineWidth * weight);
+                float3 viewDir = normalize(_WorldSpaceCameraPos - worldPos);
+                // 沿平滑法线外扩并沿视线后推 1.45 倍描边宽，外轮廓完整锐利且鼻翼/面颊/裙褶 0 穿黑纹！
+                worldPos += worldN * (_OutlineWidth * weight) - viewDir * (_OutlineWidth * 1.45);
                 o.pos = mul(UNITY_MATRIX_VP, float4(worldPos, 1.0));
                 return o;
             }
@@ -124,14 +127,14 @@ Shader "DressSort/ComicToon3D"
                 float3 V = normalize(i.viewDir);
                 float ndl = dot(N, L);
 
-                // Face stays extra bright & flat-cel so cute 2D eyes/blush stay clean without harsh 3D shadows
-                float shadowEdge = lerp(-0.18, -0.45, _IsFace);
-                float shadowStep = smoothstep(shadowEdge - 0.08, shadowEdge + 0.08, ndl);
-                float hiStep = smoothstep(0.54, 0.70, ndl) * (1.0 - _IsFace * 0.75);
+                // Face stays extra bright & warm creamy-peach so Nendoroid eyes/blush glow cleanly on pastel stage
+                float shadowEdge = lerp(-0.22, -0.52, _IsFace);
+                float shadowStep = smoothstep(shadowEdge - 0.12, shadowEdge + 0.12, ndl);
+                float hiStep = smoothstep(0.56, 0.74, ndl) * (1.0 - _IsFace * 0.80);
 
-                float3 shadowCol = baseCol * lerp(_ShadowTint.rgb, float3(0.95, 0.90, 0.92), _IsFace * 0.65);
-                float3 midCol = baseCol * 1.03;
-                float3 hiCol = baseCol * float3(1.09, 1.08, 1.05) + float3(0.035, 0.032, 0.03);
+                float3 shadowCol = baseCol * lerp(_ShadowTint.rgb, float3(0.97, 0.93, 0.94), _IsFace * 0.75);
+                float3 midCol = baseCol * lerp(1.04, 1.11, _IsFace) + float3(0.022, 0.012, 0.008) * _IsFace;
+                float3 hiCol = baseCol * float3(1.09, 1.08, 1.05) + float3(0.032, 0.028, 0.026);
 
                 float3 lit = lerp(shadowCol, midCol, shadowStep);
                 lit = lerp(lit, hiCol, hiStep);

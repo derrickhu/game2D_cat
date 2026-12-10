@@ -90,8 +90,11 @@ namespace DressSort.EditorTools
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
-                ti.maxTextureSize = assetPath.EndsWith("face_atlas.png") ? 1024 : 512;
-                ti.wrapMode = assetPath.Contains("dress_") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                bool hiRes = assetPath.EndsWith("face_atlas.png")
+                    || assetPath.EndsWith("body_skin.png")
+                    || assetPath.Contains("/hair_");
+                ti.maxTextureSize = hiRes ? 1024 : 512;
+                ti.wrapMode = TextureWrapMode.Clamp;
             }
         }
 

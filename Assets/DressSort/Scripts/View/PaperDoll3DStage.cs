@@ -186,15 +186,14 @@ namespace DressSort
             CacheSkeleton(heroInstance.transform);
 
             // 创建 5 套轻量赛璐璐材质（共用同一个 Shader，极低状态切换）
-            // 注意：ChibiHead 网格 UV 已直接映射到 2x2 表情图集的左上格 [0..0.5, 0.5..1.0]，
-            // 因此 mainTextureScale 保持 (1,1)，仅通过 mainTextureOffset 偏移 0.5 即可切换 4 种表情！
-            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0055f, true);
+            // 适配混元 3D 黏土人盲盒手办贴图：细腻轻描边 + 柔暖亮脸模式，彻底消除高模细碎黑纹！
+            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0032f, 1.0f);
             faceMat.mainTextureScale = Vector2.one;
-            faceMat.mainTextureOffset = Vector2.zero; // 默认：招牌得意浅笑
-            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0075f, false);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/dress_teal_sailor", 0.0095f, false);
-            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0075f, false);
-            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0060f, false);
+            faceMat.mainTextureOffset = Vector2.zero;
+            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0035f, 0.45f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/dress_teal_sailor", 0.0038f, 0.25f);
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0032f, 0.78f);
+            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0026f, 0.30f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -213,16 +212,17 @@ namespace DressSort
             }
         }
 
-        Material CreateToonMat(string matName, string texResPath, float outlineW, bool isFace)
+        Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft)
         {
             var mat = new Material(toonShader) { name = matName };
             Texture2D tex = Resources.Load<Texture2D>(texResPath);
             if (tex != null) mat.mainTexture = tex;
             mat.SetColor("_Color", Color.white);
-            mat.SetColor("_OutlineColor", new Color(0.29f, 0.15f, 0.17f, 1f));
+            mat.SetColor("_OutlineColor", new Color(0.30f, 0.17f, 0.19f, 1f));
+            mat.SetColor("_ShadowTint", new Color(0.89f, 0.83f, 0.91f, 1f));
             mat.SetFloat("_OutlineWidth", outlineW);
-            mat.SetFloat("_IsFace", isFace ? 1f : 0f);
-            mat.SetFloat("_RimStrength", isFace ? 0.08f : 0.24f);
+            mat.SetFloat("_IsFace", faceSoft);
+            mat.SetFloat("_RimStrength", Mathf.Lerp(0.22f, 0.08f, faceSoft));
             mat.SetVector("_LightDir", new Vector4(-0.35f, 0.70f, -0.62f, 0f));
             return mat;
         }
@@ -302,7 +302,21 @@ namespace DressSort
         {
             string id = dress != null && !string.IsNullOrEmpty(dress.id) ? dress.id : "teal_sailor";
             bool sleeveless = SleevelessIds.Contains(id);
-            string archetype = sleeveless ? "dress_m01_sleeveless_a" : "dress_m02_puff_short";
+
+            // 优先加载该款专属混元 3D 穿戴裙模（Models/dress_{id}.fbx），否则按无袖/短袖回退至混元 3D 代表母版或程序化母版
+            string bespokeModel = "dress_" + id;
+            string archetype;
+            if (Resources.Load<GameObject>(ResBase + "Models/" + bespokeModel) != null)
+            {
+                archetype = bespokeModel;
+            }
+            else
+            {
+                string hyFallback = sleeveless ? "dress_ivory_lace" : "dress_teal_sailor";
+                archetype = Resources.Load<GameObject>(ResBase + "Models/" + hyFallback) != null
+                    ? hyFallback
+                    : (sleeveless ? "dress_m01_sleeveless_a" : "dress_m02_puff_short");
+            }
 
             if (loadedDressArchetype != archetype || activeDressGo == null)
             {
@@ -323,13 +337,12 @@ namespace DressSort
             }
             else
             {
-                // 其余 61 款裙子在 PoC 阶段自动复用母版网 + 叠加该款 accent 主题色，确保整座衣柜 100% 可试穿！
+                // 其余未单独建混元 3D 的款式自动复用同廓形混元母版网 + 柔和马卡龙色调叠加，确保全衣柜 100% 可试穿！
                 Texture2D neutralBase = Resources.Load<Texture2D>(ResBase + "Textures/"
-                    + (sleeveless ? "dress_lemon_print" : "dress_teal_sailor"));
+                    + (sleeveless ? "dress_ivory_lace" : "dress_teal_sailor"));
                 dressMat.mainTexture = neutralBase != null ? neutralBase : Texture2D.whiteTexture;
                 Color accent = dress != null ? dress.accent : new Color(0.96f, 0.66f, 0.76f, 1f);
-                // 与淡白底柔和混合保持糖果马卡龙明度，避免颜色过暗
-                dressMat.SetColor("_Color", Color.Lerp(Color.white, accent, 0.58f));
+                dressMat.SetColor("_Color", Color.Lerp(Color.white, accent, 0.55f));
             }
         }
 

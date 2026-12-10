@@ -45,8 +45,8 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 2
-    totalVerticesCount: 1090
-    totalTrianglesCount: 2088
+    totalVerticesCount: 1745
+    totalTrianglesCount: 1800
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
@@ -147,12 +147,12 @@ ModelImporter:
       reserveDetailLevel: 0
     selectedVGMeshes:
     - index: 0
-      meshName: Mini_ivory_lace
+      meshName: Dress_ivory_lace
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: Mini_ivory_lace
+      meshName: Dress_ivory_lace
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:
