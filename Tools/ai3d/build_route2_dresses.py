@@ -112,28 +112,27 @@ def _add_revolved_tube(
 
 
 def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool, v_neck: bool = False) -> None:
-    """构建纤巧柔美斜肩 Q 版上身：收窄肩宽至 0.146 告别臃肿垫肩感，同时高领口严密贴紧下巴零镂空！"""
+    """构建纤巧柔美斜肩 Q 版上身：紧贴纤细脖颈 (rx=0.068) 自然溜肩过渡，彻底告别粗脖子与宽领空洞！"""
     ns = 24
-    # 收腰修肩（rx: 腰0.158 -> 胸0.152 -> 自然斜肩0.144 -> 锁骨0.120 -> 领口0.100），呈现纤巧可爱小手办身材！
     if sleeveless:
         profile = [
-            (0.528, 0.158, 0.128, -0.045),
-            (0.595, 0.152, 0.124, -0.044),
-            (0.672, 0.148, 0.120, -0.043),
-            (0.742, 0.144, 0.114, -0.042),
-            (0.785, 0.122, 0.102, -0.041),
-            (0.808, 0.100, 0.092, -0.040),
-            (0.790, 0.086, 0.080, -0.040),
+            (0.528, 0.156, 0.126, -0.045),
+            (0.595, 0.150, 0.122, -0.044),
+            (0.672, 0.144, 0.118, -0.043),
+            (0.742, 0.134, 0.106, -0.042),
+            (0.778, 0.096, 0.084, -0.041),
+            (0.802, 0.068, 0.064, -0.040),
+            (0.784, 0.056, 0.054, -0.040),
         ]
     else:
         profile = [
-            (0.528, 0.160, 0.130, -0.045),
-            (0.595, 0.156, 0.126, -0.044),
-            (0.672, 0.152, 0.122, -0.043),
-            (0.746, 0.148, 0.116, -0.042),
-            (0.788, 0.126, 0.104, -0.041),
-            (0.810, 0.102, 0.092, -0.040),
-            (0.792, 0.088, 0.080, -0.040),
+            (0.528, 0.158, 0.128, -0.045),
+            (0.595, 0.154, 0.124, -0.044),
+            (0.672, 0.148, 0.120, -0.043),
+            (0.744, 0.138, 0.110, -0.042),
+            (0.780, 0.100, 0.086, -0.041),
+            (0.804, 0.070, 0.065, -0.040),
+            (0.786, 0.058, 0.054, -0.040),
         ]
 
     rings = []
@@ -148,12 +147,12 @@ def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool, v_neck: bool = Fa
             y = cy - ry * math.cos(theta)
             zi = z
             if v_neck and top_t > 0.0:
-                # 利落折线型水手 V 领开口，自然垂落至蝴蝶结上方
-                v_dip = max(0.0, 1.0 - abs_t / 0.62) ** 1.35
-                zi -= 0.112 * v_dip * (top_t ** 1.15)
+                # 纤巧自然 V 领开口，优雅收束到蝴蝶结中心
+                v_dip = max(0.0, 1.0 - abs_t / 0.56) ** 1.35
+                zi -= 0.108 * v_dip * (top_t ** 1.15)
             elif not v_neck and top_t > 0.0:
                 u_dip = math.exp(-((abs_t / 0.55) ** 2))
-                zi -= 0.020 * u_dip * (top_t ** 1.2)
+                zi -= 0.018 * u_dip * (top_t ** 1.2)
             if sleeveless and 0.60 <= zi <= 0.76:
                 side = abs(math.sin(theta))
                 x *= (1.0 - 0.03 * (side ** 2))
@@ -218,11 +217,10 @@ def build_pleated_skirt_mesh(
 
 
 def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90) -> None:
-    """沿柔顺斜肩流线手臂中心构建修身小巧短袖/泡泡袖：告别垫肩肥厚感，轻盈服帖！"""
-    # 与 process_hy3d_assets.py 单根流畅手臂曲线 (0.108, -0.038, 0.766) -> (0.195, -0.014, 0.692) -> (0.330, -0.032, 0.514) 100% 共轴！
-    p0 = mathutils.Vector((side * 0.118, -0.036, 0.752))
-    p1 = mathutils.Vector((side * 0.192, -0.016, 0.688))
-    p2 = mathutils.Vector((side * 0.264, -0.021, 0.596))
+    """与水密细分一体手臂 (0.088, z=0.760) -> (0.195, z=0.678) -> (0.322, z=0.524) 100% 共轴的修身短袖！"""
+    p0 = mathutils.Vector((side * 0.108, -0.036, 0.746))
+    p1 = mathutils.Vector((side * 0.188, -0.020, 0.680))
+    p2 = mathutils.Vector((side * 0.258, -0.021, 0.596))
     axis = (p2 - p0).normalized()
     up_ref = mathutils.Vector((0.0, 0.0, 1.0))
     fwd = axis.cross(up_ref).normalized()
@@ -233,16 +231,15 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90) -> 
         up_perp = -up_perp
 
     ns = 14
-    # 修身半径：水手短袖(puffy=0.78) 轻巧贴臂仅 0.062；公主泡袖(puffy=0.95) 甜美圆润不显壮！
     samples = [
-        (0.76, 0.042, 0.044, 0.00, True),
-        (0.98, 0.052, 0.054, 0.00, True),
-        (1.01, 0.060, 0.062, 0.01, True),
-        (0.92, 0.061, 0.063, 0.01, True),
-        (0.76, 0.072 * puffy, 0.074 * puffy, 0.03, False),
-        (0.50, 0.078 * puffy, 0.080 * puffy, 0.04, False),
-        (0.24, 0.072 * puffy, 0.074 * puffy, 0.02, False),
-        (0.00, 0.058, 0.062, 0.00, False),
+        (0.76, 0.038, 0.040, 0.00, True),
+        (0.98, 0.048, 0.050, 0.00, True),
+        (1.01, 0.056, 0.058, 0.01, True),
+        (0.92, 0.057, 0.059, 0.01, True),
+        (0.76, 0.068 * puffy, 0.070 * puffy, 0.03, False),
+        (0.50, 0.074 * puffy, 0.076 * puffy, 0.04, False),
+        (0.24, 0.068 * puffy, 0.070 * puffy, 0.02, False),
+        (0.00, 0.054, 0.056, 0.00, False),
     ]
 
     rings = []
@@ -295,34 +292,33 @@ def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
         abs_t = abs(theta)
 
         if style == "sailor":
-            # 自然布料水手披领：
-            # 1) 内领沿呈利落折线 V 领，柔和紧贴脖子斜下到蝴蝶结上方 (z=0.692)；
-            # 2) 外领沿顺应斜肩柔和下滑（绝无生硬水平横杠！），正面收拢为修长优雅 V 翻领片，背面垂落经典方正披领！
-            front_v = max(0.0, 1.0 - abs_t / 0.65) ** 1.35
-            sh_slope = math.sin(abs_t) ** 1.4  # 两侧肩部柔和下垂弧度
+            # 紧贴纤细 Q 版脖颈 (r_in=0.066) 优雅展开的自然水手披领：
+            # 颈口收窄精致，翻领片轻柔披落斜肩并在胸前收为经典尖 V 领，0 宽领口空洞！
+            front_v = max(0.0, 1.0 - abs_t / 0.58) ** 1.35
+            sh_slope = math.sin(abs_t) ** 1.4
             back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.95) * 6.5))
 
-            r_in_x = 0.098 + 0.010 * front_v
-            r_in_y = 0.092 + 0.034 * front_v
-            z_in = 0.806 - 0.112 * front_v
+            r_in_x = 0.066 + 0.008 * front_v
+            r_in_y = 0.064 + 0.056 * front_v
+            z_in = 0.802 - 0.114 * front_v
 
-            rx_out = 0.158 + 0.012 * back_sq
-            ry_out = 0.130 + 0.006 * front_v + 0.012 * back_sq
-            z_out = 0.774 - 0.034 * sh_slope - 0.114 * front_v - 0.132 * back_sq
+            rx_out = 0.146 + 0.012 * back_sq
+            ry_out = 0.124 + 0.008 * front_v + 0.014 * back_sq
+            z_out = 0.770 - 0.036 * sh_slope - 0.112 * front_v - 0.130 * back_sq
         else:
-            # 精巧服帖娃娃领：自然贴合纤细斜肩，薄厚适中不鼓胀
+            # 紧贴纤细脖颈 (r_in=0.068) 的柔美小娃娃领，精致贴合斜肩不显大
             front_u = math.exp(-((abs_t / 0.55) ** 2))
             petal = math.sin(min(abs_t * 2.1, math.pi)) ** 0.75 if abs_t < 1.38 else 0.75
             notch = math.exp(-((abs_t / 0.18) ** 2))
             sh_slope = math.sin(abs_t) ** 1.4
 
-            r_in_x = 0.100
-            r_in_y = 0.092 + 0.012 * front_u
-            z_in = 0.806 - 0.020 * front_u
+            r_in_x = 0.068
+            r_in_y = 0.064 + 0.012 * front_u
+            z_in = 0.802 - 0.018 * front_u
 
-            rx_out = 0.162 if not sleeveless else 0.160
-            ry_out = 0.132 + 0.010 * petal - 0.010 * notch
-            z_out = 0.768 - 0.022 * sh_slope - 0.036 * petal + 0.020 * notch
+            rx_out = 0.148 if not sleeveless else 0.144
+            ry_out = 0.124 + 0.010 * petal - 0.010 * notch
+            z_out = 0.766 - 0.024 * sh_slope - 0.036 * petal + 0.020 * notch
 
         x0, y0 = r_in_x * s, -0.040 - r_in_y * c
         x1, y1 = rx_out * s, TORSO_CY - ry_out * c
