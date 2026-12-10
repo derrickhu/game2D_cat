@@ -50,10 +50,10 @@ TEX_DIR = RES_ROOT / "Textures"
 LANDMARKS_FILE = OUT_HY3D / "hero_landmarks.json"
 
 WAVE1_DRESSES = [
-    ("teal_sailor",  True),   # (id, has_puff_sleeves)
+    ("teal_sailor",  True),   # (id, has_sleeves)
     ("pink_gingham", True),
-    ("black_ribbon", False),
-    ("lemon_print",  False),
+    ("black_ribbon", True),
+    ("lemon_print",  True),
     ("orange_slice", False),
     ("ivory_lace",   False),
 ]
