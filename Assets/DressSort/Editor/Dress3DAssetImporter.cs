@@ -275,17 +275,17 @@ namespace DressSort.EditorTools
 
             if (tag == "720x1280")
             {
-                // 2) 装扮页：天空波点裙正面（复现用户图 1，验收颈肩饱满零镂空！）
-                app.Wardrobe.Equip(db.Find("sky_dot"));
+                // 2) 装扮页：草莓无袖裙正面（复现用户图 2，验收单根 C2 光滑流畅手臂！）
+                app.Wardrobe.Equip(db.Find("strawberry"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
                 foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_02_dressup_skydot.png"));
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_02_dressup_strawberry.png"));
 
-                // 3) 装扮页：橙子背心无袖裙正面（复现用户图 2，验收无袖裸肩实体球零镂空！）
+                // 3) 装扮页：橙子背心无袖裙正面（验收无袖裸臂流畅线条！）
                 app.Wardrobe.Equip(db.Find("orange_slice"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));

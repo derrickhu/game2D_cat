@@ -274,9 +274,9 @@ def draw_standard_collar(img: Image.Image, collar_col: RGB, stripe_col: RGB | No
     ink = darken(collar_col, 0.58)
     # 领子可见顶面外沿 (v∈[0.08..0.42] -> y1 向上) 绘制清晰饱满的水手双杠 / 蕾丝花边，正面 100% 醒目！
     if stripe_col:
-        draw.rectangle((box[0], y1 - int(h * 0.22), box[2], y1 - int(h * 0.12)), fill=stripe_col)
+        draw.rectangle((box[0], y1 - int(h * 0.19), box[2], y1 - int(h * 0.12)), fill=stripe_col)
         if double_stripe:
-            draw.rectangle((box[0], y1 - int(h * 0.38), box[2], y1 - int(h * 0.30)), fill=stripe_col)
+            draw.rectangle((box[0], y1 - int(h * 0.31), box[2], y1 - int(h * 0.25)), fill=stripe_col)
     if eyelet:
         for cx in range(x0 + 24, x1 - 16, 44):
             draw.ellipse((cx - 9, y1 - int(h * 0.24), cx + 9, y1 - int(h * 0.24) + 18), fill=darken(collar_col, 0.24))

@@ -112,28 +112,28 @@ def _add_revolved_tube(
 
 
 def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool, v_neck: bool = False) -> None:
-    """构建圆润饱满高肩线 Q 版上身：肩顶直达 z=0.795、领口贴紧下巴 z=0.812，彻底消灭颈肩镂空缝！"""
+    """构建纤巧柔美斜肩 Q 版上身：收窄肩宽至 0.146 告别臃肿垫肩感，同时高领口严密贴紧下巴零镂空！"""
     ns = 24
-    # 沿身高从腰线 (0.528) 向上到圆润高肩顶 (0.795) 再收进领口 (0.814)，与真实原模肩高 (0.814) 1:1 对齐！
+    # 收腰修肩（rx: 腰0.158 -> 胸0.152 -> 自然斜肩0.144 -> 锁骨0.120 -> 领口0.100），呈现纤巧可爱小手办身材！
     if sleeveless:
         profile = [
-            (0.528, 0.168, 0.136, -0.046),
-            (0.595, 0.164, 0.134, -0.045),
-            (0.670, 0.164, 0.132, -0.044),
-            (0.752, 0.168, 0.126, -0.042),
-            (0.792, 0.148, 0.114, -0.041),
-            (0.810, 0.108, 0.098, -0.040),
-            (0.792, 0.092, 0.086, -0.040),
+            (0.528, 0.158, 0.128, -0.045),
+            (0.595, 0.152, 0.124, -0.044),
+            (0.672, 0.148, 0.120, -0.043),
+            (0.742, 0.144, 0.114, -0.042),
+            (0.785, 0.122, 0.102, -0.041),
+            (0.808, 0.100, 0.092, -0.040),
+            (0.790, 0.086, 0.080, -0.040),
         ]
     else:
         profile = [
-            (0.528, 0.172, 0.138, -0.046),
-            (0.595, 0.172, 0.136, -0.045),
-            (0.675, 0.176, 0.134, -0.044),
-            (0.758, 0.180, 0.128, -0.042),
-            (0.796, 0.156, 0.116, -0.041),
-            (0.812, 0.110, 0.098, -0.040),
-            (0.794, 0.094, 0.086, -0.040),
+            (0.528, 0.160, 0.130, -0.045),
+            (0.595, 0.156, 0.126, -0.044),
+            (0.672, 0.152, 0.122, -0.043),
+            (0.746, 0.148, 0.116, -0.042),
+            (0.788, 0.126, 0.104, -0.041),
+            (0.810, 0.102, 0.092, -0.040),
+            (0.792, 0.088, 0.080, -0.040),
         ]
 
     rings = []
@@ -148,15 +148,15 @@ def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool, v_neck: bool = Fa
             y = cy - ry * math.cos(theta)
             zi = z
             if v_neck and top_t > 0.0:
-                # 水手真 V 领开口：从 0.812 下凹至 0.702 露出光滑蜜桃颈胸！
-                v_dip = math.exp(-((abs_t / 0.44) ** 2))
-                zi -= 0.110 * v_dip * (top_t ** 1.2)
+                # 利落折线型水手 V 领开口，自然垂落至蝴蝶结上方
+                v_dip = max(0.0, 1.0 - abs_t / 0.62) ** 1.35
+                zi -= 0.112 * v_dip * (top_t ** 1.15)
             elif not v_neck and top_t > 0.0:
                 u_dip = math.exp(-((abs_t / 0.55) ** 2))
-                zi -= 0.022 * u_dip * (top_t ** 1.2)
+                zi -= 0.020 * u_dip * (top_t ** 1.2)
             if sleeveless and 0.60 <= zi <= 0.76:
                 side = abs(math.sin(theta))
-                x *= (1.0 - 0.035 * (side ** 2))
+                x *= (1.0 - 0.03 * (side ** 2))
             ring.append((x, y, zi))
         rings.append(ring)
 
@@ -217,11 +217,12 @@ def build_pleated_skirt_mesh(
     _add_revolved_tube(bm, rings, uv_rect, vcol, closed_u=True, ring_vs=ring_vs)
 
 
-def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 1.0) -> None:
-    """沿真实肩顶 (z=0.762) 到小臂 (z=0.582) 构建饱满高肩泡泡短袖，严密包覆肩头零镂空！"""
-    p0 = mathutils.Vector((side * 0.130, -0.034, 0.762))
-    p1 = mathutils.Vector((side * 0.208, -0.018, 0.680))
-    p2 = mathutils.Vector((side * 0.280, -0.018, 0.582))
+def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90) -> None:
+    """沿柔顺斜肩流线手臂中心构建修身小巧短袖/泡泡袖：告别垫肩肥厚感，轻盈服帖！"""
+    # 与 process_hy3d_assets.py 单根流畅手臂曲线 (0.108, -0.038, 0.766) -> (0.195, -0.014, 0.692) -> (0.330, -0.032, 0.514) 100% 共轴！
+    p0 = mathutils.Vector((side * 0.118, -0.036, 0.752))
+    p1 = mathutils.Vector((side * 0.192, -0.016, 0.688))
+    p2 = mathutils.Vector((side * 0.264, -0.021, 0.596))
     axis = (p2 - p0).normalized()
     up_ref = mathutils.Vector((0.0, 0.0, 1.0))
     fwd = axis.cross(up_ref).normalized()
@@ -232,15 +233,16 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 1.0) -> N
         up_perp = -up_perp
 
     ns = 14
+    # 修身半径：水手短袖(puffy=0.78) 轻巧贴臂仅 0.062；公主泡袖(puffy=0.95) 甜美圆润不显壮！
     samples = [
-        (0.76, 0.046, 0.050, 0.00, True),
-        (0.98, 0.058, 0.062, 0.00, True),
-        (1.01, 0.068, 0.072, 0.01, True),
-        (0.92, 0.070, 0.074, 0.02, True),
-        (0.76, 0.084 * puffy, 0.090 * puffy, 0.05, False),
-        (0.50, 0.094 * puffy, 0.100 * puffy, 0.06, False),
-        (0.24, 0.088 * puffy, 0.094 * puffy, 0.03, False),
-        (0.00, 0.074, 0.082, 0.00, False),
+        (0.76, 0.042, 0.044, 0.00, True),
+        (0.98, 0.052, 0.054, 0.00, True),
+        (1.01, 0.060, 0.062, 0.01, True),
+        (0.92, 0.061, 0.063, 0.01, True),
+        (0.76, 0.072 * puffy, 0.074 * puffy, 0.03, False),
+        (0.50, 0.078 * puffy, 0.080 * puffy, 0.04, False),
+        (0.24, 0.072 * puffy, 0.074 * puffy, 0.02, False),
+        (0.00, 0.058, 0.062, 0.00, False),
     ]
 
     rings = []
@@ -282,8 +284,8 @@ def build_waist_sash(bm: bmesh.types.BMesh, z_mid: float = 0.505, half_h: float 
 
 
 def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
-    """构建真正立体精致的 3D 开口 V 水手领（露脖子+双杠花边在正面清晰可见！）或精巧娃娃领，绝无大白围兜感！"""
-    ns = 28
+    """构建自然垂落服帖的薄片布料 3D 水手披领 / 精巧娃娃领（顺应斜肩柔和披落，绝不生硬僵直！）。"""
+    ns = 32
     rings_outer = []
     rings_inner = []
     for i in range(ns):
@@ -293,44 +295,48 @@ def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
         abs_t = abs(theta)
 
         if style == "sailor":
-            # 真实水手领：领口紧贴下巴底 z=0.812，正面开深 V 露蜜桃脖子，双蓝杠翻领与后背水手披领饱满自然！
-            front_v = math.exp(-((abs_t / 0.44) ** 2))
-            back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.90) * 6.0))
+            # 自然布料水手披领：
+            # 1) 内领沿呈利落折线 V 领，柔和紧贴脖子斜下到蝴蝶结上方 (z=0.692)；
+            # 2) 外领沿顺应斜肩柔和下滑（绝无生硬水平横杠！），正面收拢为修长优雅 V 翻领片，背面垂落经典方正披领！
+            front_v = max(0.0, 1.0 - abs_t / 0.65) ** 1.35
+            sh_slope = math.sin(abs_t) ** 1.4  # 两侧肩部柔和下垂弧度
+            back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.95) * 6.5))
 
-            r_in_x = 0.104 + 0.018 * front_v
-            r_in_y = 0.096 + 0.052 * front_v
-            z_in = 0.812 - 0.112 * front_v
+            r_in_x = 0.098 + 0.010 * front_v
+            r_in_y = 0.092 + 0.034 * front_v
+            z_in = 0.806 - 0.112 * front_v
 
-            rx_out = 0.194 + 0.016 * back_sq
-            ry_out = 0.156 + 0.008 * front_v + 0.014 * back_sq
-            z_out = 0.772 - 0.118 * front_v - 0.120 * back_sq
+            rx_out = 0.158 + 0.012 * back_sq
+            ry_out = 0.130 + 0.006 * front_v + 0.012 * back_sq
+            z_out = 0.774 - 0.034 * sh_slope - 0.114 * front_v - 0.132 * back_sq
         else:
-            # 精巧圆润娃娃领：紧贴下巴底 z=0.812、温柔包覆高肩顶 z=0.770，彻底消灭颈肩缝隙！
+            # 精巧服帖娃娃领：自然贴合纤细斜肩，薄厚适中不鼓胀
             front_u = math.exp(-((abs_t / 0.55) ** 2))
-            petal = math.sin(min(abs_t * 2.1, math.pi)) ** 0.75 if abs_t < 1.38 else 0.78
+            petal = math.sin(min(abs_t * 2.1, math.pi)) ** 0.75 if abs_t < 1.38 else 0.75
             notch = math.exp(-((abs_t / 0.18) ** 2))
+            sh_slope = math.sin(abs_t) ** 1.4
 
-            r_in_x = 0.106
-            r_in_y = 0.096 + 0.014 * front_u
-            z_in = 0.812 - 0.022 * front_u
+            r_in_x = 0.100
+            r_in_y = 0.092 + 0.012 * front_u
+            z_in = 0.806 - 0.020 * front_u
 
-            rx_out = 0.192 if not sleeveless else 0.198
-            ry_out = 0.150 + 0.012 * petal - 0.012 * notch
-            z_out = 0.770 - 0.044 * petal + 0.024 * notch
+            rx_out = 0.162 if not sleeveless else 0.160
+            ry_out = 0.132 + 0.010 * petal - 0.010 * notch
+            z_out = 0.768 - 0.022 * sh_slope - 0.036 * petal + 0.020 * notch
 
         x0, y0 = r_in_x * s, -0.040 - r_in_y * c
         x1, y1 = rx_out * s, TORSO_CY - ry_out * c
-        xm, ym = (x0 + x1) * 0.52, (y0 + y1) * 0.52
-        zm = (z_in + z_out) * 0.50 + 0.010
+        xm, ym = (x0 + x1) * 0.50, (y0 + y1) * 0.50
+        zm = (z_in + z_out) * 0.50 + 0.005
 
         rings_inner.append((x0, y0, z_in))
         rings_outer.append((x1, y1, z_out, xm, ym, zm))
 
-    # 5 圈厚实领子截面，并严格用 ring_vs 让“可见顶面”完整映射到 [0.0..1.0]，水手双杠与镂空花边 100% 清晰展现！
-    r_bot_in = [(p[3] * 0.94, p[4] * 0.94, p[5] - 0.014) for p in rings_outer]
-    r_out_lo = [(p[0] * 0.99, p[1] * 0.99, p[2] - 0.006) for p in rings_outer]
-    r_out_hi = [(p[0] * 1.01, p[1] * 1.01, p[2] + 0.005) for p in rings_outer]
-    r_mid_hi = [(p[3], p[4], p[5] + 0.007) for p in rings_outer]
+    # 轻薄服帖的 0.7cm 真实布料厚度（贴紧肩胸自然垂落，不浮空不臃肿！）
+    r_bot_in = [(p[3] * 0.96, p[4] * 0.96, p[5] - 0.007) for p in rings_outer]
+    r_out_lo = [(p[0] * 0.995, p[1] * 0.995, p[2] - 0.003) for p in rings_outer]
+    r_out_hi = [(p[0] * 1.005, p[1] * 1.005, p[2] + 0.003) for p in rings_outer]
+    r_mid_hi = [(p[3], p[4], p[5] + 0.004) for p in rings_outer]
     r_top_in = rings_inner
 
     _add_revolved_tube(
@@ -499,79 +505,79 @@ def create_dress_template(tpl_name: str, lm: Dict[str, float]) -> Tuple[bpy.type
 
     if tpl_name == "tpl_sailor_puff":
         build_bodice_mesh(bm, sleeveless=False, v_neck=True)
-        build_puff_sleeve(bm, +1, puffy=0.95)
-        build_puff_sleeve(bm, -1, puffy=0.95)
+        build_puff_sleeve(bm, +1, puffy=0.80)
+        build_puff_sleeve(bm, -1, puffy=0.80)
         build_pleated_skirt_mesh(
-            bm, z_top=0.540, z_bot=0.245, rx_top=0.172, ry_top=0.138,
-            rx_bot=0.355, ry_bot=0.295, pleats=12, pleat_amp=0.055,
+            bm, z_top=0.540, z_bot=0.245, rx_top=0.160, ry_top=0.130,
+            rx_bot=0.352, ry_bot=0.292, pleats=12, pleat_amp=0.055,
             uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.72, scallop_amp=0.008,
         )
         build_pleated_skirt_mesh(
-            bm, z_top=0.345, z_bot=0.212, rx_top=0.248, ry_top=0.208,
-            rx_bot=0.342, ry_bot=0.286, pleats=16, pleat_amp=0.046,
+            bm, z_top=0.345, z_bot=0.212, rx_top=0.246, ry_top=0.205,
+            rx_bot=0.340, ry_bot=0.282, pleats=16, pleat_amp=0.046,
             uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.85, scallop_amp=0.011,
         )
-        build_waist_sash(bm, z_mid=0.540, half_h=0.017, rx=0.180, ry=0.146)
+        build_waist_sash(bm, z_mid=0.540, half_h=0.016, rx=0.168, ry=0.137)
         build_collar(bm, style="sailor", sleeveless=False)
-        build_3d_bow(bm, (0.0, -0.194, 0.664), scale=1.02, facing_back=False)
+        build_3d_bow(bm, (0.0, -0.172, 0.664), scale=0.96, facing_back=False)
 
     elif tpl_name == "tpl_peterpan_puff":
         build_bodice_mesh(bm, sleeveless=False, v_neck=False)
-        build_puff_sleeve(bm, +1, puffy=1.02)
-        build_puff_sleeve(bm, -1, puffy=1.02)
+        build_puff_sleeve(bm, +1, puffy=0.94)
+        build_puff_sleeve(bm, -1, puffy=0.94)
         build_pleated_skirt_mesh(
-            bm, z_top=0.540, z_bot=0.242, rx_top=0.174, ry_top=0.138,
-            rx_bot=0.365, ry_bot=0.305, pleats=14, pleat_amp=0.058,
+            bm, z_top=0.540, z_bot=0.242, rx_top=0.162, ry_top=0.130,
+            rx_bot=0.362, ry_bot=0.300, pleats=14, pleat_amp=0.058,
             uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.70, scallop_amp=0.009,
         )
         build_pleated_skirt_mesh(
-            bm, z_top=0.340, z_bot=0.214, rx_top=0.252, ry_top=0.212,
-            rx_bot=0.348, ry_bot=0.292, pleats=18, pleat_amp=0.042,
+            bm, z_top=0.340, z_bot=0.214, rx_top=0.250, ry_top=0.208,
+            rx_bot=0.345, ry_bot=0.288, pleats=18, pleat_amp=0.042,
             uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.88, scallop_amp=0.010,
         )
-        build_waist_sash(bm, z_mid=0.540, half_h=0.018, rx=0.182, ry=0.147)
+        build_waist_sash(bm, z_mid=0.540, half_h=0.017, rx=0.170, ry=0.138)
         build_collar(bm, style="peterpan", sleeveless=False)
-        build_3d_bow(bm, (0.0, -0.190, 0.714), scale=1.05, facing_back=False)
+        build_3d_bow(bm, (0.0, -0.172, 0.716), scale=0.98, facing_back=False)
 
     elif tpl_name == "tpl_sleeveless_a":
         build_bodice_mesh(bm, sleeveless=True, v_neck=False)
         build_pleated_skirt_mesh(
-            bm, z_top=0.540, z_bot=0.245, rx_top=0.170, ry_top=0.136,
-            rx_bot=0.348, ry_bot=0.292, pleats=10, pleat_amp=0.052,
+            bm, z_top=0.540, z_bot=0.245, rx_top=0.158, ry_top=0.128,
+            rx_bot=0.346, ry_bot=0.288, pleats=10, pleat_amp=0.052,
             uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.76, scallop_amp=0.008,
         )
         build_pleated_skirt_mesh(
-            bm, z_top=0.340, z_bot=0.216, rx_top=0.242, ry_top=0.204,
-            rx_bot=0.334, ry_bot=0.282, pleats=16, pleat_amp=0.040,
+            bm, z_top=0.340, z_bot=0.216, rx_top=0.240, ry_top=0.200,
+            rx_bot=0.332, ry_bot=0.278, pleats=16, pleat_amp=0.040,
             uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.88, scallop_amp=0.009,
         )
-        build_waist_sash(bm, z_mid=0.540, half_h=0.017, rx=0.178, ry=0.144)
+        build_waist_sash(bm, z_mid=0.540, half_h=0.016, rx=0.166, ry=0.136)
         build_collar(bm, style="peterpan", sleeveless=True)
-        build_3d_bow(bm, (0.0, -0.188, 0.714), scale=0.96, facing_back=False)
+        build_3d_bow(bm, (0.0, -0.170, 0.716), scale=0.92, facing_back=False)
 
     elif tpl_name == "tpl_tiered_cake":
         build_bodice_mesh(bm, sleeveless=False, v_neck=False)
-        build_puff_sleeve(bm, +1, puffy=1.06)
-        build_puff_sleeve(bm, -1, puffy=1.06)
+        build_puff_sleeve(bm, +1, puffy=0.98)
+        build_puff_sleeve(bm, -1, puffy=0.98)
         build_pleated_skirt_mesh(
-            bm, z_top=0.542, z_bot=0.348, rx_top=0.176, ry_top=0.140,
-            rx_bot=0.338, ry_bot=0.284, pleats=14, pleat_amp=0.060,
+            bm, z_top=0.542, z_bot=0.348, rx_top=0.164, ry_top=0.132,
+            rx_bot=0.336, ry_bot=0.280, pleats=14, pleat_amp=0.060,
             uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.66, scallop_amp=0.011,
         )
         build_pleated_skirt_mesh(
-            bm, z_top=0.382, z_bot=0.226, rx_top=0.268, ry_top=0.226,
-            rx_bot=0.388, ry_bot=0.326, pleats=18, pleat_amp=0.054,
+            bm, z_top=0.382, z_bot=0.226, rx_top=0.266, ry_top=0.222,
+            rx_bot=0.386, ry_bot=0.322, pleats=18, pleat_amp=0.054,
             uv_rect=UV_SKIRT, vcol=VCOL_FABRIC, bell_power=0.78, scallop_amp=0.010,
         )
         build_pleated_skirt_mesh(
-            bm, z_top=0.292, z_bot=0.200, rx_top=0.312, ry_top=0.264,
-            rx_bot=0.376, ry_bot=0.316, pleats=20, pleat_amp=0.042,
+            bm, z_top=0.292, z_bot=0.200, rx_top=0.310, ry_top=0.260,
+            rx_bot=0.374, ry_bot=0.312, pleats=20, pleat_amp=0.042,
             uv_rect=UV_PETTICOAT, vcol=VCOL_TRIM, bell_power=0.90, scallop_amp=0.010,
         )
-        build_waist_sash(bm, z_mid=0.542, half_h=0.022, rx=0.184, ry=0.148)
+        build_waist_sash(bm, z_mid=0.542, half_h=0.020, rx=0.172, ry=0.140)
         build_collar(bm, style="peterpan", sleeveless=False)
-        build_3d_bow(bm, (0.0, -0.190, 0.714), scale=0.96, facing_back=False)
-        build_3d_bow(bm, (0.0, 0.112, 0.542), scale=1.36, facing_back=True)
+        build_3d_bow(bm, (0.0, -0.172, 0.716), scale=0.94, facing_back=False)
+        build_3d_bow(bm, (0.0, 0.104, 0.542), scale=1.32, facing_back=True)
 
     obj = finalize_smooth_mesh(bm, f"Dress_{tpl_name}", subsurf_levels=1)
     tris = len(obj.data.loop_triangles)

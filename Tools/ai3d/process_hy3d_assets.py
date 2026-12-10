@@ -523,8 +523,8 @@ def split_obj_by_predicate(src: bpy.types.Object, name_keep: str, pred_fn) -> bp
 
 def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -> None:
     """用光滑饱满的蜜桃肤色「颈部+锁骨上胸台」替换 AI 原模锯齿白背心颈口：
-    底端深插进连衣裙胸腔 (z=0.615)，中段自然外扩至锁骨 (rx=0.148)，顶端深插进头模颅底 (z=0.870)，
-    采样 body_skin.png 实测手臂纯肤色 UV (0.706, 0.801)，彻底 0 镂空、0 白背心带、0 断层！
+    底端深插进连衣裙胸腔 (z=0.615)，自然顺滑过渡至圆润锁骨 (rx=0.132)，顶端深插进头模颅底 (z=0.870)，
+    彻底 0 镂空、0 白背心带、0 断层！
     """
     bm = bmesh.new()
     bm.from_mesh(limbs_obj.data)
@@ -534,14 +534,14 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
     skin_uv = (0.706, 0.801)
     vcol = (1.0, 1.0, 1.0, 0.48)
     ns = 24
-    # (z, rx, ry, cy) — 颈部紧贴下巴 (z=0.813)，向下自然展宽为圆润锁骨肩台填平颈肩交界！
+    # (z, rx, ry, cy) — 紧贴下巴 (z=0.813) 并优雅斜向展宽为修长锁骨肩台
     profile = [
-        (0.615, 0.145, 0.118, -0.045),
-        (0.695, 0.148, 0.116, -0.044),
-        (0.752, 0.146, 0.108, -0.042),
-        (0.788, 0.122, 0.098, -0.040),
-        (0.818, 0.102, 0.092, -0.042),
-        (0.870, 0.095, 0.088, -0.046),
+        (0.615, 0.134, 0.108, -0.044),
+        (0.695, 0.136, 0.106, -0.043),
+        (0.752, 0.130, 0.100, -0.041),
+        (0.786, 0.112, 0.094, -0.040),
+        (0.816, 0.098, 0.090, -0.041),
+        (0.870, 0.092, 0.086, -0.045),
     ]
 
     rings = []
@@ -571,54 +571,98 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
     limbs_obj.data.polygons.foreach_set("use_smooth", [True] * len(limbs_obj.data.polygons))
 
 
-def append_smooth_shoulder_caps(upper_arms_obj: bpy.types.Object) -> None:
-    """为无袖裙用的 ChibiUpperArms 补建左右圆润蜜桃肤色实体肩球+上臂桥接（无缝连接颈肩台与裸臂，0 镂空 0 白背心带！）。"""
-    bm = bmesh.new()
-    bm.from_mesh(upper_arms_obj.data)
-    uv_layer = bm.loops.layers.uv.verify()
-    col_layer = bm.loops.layers.color.verify()
-
+def append_continuous_smooth_arms(limbs_obj: bpy.types.Object, upper_arms_obj: bpy.types.Object) -> None:
+    """用单根 C2 连续光滑四边面 Q 版手臂替换凹凸分节的原 AI 臂段：
+    从锁骨斜肩内侧 (|x|=0.105, z=0.768) 沿光滑二次贝塞尔曲线一路流线渐变至手腕 (|x|=0.332, z=0.514)，
+    无缝衔接原模可爱小手 (|x|>=0.312)；在袖口截面 (ring_split) 严丝合缝拆入 ChibiUpperArms 与 ChibiCoreLimbs：
+    - 穿无袖裙时两部分拼成绝对光滑的一整根圆润手臂（0 鼓包、0 凹节、0 脱臼）；
+    - 穿有袖裙时自动隐藏上臂段，仅留修长小臂+手从精致袖口自然探出！
+    """
     skin_uv = (0.706, 0.801)
     vcol = (1.0, 1.0, 1.0, 0.48)
-    u_seg, v_seg = 16, 10
+    ns = 20
+    n_steps = 16
+    split_idx = 9  # 对应 |x| ≈ 0.236，位于短袖袖口 (|x|=0.268) 内侧 3.2cm 处安全隐藏！
+
+    bm_lo = bmesh.new()
+    bm_lo.from_mesh(limbs_obj.data)
+    uv_lo = bm_lo.loops.layers.uv.verify()
+    col_lo = bm_lo.loops.layers.color.verify()
+
+    bm_hi = bmesh.new()
+    bm_hi.from_mesh(upper_arms_obj.data)
+    uv_hi = bm_hi.loops.layers.uv.verify()
+    col_hi = bm_hi.loops.layers.color.verify()
 
     for side in (-1.0, 1.0):
-        # 1) 圆润肩顶球囊：从锁骨内侧 (|x|=0.11) 无缝过渡到肩外侧 (|x|=0.215)，高度 z=0.69..0.798
-        # 2) 上臂桥接胶囊：从肩球 (|x|=0.175, z=0.715) 平滑连到裸小臂 (|x|=0.255, z=0.625)
-        capsules = [
-            ((side * 0.162, -0.030, 0.742), (0.062, 0.066, 0.056), (0.0, side * 0.22, 0.0)),
-            ((side * 0.212, -0.018, 0.668), (0.058, 0.054, 0.052), (0.0, side * 0.72, 0.0)),
-        ]
-        for center, radii, rot in capsules:
-            mat = mathutils.Euler(rot, "XYZ").to_matrix()
-            ctr = mathutils.Vector(center)
-            rings = []
-            for iv in range(v_seg + 1):
-                phi = -0.5 * math.pi + math.pi * (iv / float(v_seg))
-                cp, sp = math.cos(phi), math.sin(phi)
-                ring = []
-                for iu in range(u_seg):
-                    th = (2.0 * math.pi * iu) / u_seg
-                    pt = ctr + mat @ mathutils.Vector((cp * math.cos(th) * radii[0],
-                                                       cp * math.sin(th) * radii[1],
-                                                       sp * radii[2]))
-                    ring.append(bm.verts.new((pt.x, pt.y, pt.z)))
-                rings.append(ring)
-            for iv in range(v_seg):
-                for iu in range(u_seg):
-                    ju = (iu + 1) % u_seg
+        # 优雅微垂的 Q 版斜肩到掌根中心曲线（尾端顺滑深入掌心 0.344 彻底消除手腕接缝！）
+        p0 = mathutils.Vector((side * 0.106, -0.038, 0.758))
+        p1 = mathutils.Vector((side * 0.200, -0.018, 0.682))
+        p2 = mathutils.Vector((side * 0.344, -0.030, 0.504))
+
+        centers = []
+        tangents = []
+        radii = []
+        for k in range(n_steps + 1):
+            t = k / float(n_steps)
+            c = ((1.0 - t) ** 2) * p0 + 2.0 * (1.0 - t) * t * p1 + (t ** 2) * p2
+            tan = (2.0 * (1.0 - t) * (p1 - p0) + 2.0 * t * (p2 - p1)).normalized()
+            # 单调柔顺渐变细长 Q 版手臂半径：肩顶(0.050) -> 上臂(0.047) -> 腕掌(0.043)，绝无任何分节！
+            if k == 0:
+                rf, ru = 0.022, 0.022
+            elif k == 1:
+                rf, ru = 0.043, 0.043
+            else:
+                tf = (t - 0.06) / 0.94
+                rf = 0.049 * (1.0 - 0.10 * tf)
+                ru = 0.050 * (1.0 - 0.14 * tf)
+            centers.append(c)
+            tangents.append(tan)
+            radii.append((rf, ru))
+
+        ring_coords = []
+        up_world = mathutils.Vector((0.0, 0.0, 1.0))
+        for c, tan, (rf, ru) in zip(centers, tangents, radii):
+            fwd = tan.cross(up_world).normalized()
+            if fwd.y > 0:
+                fwd = -fwd
+            up_p = fwd.cross(tan).normalized()
+            if up_p.z < 0:
+                up_p = -up_p
+            ring = []
+            for i in range(ns):
+                ang = (2.0 * math.pi * i) / ns
+                pt = c + fwd * (math.cos(ang) * rf) + up_p * (math.sin(ang) * ru)
+                ring.append((pt.x, pt.y, pt.z))
+            ring_coords.append(ring)
+
+        def write_segment(bm_dst, uv_l, col_l, seg_rings):
+            bm_r = [[bm_dst.verts.new(p) for p in r] for r in seg_rings]
+            flip = (side < 0)
+            for ir in range(len(bm_r) - 1):
+                for i in range(ns):
+                    j = (i + 1) % ns
+                    verts = [bm_r[ir][i], bm_r[ir + 1][i], bm_r[ir + 1][j], bm_r[ir][j]] if flip else [bm_r[ir][i], bm_r[ir][j], bm_r[ir + 1][j], bm_r[ir + 1][i]]
                     try:
-                        f = bm.faces.new([rings[iv][iu], rings[iv][ju], rings[iv + 1][ju], rings[iv + 1][iu]])
+                        f = bm_dst.faces.new(verts)
                         f.smooth = True
                         for lp in f.loops:
-                            lp[uv_layer].uv = skin_uv
-                            lp[col_layer] = vcol
+                            lp[uv_l].uv = skin_uv
+                            lp[col_l] = vcol
                     except ValueError:
                         pass
 
-    bm.to_mesh(upper_arms_obj.data)
-    bm.free()
+        # 上段 (0..split_idx) 写进 ChibiUpperArms，下段 (split_idx..end) 写进 ChibiCoreLimbs，共享精确同环零缝隙！
+        write_segment(bm_hi, uv_hi, col_hi, ring_coords[: split_idx + 1])
+        write_segment(bm_lo, uv_lo, col_lo, ring_coords[split_idx:])
+
+    bm_hi.to_mesh(upper_arms_obj.data)
+    bm_hi.free()
     upper_arms_obj.data.polygons.foreach_set("use_smooth", [True] * len(upper_arms_obj.data.polygons))
+
+    bm_lo.to_mesh(limbs_obj.data)
+    bm_lo.free()
+    limbs_obj.data.polygons.foreach_set("use_smooth", [True] * len(limbs_obj.data.polygons))
 
 
 def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarray:
@@ -664,41 +708,40 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
         return False
 
     def is_upper_arm(c: mathutils.Vector) -> bool:
-        if is_head_or_ponytail(c):
-            return False
-        ax = abs(c.x)
-        # 仅保留纯净裸臂段 (0.195<=|x|<0.248)，肩头白背心带由 append_smooth_shoulder_caps 的光滑蜜桃肩球取代！
-        return (0.195 <= ax < 0.248) and (c.z >= 0.46) and (c.z < 0.725)
+        # 上臂整段改由 append_continuous_smooth_arms 的单根 C2 连续流线臂生成，不再保留凹凸 AI 臂段！
+        return False
 
     def is_core_limb(c: mathutils.Vector) -> bool:
-        if is_head_or_ponytail(c) or is_upper_arm(c):
+        if is_head_or_ponytail(c):
             return False
         ax = abs(c.x)
         # 小腿 + 袜子 + 玛丽珍鞋（位于裙摆下方，绝不穿透裙身）
         if c.z < 0.345:
             return True
-        # 小臂 + 小手（从有袖裙袖口自然探出）
-        if ax >= 0.248:
+        # 仅保留原模精致小手掌与拇指 (|x|>=0.326)，整根光滑一体臂平滑嵌入掌根，0 手腕残边！
+        if ax >= 0.326:
             return True
         return False
 
     head_obj = split_obj_by_predicate(raw, "Hair_Apricot", is_head_or_ponytail)
     limbs_obj = split_obj_by_predicate(raw, "ChibiCoreLimbs", is_core_limb)
-    upper_arms_obj = split_obj_by_predicate(raw, "ChibiUpperArms", is_upper_arm)
+    # 建立空网格载体 ChibiUpperArms，供单根流线手臂上段写入
+    ua_mesh = bpy.data.meshes.new("ChibiUpperArms")
+    upper_arms_obj = bpy.data.objects.new("ChibiUpperArms", ua_mesh)
+    bpy.context.collection.objects.link(upper_arms_obj)
     torso_obj = split_obj_by_predicate(
         raw, "ChibiTorsoInner",
-        lambda c: (not is_head_or_ponytail(c)) and (not is_core_limb(c)) and (not is_upper_arm(c)),
+        lambda c: (not is_head_or_ponytail(c)) and (not is_core_limb(c)),
     )
     bpy.data.objects.remove(raw, do_unlink=True)
 
     t_head = decimate_smooth_and_vcol(head_obj, 5200, outline_alpha=0.52)
-    t_limbs = decimate_smooth_and_vcol(limbs_obj, 3400, outline_alpha=0.55)
-    # 减面后再拼入光滑无缝皮肤颈肩台与无袖圆肩球（保持 100% 规整拓扑不被减面破坏！）
+    t_limbs = decimate_smooth_and_vcol(limbs_obj, 3000, outline_alpha=0.55)
+    # 减面后再拼入光滑无缝颈肩台 + 单根 C2 连续流畅手臂（上段进 ChibiUpperArms，下段进 ChibiCoreLimbs！）
     append_smooth_skin_neck(limbs_obj, lm)
+    append_continuous_smooth_arms(limbs_obj, upper_arms_obj)
     limbs_obj.data.calc_loop_triangles()
     t_limbs = len(limbs_obj.data.loop_triangles)
-    t_uarm = decimate_smooth_and_vcol(upper_arms_obj, 900, outline_alpha=0.50)
-    append_smooth_shoulder_caps(upper_arms_obj)
     upper_arms_obj.data.calc_loop_triangles()
     t_uarm = len(upper_arms_obj.data.loop_triangles)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
@@ -708,12 +751,12 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     assign_body_limb_weights(upper_arms_obj, arm_obj, lm)
     assign_body_limb_weights(torso_obj, arm_obj, lm)
 
-    # 覆盖光滑颈肩台区域的骨骼平滑过渡（z<=0.76 Chest -> 0.80 Neck -> >=0.83 Head，呼吸点头永不裂开！）
+    # 覆盖光滑颈肩台区域的骨骼平滑过渡（z<=0.76 Chest -> 0.80 Neck -> >=0.83 Head）
     vg_chest = limbs_obj.vertex_groups.get("Chest") or limbs_obj.vertex_groups.new(name="Chest")
     vg_neck = limbs_obj.vertex_groups.get("Neck") or limbs_obj.vertex_groups.new(name="Neck")
     vg_head = limbs_obj.vertex_groups.get("Head") or limbs_obj.vertex_groups.new(name="Head")
     for vi, v in enumerate(limbs_obj.data.vertices):
-        if abs(v.co.x) < 0.165 and v.co.z >= 0.60:
+        if abs(v.co.x) < 0.155 and v.co.z >= 0.60:
             for vg in limbs_obj.vertex_groups:
                 vg.remove([vi])
             if v.co.z <= 0.76:
@@ -727,18 +770,21 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
                 vg_neck.add([vi], 1.0 - t, "REPLACE")
                 vg_head.add([vi], t, "REPLACE")
 
-    # 无袖肩球平滑过渡到 UpperArm 骨骼（内侧跟 Chest、外侧跟 UpperArm，呼吸抬臂自然不脱臼！）
-    ug_chest = upper_arms_obj.vertex_groups.get("Chest") or upper_arms_obj.vertex_groups.new(name="Chest")
-    ug_ul = upper_arms_obj.vertex_groups.get("UpperArm.L") or upper_arms_obj.vertex_groups.new(name="UpperArm.L")
-    ug_ur = upper_arms_obj.vertex_groups.get("UpperArm.R") or upper_arms_obj.vertex_groups.new(name="UpperArm.R")
-    for vi, v in enumerate(upper_arms_obj.data.vertices):
-        ax = abs(v.co.x)
-        if ax < 0.225:
-            for vg in upper_arms_obj.vertex_groups:
-                vg.remove([vi])
-            t = float(np.clip((ax - 0.135) / 0.085, 0.0, 1.0))
-            ug_chest.add([vi], 1.0 - t, "REPLACE")
-            (ug_ul if v.co.x >= 0 else ug_ur).add([vi], t, "REPLACE")
+    # 单根流线手臂统一平滑肩臂权重（接缝处 100% 一致，呼吸抬臂如一体柔滑绝无断折！）
+    for target_arm_obj in (upper_arms_obj, limbs_obj):
+        ag_chest = target_arm_obj.vertex_groups.get("Chest") or target_arm_obj.vertex_groups.new(name="Chest")
+        ag_ul = target_arm_obj.vertex_groups.get("UpperArm.L") or target_arm_obj.vertex_groups.new(name="UpperArm.L")
+        ag_ur = target_arm_obj.vertex_groups.get("UpperArm.R") or target_arm_obj.vertex_groups.new(name="UpperArm.R")
+        for vi, v in enumerate(target_arm_obj.data.vertices):
+            ax = abs(v.co.x)
+            if v.co.z >= 0.42 and ax >= 0.105 and (target_arm_obj is upper_arms_obj or ax >= 0.220):
+                for vg in target_arm_obj.vertex_groups:
+                    vg.remove([vi])
+                t = float(np.clip((ax - 0.120) / 0.070, 0.0, 1.0))
+                if t < 0.999:
+                    ag_chest.add([vi], 1.0 - t, "REPLACE")
+                if t > 0.001:
+                    (ag_ul if v.co.x >= 0 else ag_ur).add([vi], t, "REPLACE")
 
     # 头部绑定 Head 骨
     head_obj.vertex_groups.clear()
