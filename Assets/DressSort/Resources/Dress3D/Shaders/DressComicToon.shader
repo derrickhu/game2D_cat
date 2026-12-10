@@ -97,21 +97,30 @@ Shader "DressSort/ComicToon3D"
                 float3 V = normalize(i.viewDir);
                 float ndl = dot(N, L);
 
-                // 柔和糖果盲盒三阶光影：人物头/脸保持清透暖粉蜜桃肌，衣服保留清晰立体褶皱层次
-                float shadowEdge = lerp(-0.22, -0.58, _IsFace);
-                float shadowStep = smoothstep(shadowEdge - 0.16, shadowEdge + 0.16, ndl);
-                float hiStep = smoothstep(0.55, 0.78, ndl) * (1.0 - _IsFace * 0.75);
+                // 清透日系动漫赛璐璐二阶平涂光影（彻底告别灰蒙蒙宽过渡与发雾泛白 Fresnel 边！）：
+                // - 衣服采用利落清晰的色相偏紫罗兰赛璐璐阴影，填色通透饱满；
+                // - 头部/脸部 0 泛白雾化，保留 100% 锐利深邃眉眼与粉嫩蜜桃肌，仅在极暗侧给柔和暖粉影！
+                float shadowEdge = lerp(-0.14, -0.52, _IsFace);
+                float bandW = lerp(0.055, 0.095, _IsFace);
+                float shadowStep = smoothstep(shadowEdge - bandW, shadowEdge + bandW, ndl);
+                float hiStep = smoothstep(0.64, 0.78, ndl) * (1.0 - _IsFace);
 
-                float3 shadowCol = baseCol * lerp(_ShadowTint.rgb, float3(0.96, 0.92, 0.94), _IsFace * 0.75);
-                float3 midCol = baseCol * lerp(1.04, 1.09, _IsFace) + float3(0.018, 0.012, 0.010) * _IsFace;
-                float3 hiCol = baseCol * float3(1.08, 1.07, 1.05) + float3(0.025, 0.022, 0.020);
+                float3 clothShadow = float3(0.84, 0.79, 0.90);
+                float3 faceShadow  = float3(0.99, 0.91, 0.92);
+                float3 shadowCol = baseCol * lerp(clothShadow, faceShadow, _IsFace);
+                // 乘法暖粉提亮（绝不加白雾！深棕瞳孔与睫毛保持 100% 浓郁锐利，同时肤色粉嫩通透如瓷肌！）
+                float3 clothLit  = float3(1.05, 1.04, 1.03);
+                float3 faceLit   = float3(1.12, 1.07, 1.04);
+                float3 midCol    = baseCol * lerp(clothLit, faceLit, _IsFace);
+                float3 hiCol     = baseCol * float3(1.08, 1.06, 1.04) + float3(0.022, 0.020, 0.018);
 
                 float3 lit = lerp(shadowCol, midCol, shadowStep);
                 lit = lerp(lit, hiCol, hiStep);
 
-                // 边缘柔粉空气高光增强手办 PVC 立体体积感
-                float fresnel = pow(saturate(1.0 - max(0.0, dot(N, V))), 2.8);
-                lit += float3(1.0, 0.96, 0.95) * (fresnel * _RimStrength * (1.0 - _IsFace * 0.45));
+                // 仅在衣服受光侧给一缕极窄清透赛璐璐边缘反光（头脸 0 雾边，彻底消除“糊糊的”边缘泛白感！）
+                float ndv = max(0.0, dot(N, V));
+                float tightRim = smoothstep(0.66, 0.84, 1.0 - ndv) * saturate(ndl + 0.35);
+                lit += float3(1.0, 0.98, 0.96) * (tightRim * _RimStrength * 0.55 * (1.0 - _IsFace));
 
                 return fixed4(saturate(lit), 1.0);
             }

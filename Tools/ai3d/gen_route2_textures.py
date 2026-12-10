@@ -272,16 +272,14 @@ def draw_standard_collar(img: Image.Image, collar_col: RGB, stripe_col: RGB | No
     x0, y0, x1, y1 = in_b
     h = y1 - y0
     ink = darken(collar_col, 0.58)
-    # 领子可见顶面外沿 (v∈[0.08..0.42] -> y1 向上) 绘制清晰饱满的水手双杠 / 蕾丝花边，正面 100% 醒目！
+    # 领子可见顶面外沿 (v∈[0.08..0.42] -> y1 向上) 绘制清晰饱满的水手双杠 / 蕾丝花边（不画多余深黑边以免与 L2 描边重叠发脏！）
     if stripe_col:
-        draw.rectangle((box[0], y1 - int(h * 0.19), box[2], y1 - int(h * 0.12)), fill=stripe_col)
+        draw.rectangle((box[0], y1 - int(h * 0.21), box[2], y1 - int(h * 0.12)), fill=stripe_col)
         if double_stripe:
-            draw.rectangle((box[0], y1 - int(h * 0.31), box[2], y1 - int(h * 0.25)), fill=stripe_col)
+            draw.rectangle((box[0], y1 - int(h * 0.36), box[2], y1 - int(h * 0.28)), fill=stripe_col)
     if eyelet:
         for cx in range(x0 + 24, x1 - 16, 44):
-            draw.ellipse((cx - 9, y1 - int(h * 0.24), cx + 9, y1 - int(h * 0.24) + 18), fill=darken(collar_col, 0.24))
-    draw.line([(box[0], y1 - 14), (box[2], y1 - 14)], fill=ink, width=8)
-    draw.line([(box[0], y0 + 10), (box[2], y0 + 10)], fill=ink, width=6)
+            draw.ellipse((cx - 9, y1 - int(h * 0.24), cx + 9, y1 - int(h * 0.24) + 18), fill=darken(collar_col, 0.22))
 
 
 def draw_standard_sleeve(img: Image.Image, sleeve_col: RGB, cuff_col: RGB,
@@ -308,11 +306,9 @@ def draw_standard_bow(img: Image.Image, bow_col: RGB, trim_col: RGB | None = Non
     draw = ImageDraw.Draw(img)
     x0, y0, x1, y1 = in_b
     ink = darken(bow_col, 0.55)
-    # 缎带边缘高光细线与暖棕锁边
-    draw.line([(box[0], y0 + 18), (box[2], y0 + 18)], fill=trim_col or lighten(bow_col, 0.40), width=8)
-    draw.line([(box[0], y1 - 18), (box[2], y1 - 18)], fill=trim_col or lighten(bow_col, 0.40), width=8)
-    draw.line([(box[0], y0 + 6), (box[2], y0 + 6)], fill=ink, width=6)
-    draw.line([(box[0], y1 - 6), (box[2], y1 - 6)], fill=ink, width=6)
+    # 缎带边缘柔亮高光细线（轮廓描边由 L2 双 RT 统一丝滑绘制，杜绝贴图双线重影！）
+    draw.line([(box[0], y0 + 18), (box[2], y0 + 18)], fill=trim_col or lighten(bow_col, 0.42), width=8)
+    draw.line([(box[0], y1 - 18), (box[2], y1 - 18)], fill=trim_col or lighten(bow_col, 0.42), width=8)
 
 
 def draw_standard_petticoat(img: Image.Image, pet_col: RGB, lace_dots: bool = True) -> None:

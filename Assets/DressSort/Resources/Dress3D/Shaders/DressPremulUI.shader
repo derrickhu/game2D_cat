@@ -131,82 +131,94 @@ Shader "DressSort/PremulUI"
                 return m;
             }
 
-            // 轻度 4-tap 抗锯齿主体采样，在 WebGL1 无 MSAA 时也能保持顺滑锐利边缘！
-            fixed4 SampleSmoothFG(float2 uv)
+            // 判断采样点 mp 与中心 m0 是否跨越真实部位/子部位分界（双向对称，彻底消灭单侧深度抖动造成的断线虚线！）
+            float EvalPartHit(fixed4 m0, fixed4 mp)
             {
-                fixed4 c0 = tex2D(_MainTex, uv);
-                float2 d = _MainTex_TexelSize.xy * 0.45;
-                fixed4 c1 = tex2D(_MainTex, uv + float2( d.x,  d.y));
-                fixed4 c2 = tex2D(_MainTex, uv + float2(-d.x,  d.y));
-                fixed4 c3 = tex2D(_MainTex, uv + float2( d.x, -d.y));
-                fixed4 c4 = tex2D(_MainTex, uv + float2(-d.x, -d.y));
-                fixed4 avg = c0 * 0.52 + (c1 + c2 + c3 + c4) * 0.12;
-                // 仅在透明度边缘做轻微抗锯齿混合，主体内部 100% 保留原始锐度不糊图！
-                float edge = saturate(1.0 - abs(c0.a * 2.0 - 1.0)) + step(0.01, abs(c0.a - avg.a));
-                return lerp(c0, avg, saturate(edge) * 0.65);
+                if (mp.a < 0.5) return 0.0;
+                float pDiff = abs(m0.r - mp.r);
+                if (pDiff <= 0.075) return 0.0;
+                // 头(0.22)与颈柱(0.42)在后颈共面贴合处不勾黑缝；真实前倾下巴/侧发遮挡(|dz|>=0.018)则连续丝滑勾线！
+                bool skinCoplanarSeam = (m0.r < 0.50 && mp.r < 0.50 && abs(m0.g - mp.g) < 0.018);
+                return skinCoplanarSeam ? 0.0 : 1.0;
             }
 
-            void AccumMaskTap(float2 uv, float2 dir, float2 dPart, float2 dCrease, fixed4 m0, float depthThresh,
-                              inout float partHits, inout float creaseHits)
+            // 仅对光滑程序裙摆 (0.55 <= pid <= 0.92，如蛋糕双层裙叠层) 启用轻柔深度结构线；
+            // 对头/脸/发 (pid<0.55) 与翅膀 (pid>0.92) 完全禁用 L3 深度噪点，彻底消除脸颊/下巴/长发黑点！
+            float EvalCreaseHit(fixed4 m0, fixed4 mc, float depthThresh)
             {
-                fixed4 mp = tex2D(_MaskTex, uv + dir * dPart);
-                if (mp.a > 0.5)
-                {
-                    float pDiff = abs(m0.r - mp.r);
-                    // 头部(0.22)与素体颈柱(0.42)在共面切口处不勾锯齿缝，仅在真实前后遮挡(>0.018)处勾柔美下巴/长发影线；
-                    // 衣服/领口/蝴蝶结/袖口/翅膀等光滑部位交界则全量勾出清晰暖棕手办墨线！
-                    bool skinCoplanarSeam = (m0.r < 0.50 && mp.r < 0.50 && (m0.g - mp.g) < 0.018);
-                    if (!skinCoplanarSeam && pDiff > 0.075 && mp.g <= m0.g + 0.015)
-                        partHits += 1.0;
-                }
-
-                fixed4 mc = tex2D(_MaskTex, uv + dir * dCrease);
-                if (mc.a > 0.5 && abs(m0.r - mc.r) <= 0.075)
-                {
-                    float dJump = m0.g - mc.g;
-                    creaseHits += smoothstep(depthThresh, depthThresh + 0.024, dJump);
-                }
+                if (m0.r < 0.55 || m0.r > 0.92) return 0.0;
+                if (mc.a < 0.5 || abs(m0.r - mc.r) > 0.075) return 0.0;
+                float dJump = m0.g - mc.g;
+                return smoothstep(depthThresh, depthThresh + 0.026, dJump);
             }
 
-            // 业内级分层内描边采样（完全展开 8 方向，零数组下标，WebGL 1.0 / GLES 2.0 100% 兼容）：
-            // L2 部位/子部位交界线（头/领/袖/裙/结/腿/翼）+ L3 深度重叠结构线（刘海/蛋糕裙叠层）
+            // 工业级双环 16 方向连续距离场内描边（内环 100% 实心连贯防断线 + 外环柔和 AA，WebGL 1.0 全展开兼容！）
             float EvalLayeredInnerOutline(float2 uv)
             {
                 fixed4 m0 = tex2D(_MaskTex, uv);
                 if (m0.a < 0.5) return 0.0;
 
-                float2 dPart = _MainTex_TexelSize.xy * _InnerPx;
-                float2 dCrease = _MainTex_TexelSize.xy * _CreasePx;
-                float depthThresh = 0.024 + (1.0 - m0.b) * 0.080;
+                float2 dIn  = _MainTex_TexelSize.xy * max(_InnerPx * 0.52, 0.75);
+                float2 dOut = _MainTex_TexelSize.xy * _InnerPx;
+                float2 dCr  = _MainTex_TexelSize.xy * _CreasePx;
+                float depthThresh = (m0.r < 0.50 ? 0.052 : 0.032) + (1.0 - m0.b) * 0.085;
 
-                float partHits = 0.0;
-                float creaseHits = 0.0;
-                AccumMaskTap(uv, float2( 1.000,  0.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2( 0.707,  0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2( 0.000,  1.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2(-0.707,  0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2(-1.000,  0.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2(-0.707, -0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2( 0.000, -1.000), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
-                AccumMaskTap(uv, float2( 0.707, -0.707), dPart, dCrease, m0, depthThresh, partHits, creaseHits);
+                // 内环 8 方向（0°..315°）+ 外环 8 方向（错角 22.5°）：
+                // 真实部件边界在 16 方向圆盘内必然连续命中 >= 2.5 次（100% 实心连贯不断线！），
+                // 而任意孤立 1px 噪点最多命中 1 次（直接过滤为 0），彻底根治断线与杂点！
+                float inHits = 0.0;
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 1.000,  0.000) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.707,  0.707) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.000,  1.000) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.707,  0.707) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-1.000,  0.000) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.707, -0.707) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.000, -1.000) * dIn));
+                inHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.707, -0.707) * dIn));
 
-                float l2 = saturate(partHits / 2.2) * _InnerStrength;
-                float l3 = saturate(creaseHits / 2.5) * _CreaseStrength;
+                // 若中心像素被四周 7~8 个同侧像素完全包围（1px 孤立穿帮点），直接剔除
+                if (inHits >= 6.5) return 0.0;
+
+                float outHits = 0.0;
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.924,  0.383) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.383,  0.924) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.383,  0.924) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.924,  0.383) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.924, -0.383) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2(-0.383, -0.924) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.383, -0.924) * dOut));
+                outHits += EvalPartHit(m0, tex2D(_MaskTex, uv + float2( 0.924, -0.383) * dOut));
+
+                float l2 = smoothstep(1.35, 2.75, inHits + outHits * 0.68) * _InnerStrength;
+
+                // 轻柔 L3 深度结构线（仅用于蛋糕裙叠层与大景深发梢，翅膀零黑渣）
+                float crHits = 0.0;
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2( 1.000,  0.000) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2( 0.000,  1.000) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2(-1.000,  0.000) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2( 0.000, -1.000) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2( 0.707,  0.707) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2(-0.707,  0.707) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2(-0.707, -0.707) * dCr), depthThresh);
+                crHits += EvalCreaseHit(m0, tex2D(_MaskTex, uv + float2( 0.707, -0.707) * dCr), depthThresh);
+                float l3 = saturate(crHits / 3.2) * _CreaseStrength;
+
                 return saturate(max(l2, l3));
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                fixed4 fg = SampleSmoothFG(i.texcoord);
+                // 直接精确采样 Trilinear Mipmap 彩色 RT（去掉旧版 4-tap 边缘糊化，保持印刷级清晰锐度！）
+                fixed4 fg = tex2D(_MainTex, i.texcoord);
 
-                // 对主体内部叠加 L2 部位交界彩线 + L3 深度重叠结构线（彩线自动吸取底色，柔和如手绘赛璐璐！）
+                // 对主体内部叠加连续双环 L2 部位交界彩线 + 轻柔 L3 叠层线（暖可可棕吸色，连贯如矢量手绘！）
                 if (_UsePartMask > 0.5 && fg.a > 0.35)
                 {
                     float innerMask = EvalLayeredInnerOutline(i.texcoord);
                     if (innerMask > 0.005)
                     {
                         float3 straightFg = fg.rgb / max(fg.a, 0.001);
-                        float3 tintedInk = _InnerColor.rgb * lerp(float3(1.0, 1.0, 1.0), saturate(straightFg * 1.45), 0.38);
+                        float3 tintedInk = _InnerColor.rgb * lerp(float3(1.0, 1.0, 1.0), saturate(straightFg * 1.35), 0.22);
                         fg.rgb = lerp(fg.rgb, tintedInk * fg.a, innerMask);
                     }
                 }
@@ -215,11 +227,12 @@ Shader "DressSort/PremulUI"
                 if (_OutlinePx > 0.05)
                 {
                     float rMid = SampleRingMaxAlpha(i.texcoord, _OutlinePx * 0.52);
-                    float rIn  = SampleRingMaxAlpha(i.texcoord, max(_OutlinePx - 0.55, 0.5));
+                    float rIn  = SampleRingMaxAlpha(i.texcoord, max(_OutlinePx - 0.50, 0.5));
                     float rOut = SampleRingMaxAlpha(i.texcoord, _OutlinePx + 0.45);
-                    // 内圈 100% 实心无分层，最外沿 1px 柔和双环抗锯齿（WebGL1 1x RT 下同样丝滑锐利）
-                    float edgeAA = saturate(rIn * 0.55 + rOut * 0.55);
-                    inkMask = max(inkMask, max(rMid, edgeAA));
+                    // 内圈 100% 实心无空洞，最外沿紧致锐利抗锯齿（杜绝毛躁发虚外晕，与 2D 按钮描边完全一致！）
+                    float core = smoothstep(0.16, 0.58, max(rMid, rIn));
+                    float edge = smoothstep(0.18, 0.72, rOut) * 0.78;
+                    inkMask = max(inkMask, max(core, edge));
                 }
 
                 float stickerMask = 0.0;

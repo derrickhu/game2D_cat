@@ -154,25 +154,29 @@ namespace DressSort
             }
 
             studioSlot = s_nextStudioSlot++;
-            // WebGL1 真机上 SystemInfo.graphicsMemorySize 常报 <=512 且禁用 RT MSAA；
-            // 统一使用 1024x1284 超采样彩色 RT + 同分辨率 PartID/Depth 辅助 RT 实现业内三层漫画描边！
-            int rtW = 1024;
-            int rtH = 1284;
-            rt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
+            // 采用 1024x1024 标准 2 的幂 (POT) 离屏 RT + 原生 Trilinear Mipmap（WebGL1/2 100% 兼容！）：
+            // 通过 RawImage.uvRect 居中截取 80% 宽度 (819x1024 ≈ 4:5)，像素 1:1 正方不变形，
+            // 在手机屏缩小时走硬件三线性降采样抗锯齿，彻底根治真机发糊与细线跳采样断裂！
+            int rtSize = 1024;
+            rt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
             {
                 name = "DressPaperDoll3D_RT_" + studioSlot,
                 antiAliasing = 4,
-                filterMode = FilterMode.Bilinear,
+                useMipMap = true,
+                autoGenerateMips = true,
+                filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Clamp,
+                mipMapBias = -0.45f,
             };
             rt.Create();
 
             if (partMaskShader != null)
             {
-                maskRt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
+                maskRt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "DressPaperDoll3D_MaskRT_" + studioSlot,
                     antiAliasing = 1,
+                    useMipMap = false,
                     filterMode = FilterMode.Point,
                     wrapMode = TextureWrapMode.Clamp,
                 };
@@ -180,24 +184,25 @@ namespace DressSort
             }
 
             display.texture = rt;
+            display.uvRect = new Rect(0.10f, 0.0f, 0.80f, 1.0f);
             display.color = Color.white;
             if (premulUiShader != null)
             {
                 uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
-                // L1 外轮廓：5.4px 深可可棕（与 2D 按钮线宽一致）
+                // L1 外轮廓：4.2px 实心深可可棕（1024 RT 下显示宽约 2.1px，与 2D 按钮漫画描边等宽等锐！）
                 uiMat.SetColor("_OutlineColor", new Color(0.25f, 0.12f, 0.14f, 1f));
-                uiMat.SetFloat("_OutlinePx", 5.4f);
+                uiMat.SetFloat("_OutlinePx", 4.2f);
                 uiMat.SetFloat("_StickerPx", 0.0f);
                 if (maskRt != null)
                 {
-                    // L2 部位/子部位交界彩线 + L3 深度重叠结构线（头/领/袖/裙/结/腿/翼全部清晰分界！）
+                    // L2 双向连续双环部位交界线（总宽约 2x1.55=3.1 RT px，连贯不断裂！）+ L3 轻柔裙层结构线
                     uiMat.SetTexture("_MaskTex", maskRt);
                     uiMat.SetFloat("_UsePartMask", 1.0f);
-                    uiMat.SetColor("_InnerColor", new Color(0.32f, 0.16f, 0.18f, 1f));
-                    uiMat.SetFloat("_InnerPx", 2.6f);
-                    uiMat.SetFloat("_InnerStrength", 0.82f);
-                    uiMat.SetFloat("_CreasePx", 1.8f);
-                    uiMat.SetFloat("_CreaseStrength", 0.46f);
+                    uiMat.SetColor("_InnerColor", new Color(0.29f, 0.14f, 0.16f, 1f));
+                    uiMat.SetFloat("_InnerPx", 1.55f);
+                    uiMat.SetFloat("_InnerStrength", 0.90f);
+                    uiMat.SetFloat("_CreasePx", 1.45f);
+                    uiMat.SetFloat("_CreaseStrength", 0.34f);
                 }
                 display.material = uiMat;
             }
@@ -261,11 +266,11 @@ namespace DressSort
             faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 1.0f, 0.22f);
             faceMat.mainTextureScale = Vector2.one;
             faceMat.mainTextureOffset = Vector2.zero;
-            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.45f, 0.42f);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.20f, 0.62f);
+            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.16f, 0.62f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
             hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.78f, 0.22f);
-            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.30f, 1.00f);
+            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.55f, 1.00f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {

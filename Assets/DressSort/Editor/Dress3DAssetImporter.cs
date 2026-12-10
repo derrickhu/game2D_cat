@@ -90,11 +90,18 @@ namespace DressSort.EditorTools
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
+                // 3D 模型贴图启用 Kaiser 三线性 Mipmap + 4x 各向异性过滤：
+                // 彻底消除缩放到手机屏幕后水手双杠/眼睛睫毛/波点的跳采样断线与发糊！
+                ti.mipmapEnabled = true;
+                ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 4;
                 bool ultraRes = assetPath.Contains("/hair_");
                 bool hiRes = assetPath.EndsWith("body_skin.png")
                     || assetPath.EndsWith("face_atlas.png")
                     || assetPath.Contains("/dress_")
-                    || assetPath.Contains("/tpl_");
+                    || assetPath.Contains("/tpl_")
+                    || assetPath.Contains("/wing_");
                 ti.maxTextureSize = ultraRes ? 2048 : (hiRes ? 1024 : 512);
                 ti.wrapMode = TextureWrapMode.Clamp;
             }

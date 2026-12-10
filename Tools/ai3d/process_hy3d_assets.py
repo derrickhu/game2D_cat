@@ -136,26 +136,87 @@ def import_and_join_glb(glb_path: Path, name: str, yaw_deg: float) -> bpy.types.
     if abs(yaw_deg) > 1e-3:
         obj.rotation_euler[2] = math.radians(yaw_deg)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    # 必防坑（实证核心修复）：Hunyuan3D GLB 导入后每个 UV 岛都是断开的未焊接顶点（头模多达 46~340 个开缝洞！），
+    # 直接 Decimate 会在脸颊和长发 UV 缝处撕出针孔裂痕并破坏法线平滑！
+    # 先用 bmesh.ops.remove_doubles 按位置焊接重合顶点（Blender BMLoop 完整保留所有 UV 岛不拉伸！），
+    # 让网格变为水密流形、法线跨 UV 缝 100% 丝滑连续，彻底消灭脸颊/长发/翅膀黑点与接缝硬折！
+    bm_weld = bmesh.new()
+    bm_weld.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm_weld, verts=bm_weld.verts, dist=0.0003)
+    bm_weld.to_mesh(obj.data)
+    bm_weld.free()
+
     # 立刻开启平滑着色（确保高模 2.5D 烘焙与 4 视角质检呈现奶油手办光滑表面，无三角面棱角！）
     obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
     bpy.context.view_layer.update()
     return obj
 
 
+def bilateral_cel_smooth_rgb(rgb: np.ndarray, radius: int = 5, sigma_c: float = 0.085,
+                             passes: int = 2) -> np.ndarray:
+    """纯 NumPy 高速可分离保边双边滤波（Anime Cel-Polish）：
+    彻底抹平 Hunyuan3D AI 烘焙贴图在头发、脸颊、皮肤、翅膀膜上的斑驳水彩噪点与杂色块（实现丝滑流畅的二次元平涂填色！），
+    同时 100% 锐利保留眼睛、睫毛、眉毛、微笑线、发卡边缘与翅膀金脉等高对比五官边界！
+    """
+    out = rgb.astype(np.float32, copy=True)
+    sigma_s = max(radius * 0.58, 1.0)
+    offsets = list(range(-radius, radius + 1))
+    s_weights = [math.exp(-0.5 * (d / sigma_s) ** 2) for d in offsets]
+
+    for p_idx in range(passes):
+        sc = sigma_c * (0.80 ** p_idx)
+        inv_2sc2 = -0.5 / max(sc * sc, 1e-5)
+
+        # Horizontal pass
+        pad_x = np.pad(out, ((0, 0), (radius, radius), (0, 0)), mode="edge")
+        num = np.zeros_like(out)
+        den = np.zeros(out.shape[:2] + (1,), dtype=np.float32)
+        w_img = out.shape[1]
+        for d, sw in zip(offsets, s_weights):
+            shifted = pad_x[:, radius + d : radius + d + w_img, :]
+            diff = shifted - out
+            dist2 = (diff * diff).sum(axis=2, keepdims=True)
+            w = sw * np.exp(dist2 * inv_2sc2)
+            num += shifted * w
+            den += w
+        out = num / np.maximum(den, 1e-6)
+
+        # Vertical pass
+        pad_y = np.pad(out, ((radius, radius), (0, 0), (0, 0)), mode="edge")
+        num = np.zeros_like(out)
+        den = np.zeros(out.shape[:2] + (1,), dtype=np.float32)
+        h_img = out.shape[0]
+        for d, sw in zip(offsets, s_weights):
+            shifted = pad_y[radius + d : radius + d + h_img, :, :]
+            diff = shifted - out
+            dist2 = (diff * diff).sum(axis=2, keepdims=True)
+            w = sw * np.exp(dist2 * inv_2sc2)
+            num += shifted * w
+            den += w
+        out = num / np.maximum(den, 1e-6)
+
+    return np.clip(out, 0.0, 1.0)
+
+
 def unsharp_mask_rgb(rgb: np.ndarray, strength: float = 0.55, passes: int = 2) -> np.ndarray:
-    """纯 NumPy 可分离二项高斯反锐化掩模：去除 AI 烘焙贴图微糊，让眼睛/发卡/蝴蝶结/格纹锐利通透。"""
+    """边沿门控反锐化掩模：仅锐化眼睛/眉睫/发卡/翅膀金脉等清晰轮廓，绝不把平滑肤色/发色里的微噪点放大变糊！"""
     blur = rgb
     for _ in range(passes):
         p = np.pad(blur, ((0, 0), (2, 2), (0, 0)), mode="edge")
         bx = (p[:, 0:-4] + 4.0 * p[:, 1:-3] + 6.0 * p[:, 2:-2] + 4.0 * p[:, 3:-1] + p[:, 4:]) * (1.0 / 16.0)
         q = np.pad(bx, ((2, 2), (0, 0), (0, 0)), mode="edge")
         blur = (q[0:-4, :] + 4.0 * q[1:-3, :] + 6.0 * q[2:-2, :] + 4.0 * q[3:-1, :] + q[4:, :]) * (1.0 / 16.0)
-    return np.clip(rgb + (rgb - blur) * strength, 0.0, 1.0)
+    detail = rgb - blur
+    mag = np.sqrt((detail * detail).sum(axis=2, keepdims=True))
+    # 边沿门控：微弱噪点 (<0.015) 不放大，五官/睫毛/金脉等真实细节全量锐化！
+    gate = np.clip((mag - 0.014) / 0.042, 0.0, 1.0)
+    return np.clip(rgb + detail * (strength * gate), 0.0, 1.0)
 
 
 def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int = 1024,
-                          sharpen: float = 0.52) -> Optional[bpy.types.Image]:
-    """从 Hunyuan3D GLB 提取嵌入式 BaseColor 贴图，按《一裙又一裙》甜系糖果马卡龙风格提亮增饱和并锐化导出独立 PNG。"""
+                          sharpen: float = 0.65, cel_smooth: bool = True,
+                          sigma_c: float = 0.052) -> Optional[bpy.types.Image]:
+    """从 Hunyuan3D GLB 提取嵌入式 BaseColor 贴图，经双边保边赛璐璐平涂去噪 + 边沿门控锐化输出印刷级二次元贴图。"""
     src_img = None
     for mat in obj.data.materials:
         if not mat or not mat.use_nodes:
@@ -178,10 +239,13 @@ def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int
     dup.pixels.foreach_get(px)
     rgba = px.reshape((h, w, 4))
     rgb = np.clip(rgba[..., :3], 0.0, 1.0)
+    if cel_smooth:
+        rad = 5 if w >= 1536 else 4
+        rgb = bilateral_cel_smooth_rgb(rgb, radius=rad, sigma_c=sigma_c, passes=2)
     luma = rgb[..., 0:1] * 0.299 + rgb[..., 1:2] * 0.587 + rgb[..., 2:3] * 0.114
-    # 柔和马卡龙增饱和 + 温和提亮暗部，呈现粉嫩透亮手办质感
-    rgb = np.clip(luma + (rgb - luma) * 1.15, 0.0, 1.0)
-    rgb = np.clip(np.power(rgb, 0.90) * 1.05, 0.0, 1.0)
+    # 通透日系插画提亮增饱和（让发色干净明亮、肤色白皙清透、眼眸深邃分明！）
+    rgb = np.clip(luma + (rgb - luma) * 1.18, 0.0, 1.0)
+    rgb = np.clip(np.power(rgb, 0.91) * 1.04, 0.0, 1.0)
     if sharpen > 0.01:
         rgb = unsharp_mask_rgb(rgb, strength=sharpen, passes=2 if w >= 1024 else 1)
     rgba[..., :3] = rgb
@@ -814,9 +878,9 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     raw.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # 提取 2048px 头部高精锐化贴图（保留五官/眉眼/发卡印刷级清晰度）+ 1024px 四肢素体贴图（同源同色温零色差！）
-    albedo = extract_pastel_albedo(raw, TEX_DIR / "hair_apricot.png", target_size=2048, sharpen=0.58)
-    extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024, sharpen=0.45)
+    # 提取 2048px 头部高精赛璐璐平涂锐化贴图（丝滑去斑 + 印刷级清晰五官）+ 1024px 四肢素体贴图！
+    albedo = extract_pastel_albedo(raw, TEX_DIR / "hair_apricot.png", target_size=2048, sharpen=0.90)
+    extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024, sharpen=0.55)
 
     lm = measure_hero_landmarks(raw)
     LANDMARKS_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -937,7 +1001,7 @@ def process_standalone_head(head_id: str, glb_path: Path, yaw_deg: float, lm: Di
     # 若独立头模底端带下突的黏土人细颈栓 (|x|<0.06, z < neck_z - 0.01)，贴合时保留自然衔接无须截断
     bpy.context.view_layer.update()
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=2048, sharpen=0.48)
+    albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=2048, sharpen=0.88)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
     tris = decimate_smooth_and_vcol(obj, 6800, outline_alpha=0.52)
 
@@ -984,7 +1048,7 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.context.view_layer.update()
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=512, sharpen=0.42)
+    albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=1024, sharpen=0.85, sigma_c=0.068)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
     tris = decimate_smooth_and_vcol(obj, 1600, outline_alpha=0.42)
 
