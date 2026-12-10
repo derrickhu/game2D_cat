@@ -33,7 +33,7 @@ namespace DressSort.EditorTools
             mi.importVisibility = false;
             mi.importAnimation = false;
             mi.materialImportMode = ModelImporterMaterialImportMode.None;
-            mi.meshCompression = ModelImporterMeshCompression.Medium;
+            mi.meshCompression = ModelImporterMeshCompression.Low;
             mi.optimizeMeshPolygons = true;
             mi.optimizeMeshVertices = true;
             // 保留来自 Blender 的头部自定义球面法线（消除卡通脸部硬阴影）
@@ -90,12 +90,21 @@ namespace DressSort.EditorTools
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
-                bool hiRes = assetPath.EndsWith("face_atlas.png")
-                    || assetPath.EndsWith("body_skin.png")
-                    || assetPath.Contains("/hair_");
-                ti.maxTextureSize = hiRes ? 1024 : 512;
+                bool ultraRes = assetPath.Contains("/hair_");
+                bool hiRes = assetPath.EndsWith("body_skin.png")
+                    || assetPath.EndsWith("face_atlas.png")
+                    || assetPath.Contains("/dress_");
+                ti.maxTextureSize = ultraRes ? 2048 : (hiRes ? 1024 : 512);
                 ti.wrapMode = TextureWrapMode.Clamp;
             }
+
+            // 微信小游戏强制 ASTC 4x4 质量 100（绝不掉到 ASTC 6x6/8x8 导致真机五官和衣裙发糊！）
+            var wx = ti.GetPlatformTextureSettings("WeixinMiniGame");
+            wx.overridden = true;
+            wx.maxTextureSize = ti.maxTextureSize;
+            wx.format = TextureImporterFormat.ASTC_4x4;
+            wx.compressionQuality = 100;
+            ti.SetPlatformTextureSettings(wx);
         }
 
         /// <summary>

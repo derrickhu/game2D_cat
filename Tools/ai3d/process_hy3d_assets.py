@@ -142,8 +142,20 @@ def import_and_join_glb(glb_path: Path, name: str, yaw_deg: float) -> bpy.types.
     return obj
 
 
-def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int = 512) -> Optional[bpy.types.Image]:
-    """从 Hunyuan3D GLB 提取嵌入式 BaseColor 贴图，按《一裙又一裙》甜系糖果马卡龙风格温和提亮增饱和后导出独立 PNG。"""
+def unsharp_mask_rgb(rgb: np.ndarray, strength: float = 0.55, passes: int = 2) -> np.ndarray:
+    """纯 NumPy 可分离二项高斯反锐化掩模：去除 AI 烘焙贴图微糊，让眼睛/发卡/蝴蝶结/格纹锐利通透。"""
+    blur = rgb
+    for _ in range(passes):
+        p = np.pad(blur, ((0, 0), (2, 2), (0, 0)), mode="edge")
+        bx = (p[:, 0:-4] + 4.0 * p[:, 1:-3] + 6.0 * p[:, 2:-2] + 4.0 * p[:, 3:-1] + p[:, 4:]) * (1.0 / 16.0)
+        q = np.pad(bx, ((2, 2), (0, 0), (0, 0)), mode="edge")
+        blur = (q[0:-4, :] + 4.0 * q[1:-3, :] + 6.0 * q[2:-2, :] + 4.0 * q[3:-1, :] + q[4:, :]) * (1.0 / 16.0)
+    return np.clip(rgb + (rgb - blur) * strength, 0.0, 1.0)
+
+
+def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int = 1024,
+                          sharpen: float = 0.52) -> Optional[bpy.types.Image]:
+    """从 Hunyuan3D GLB 提取嵌入式 BaseColor 贴图，按《一裙又一裙》甜系糖果马卡龙风格提亮增饱和并锐化导出独立 PNG。"""
     src_img = None
     for mat in obj.data.materials:
         if not mat or not mat.use_nodes:
@@ -170,6 +182,8 @@ def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int
     # 柔和马卡龙增饱和 + 温和提亮暗部，呈现粉嫩透亮手办质感
     rgb = np.clip(luma + (rgb - luma) * 1.15, 0.0, 1.0)
     rgb = np.clip(np.power(rgb, 0.90) * 1.05, 0.0, 1.0)
+    if sharpen > 0.01:
+        rgb = unsharp_mask_rgb(rgb, strength=sharpen, passes=2 if w >= 1024 else 1)
     rgba[..., :3] = rgb
     rgba[..., 3] = 1.0
     dup.pixels.foreach_set(rgba.ravel())
@@ -189,6 +203,7 @@ def decimate_smooth_and_vcol(obj: bpy.types.Object, target_tris: int, outline_al
         mod.decimate_type = "COLLAPSE"
         mod.ratio = max(0.03, target_tris / float(cur_tris))
         mod.use_collapse_triangulate = True
+        mod.delimit = {"UV"}
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
@@ -519,11 +534,9 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     raw.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # 提取 1024px 高清贴图，同时供 body_skin.png 与 hair_apricot.png 使用（同源同色温零色差！）
-    albedo = extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024)
-    if albedo is not None:
-        albedo.filepath_raw = str(TEX_DIR / "hair_apricot.png")
-        albedo.save()
+    # 提取 2048px 头部高精锐化贴图（保留五官/眉眼/发卡印刷级清晰度）+ 1024px 四肢素体贴图（同源同色温零色差！）
+    albedo = extract_pastel_albedo(raw, TEX_DIR / "hair_apricot.png", target_size=2048, sharpen=0.58)
+    extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024, sharpen=0.45)
 
     lm = measure_hero_landmarks(raw)
     LANDMARKS_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -556,7 +569,7 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     )
     bpy.data.objects.remove(raw, do_unlink=True)
 
-    t_head = decimate_smooth_and_vcol(head_obj, 3600, outline_alpha=0.52)
+    t_head = decimate_smooth_and_vcol(head_obj, 5200, outline_alpha=0.52)
     t_limbs = decimate_smooth_and_vcol(limbs_obj, 3400, outline_alpha=0.55)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
 
@@ -600,9 +613,9 @@ def process_standalone_head(head_id: str, glb_path: Path, yaw_deg: float, lm: Di
     # 若独立头模底端带下突的黏土人细颈栓 (|x|<0.06, z < neck_z - 0.01)，贴合时保留自然衔接无须截断
     bpy.context.view_layer.update()
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=1024)
+    albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=2048, sharpen=0.48)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
-    tris = decimate_smooth_and_vcol(obj, 3800, outline_alpha=0.52)
+    tris = decimate_smooth_and_vcol(obj, 6800, outline_alpha=0.52)
 
     arm_obj = create_standard_hero_armature(lm)
     obj.vertex_groups.clear()
@@ -647,7 +660,7 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.context.view_layer.update()
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=512)
+    albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=512, sharpen=0.42)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
     tris = decimate_smooth_and_vcol(obj, 1600, outline_alpha=0.42)
 
@@ -741,7 +754,7 @@ def process_dress_triple(dress_id: str, puff_sleeves: bool, glb_path: Path, yaw_
     obj.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"dress_{dress_id}.png", target_size=512)
+    albedo = extract_pastel_albedo(obj, TEX_DIR / f"dress_{dress_id}.png", target_size=1024, sharpen=0.55)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
 
     # 产出 1：2.5D 立体棋盘精灵图（高模直渲最精致！）

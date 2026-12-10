@@ -78,25 +78,33 @@ namespace DressSort
             premulUiShader = Resources.Load<Shader>(ResBase + "Shaders/DressPremulUI")
                 ?? Shader.Find("DressSort/PremulUI");
 
-            int res = SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize < 1024 ? 192 : 256;
+            // 统一使用 512x512 超采样 RT（与顶栏 512x512 Board25D 精灵完全 1:1 等清，杜绝 WebGL1 192px 发糊！）
+            int res = 512;
             rt = new RenderTexture(res, res, 16, RenderTextureFormat.ARGB32)
             {
                 name = "FlyingDress3D_RT",
-                antiAliasing = res >= 256 ? 4 : 2,
+                antiAliasing = 4,
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
             };
             rt.Create();
 
             dressMat = new Material(toonShader) { name = "Mat_MiniBoardDress3D" };
-            dressMat.SetColor("_OutlineColor", new Color(0.28f, 0.14f, 0.16f, 1f));
-            dressMat.SetColor("_ShadowTint", new Color(0.89f, 0.83f, 0.91f, 1f));
-            dressMat.SetFloat("_OutlineWidth", 0.0085f);
-            dressMat.SetFloat("_RimStrength", 0.22f);
-            dressMat.SetVector("_LightDir", new Vector4(-0.38f, 0.72f, -0.58f, 0f));
+            dressMat.SetColor("_ShadowTint", new Color(0.91f, 0.86f, 0.92f, 1f));
+            dressMat.SetFloat("_OutlineWidth", 0.0f);
+            dressMat.SetFloat("_IsFace", 0.30f);
+            dressMat.SetFloat("_RimStrength", 0.20f);
+            dressMat.SetVector("_LightDir", new Vector4(-0.34f, 0.70f, -0.62f, 0f));
 
             if (premulUiShader != null)
+            {
                 uiMat = new Material(premulUiShader) { name = "Mat_FlyingDress3D_UI" };
+                // 与顶栏 2.5D 烘焙裙在手机实际显示像素完全 1:1 对齐的浓郁可可棕漫画外描边 + 贴纸白边！
+                uiMat.SetColor("_OutlineColor", new Color(0.24f, 0.12f, 0.14f, 1f));
+                uiMat.SetFloat("_OutlinePx", 6.8f);
+                uiMat.SetColor("_StickerColor", new Color(1.0f, 0.995f, 0.985f, 1f));
+                uiMat.SetFloat("_StickerPx", 8.0f);
+            }
 
             studioRoot = new GameObject("FlyingDress3DStudio");
             studioRoot.transform.position = new Vector3(760f, 520f, 0f);
@@ -106,7 +114,7 @@ namespace DressSort
             camGo.transform.localPosition = new Vector3(0f, 0.02f, -3.2f);
             rigCam = camGo.AddComponent<Camera>();
             rigCam.orthographic = true;
-            rigCam.orthographicSize = 0.62f;
+            rigCam.orthographicSize = 0.58f;
             rigCam.nearClipPlane = 0.2f;
             rigCam.farClipPlane = 12f;
             rigCam.clearFlags = CameraClearFlags.SolidColor;

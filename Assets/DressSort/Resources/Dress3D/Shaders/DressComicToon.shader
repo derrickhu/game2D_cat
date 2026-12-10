@@ -4,71 +4,21 @@ Shader "DressSort/ComicToon3D"
     {
         _MainTex ("Albedo Texture", 2D) = "white" {}
         _Color ("Tint Color", Color) = (1,1,1,1)
-        _OutlineColor ("Outline Color", Color) = (0.29, 0.15, 0.17, 1)
-        _OutlineWidth ("Outline Width", Float) = 0.011
-        _ShadowTint ("Shadow Tint", Color) = (0.85, 0.78, 0.88, 1)
-        _RimStrength ("Rim Catchlight", Range(0, 1)) = 0.22
-        _LightDir ("Key Light Dir", Vector) = (-0.38, 0.72, -0.58, 0)
+        _OutlineColor ("Outline Color (Legacy)", Color) = (0.29, 0.15, 0.17, 1)
+        _OutlineWidth ("Outline Width (Unused - Handled in Screen Space)", Float) = 0.0
+        _ShadowTint ("Shadow Tint", Color) = (0.91, 0.85, 0.92, 1)
+        _RimStrength ("Rim Catchlight", Range(0, 1)) = 0.18
+        _LightDir ("Key Light Dir", Vector) = (-0.32, 0.68, -0.66, 0)
         _IsFace ("Face Soft Mode", Range(0, 1)) = 0.0
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
 
-        // Pass 1: Watertight Inverted-Hull Cocoa Ink Outline
-        // Uses smooth averaged normal baked into TANGENT.xyz (skinned automatically by Unity SkinnedMeshRenderer)
-        Pass
-        {
-            Name "OUTLINE"
-            Cull Front
-            ZWrite On
-            ZTest LEqual
-            Offset 4, 4
-            ColorMask RGBA
-
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-
-            fixed4 _OutlineColor;
-            float _OutlineWidth;
-
-            struct appdata
-            {
-                float4 vertex : POSITION;
-                float3 normal : NORMAL;
-                float4 tangent : TANGENT;
-                fixed4 color : COLOR;
-            };
-
-            struct v2f
-            {
-                float4 pos : SV_POSITION;
-            };
-
-            v2f vert(appdata v)
-            {
-                v2f o;
-                float3 smoothN = length(v.tangent.xyz) > 0.01 ? normalize(v.tangent.xyz) : normalize(v.normal);
-                float weight = lerp(0.45, 1.15, v.color.a);
-                float3 worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
-                float3 worldN = normalize(mul((float3x3)unity_ObjectToWorld, smoothN));
-                float3 viewDir = normalize(_WorldSpaceCameraPos - worldPos);
-                // 沿平滑法线外扩并沿视线后推 1.45 倍描边宽，外轮廓完整锐利且鼻翼/面颊/裙褶 0 穿黑纹！
-                worldPos += worldN * (_OutlineWidth * weight) - viewDir * (_OutlineWidth * 1.45);
-                o.pos = mul(UNITY_MATRIX_VP, float4(worldPos, 1.0));
-                return o;
-            }
-
-            fixed4 frag(v2f i) : SV_Target
-            {
-                return fixed4(_OutlineColor.rgb, 1.0);
-            }
-            ENDCG
-        }
-
-        // Pass 2: Sweet Japanese Macaron 3-Band Cel Shading + Soft Rim
+        // 单 Pass 纯净盲盒手办赛璐璐着色：
+        // 彻底移除高模 AI 网格容易在衣褶/鼻翼产生黑点的 3D Inverted-Hull Pass，
+        // 改由 DressPremulUI.shader 在超采样离屏 RT 上做 16 方向抗锯齿屏幕空间可可棕描边 + 贴纸白边，
+        // 在微信 WebGL1 真机上同样实现与 Blender 2.5D 顶栏裙 100% 一致的丝滑锐利手办质感！
         Pass
         {
             Name "CEL_LIT"
@@ -127,21 +77,21 @@ Shader "DressSort/ComicToon3D"
                 float3 V = normalize(i.viewDir);
                 float ndl = dot(N, L);
 
-                // Face stays extra bright & warm creamy-peach so Nendoroid eyes/blush glow cleanly on pastel stage
-                float shadowEdge = lerp(-0.22, -0.52, _IsFace);
-                float shadowStep = smoothstep(shadowEdge - 0.12, shadowEdge + 0.12, ndl);
-                float hiStep = smoothstep(0.56, 0.74, ndl) * (1.0 - _IsFace * 0.80);
+                // 柔和糖果盲盒三阶光影：人物头/脸保持清透暖粉蜜桃肌，衣服保留清晰立体褶皱层次
+                float shadowEdge = lerp(-0.22, -0.58, _IsFace);
+                float shadowStep = smoothstep(shadowEdge - 0.16, shadowEdge + 0.16, ndl);
+                float hiStep = smoothstep(0.55, 0.78, ndl) * (1.0 - _IsFace * 0.75);
 
-                float3 shadowCol = baseCol * lerp(_ShadowTint.rgb, float3(0.97, 0.93, 0.94), _IsFace * 0.75);
-                float3 midCol = baseCol * lerp(1.04, 1.11, _IsFace) + float3(0.022, 0.012, 0.008) * _IsFace;
-                float3 hiCol = baseCol * float3(1.09, 1.08, 1.05) + float3(0.032, 0.028, 0.026);
+                float3 shadowCol = baseCol * lerp(_ShadowTint.rgb, float3(0.96, 0.92, 0.94), _IsFace * 0.75);
+                float3 midCol = baseCol * lerp(1.04, 1.09, _IsFace) + float3(0.018, 0.012, 0.010) * _IsFace;
+                float3 hiCol = baseCol * float3(1.08, 1.07, 1.05) + float3(0.025, 0.022, 0.020);
 
                 float3 lit = lerp(shadowCol, midCol, shadowStep);
                 lit = lerp(lit, hiCol, hiStep);
 
-                // Gentle pastel rim catchlight along silhouette edges
-                float fresnel = pow(saturate(1.0 - max(0.0, dot(N, V))), 3.0);
-                lit += float3(1.0, 0.96, 0.94) * (fresnel * _RimStrength * (1.0 - _IsFace * 0.6));
+                // 边缘柔粉空气高光增强手办 PVC 立体体积感
+                float fresnel = pow(saturate(1.0 - max(0.0, dot(N, V))), 2.8);
+                lit += float3(1.0, 0.96, 0.95) * (fresnel * _RimStrength * (1.0 - _IsFace * 0.45));
 
                 return fixed4(saturate(lit), 1.0);
             }

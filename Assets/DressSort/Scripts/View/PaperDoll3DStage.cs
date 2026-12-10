@@ -24,17 +24,6 @@ namespace DressSort
             "candy_blueberry", "candy_grape", "cream_cat", "cream_cloud",
         };
 
-        static readonly Dictionary<string, Color> FallbackHairTints = new Dictionary<string, Color>
-        {
-            { "hair_apricot",      new Color(1.00f, 1.00f, 1.00f, 1f) },
-            { "hair_milktea",      new Color(0.84f, 0.72f, 0.64f, 1f) },
-            { "hair_milktea_long", new Color(1.00f, 1.00f, 1.00f, 1f) },
-            { "hair_wisteria",     new Color(0.76f, 0.66f, 0.96f, 1f) },
-            { "hair_caramel",      new Color(0.76f, 0.50f, 0.34f, 1f) },
-            { "hair_baguette",     new Color(1.00f, 0.91f, 0.66f, 1f) },
-            { "hair_denim",        new Color(0.58f, 0.72f, 0.90f, 1f) },
-        };
-
         static int s_nextStudioSlot;
 
         int studioSlot;
@@ -96,6 +85,20 @@ namespace DressSort
 
         public static PaperDoll3DStage Attach(RectTransform parent)
         {
+            // 先挂一张柔和 2D 贴地椭圆阴影在 3D RawImage 正下方（不进 3D RT，防止屏幕空间描边勾到阴影！）
+            var shadowGo = new GameObject("PaperDoll3DShadow", typeof(RectTransform), typeof(Image));
+            shadowGo.transform.SetParent(parent, false);
+            var sRect = (RectTransform)shadowGo.transform;
+            sRect.anchorMin = new Vector2(0.5f, 0.135f);
+            sRect.anchorMax = new Vector2(0.5f, 0.135f);
+            sRect.pivot = new Vector2(0.5f, 0.5f);
+            sRect.sizeDelta = new Vector2(236f, 48f);
+            var sImg = shadowGo.GetComponent<Image>();
+            sImg.raycastTarget = false;
+            var sTex = MakeSoftEllipseTexture(64);
+            sImg.sprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+            sImg.color = new Color(0.24f, 0.13f, 0.20f, 0.34f);
+
             var go = new GameObject("PaperDoll3D", typeof(RectTransform), typeof(RawImage));
             go.transform.SetParent(parent, false);
             var rect = (RectTransform)go.transform;
@@ -127,13 +130,14 @@ namespace DressSort
             }
 
             studioSlot = s_nextStudioSlot++;
-            int rtW = SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize < 1024 ? 512 : 768;
-            int rtH = Mathf.RoundToInt(rtW * (1084f / 864f));
-            int msaa = rtW >= 768 ? 4 : 2;
+            // WebGL1 真机上 SystemInfo.graphicsMemorySize 常报 <=512 且禁用 RT MSAA；
+            // 统一使用 1024x1284 超采样 RT（约 2x Retina 超采样抗锯齿），确保手机真机清晰锐利不糊！
+            int rtW = 1024;
+            int rtH = 1284;
             rt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
             {
                 name = "DressPaperDoll3D_RT_" + studioSlot,
-                antiAliasing = msaa,
+                antiAliasing = 4,
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
             };
@@ -144,6 +148,10 @@ namespace DressSort
             if (premulUiShader != null)
             {
                 uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
+                // 在 1024x1284 超采样 RT 上绘制清晰、连续、与 2D 按钮线宽一致的 5.4px 深可可棕漫画外描边！
+                uiMat.SetColor("_OutlineColor", new Color(0.25f, 0.12f, 0.14f, 1f));
+                uiMat.SetFloat("_OutlinePx", 5.4f);
+                uiMat.SetFloat("_StickerPx", 0.0f);
                 display.material = uiMat;
             }
 
@@ -172,10 +180,7 @@ namespace DressSort
             turntabRoot.SetParent(studioRoot.transform, false);
             turntabRoot.localPosition = Vector3.zero;
 
-            // 构建贴地柔影圆盘（防悬浮）
-            BuildGroundContactShadow(studioRoot.transform);
-
-            // 实例化唯一共享骨架素体
+            // 实例化唯一共享骨架素体（阴影已改至 2D UGUI 层，离屏 RT 仅渲纯净 3D 主体以便精确屏幕空间描边）
             heroInstance = Instantiate(rigPrefab, turntabRoot, false);
             heroInstance.name = "HeroRigInstance";
             heroInstance.transform.localPosition = Vector3.zero;
@@ -225,25 +230,6 @@ namespace DressSort
             mat.SetFloat("_RimStrength", Mathf.Lerp(0.22f, 0.08f, faceSoft));
             mat.SetVector("_LightDir", new Vector4(-0.35f, 0.70f, -0.62f, 0f));
             return mat;
-        }
-
-        void BuildGroundContactShadow(Transform parent)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "ContactShadow";
-            SafeDestroy(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 0.004f, 0f);
-            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(0.68f, 0.56f, 1f);
-
-            var shadowTex = MakeSoftEllipseTexture(64);
-            var mr = go.GetComponent<MeshRenderer>();
-            Shader spShader = Shader.Find("Sprites/Default");
-            var mat = new Material(spShader) { mainTexture = shadowTex };
-            mat.color = new Color(0.24f, 0.14f, 0.22f, 0.34f);
-            mat.renderQueue = 2990;
-            mr.sharedMaterial = mat;
         }
 
         static Texture2D MakeSoftEllipseTexture(int size)
@@ -361,10 +347,8 @@ namespace DressSort
 
             Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (hTex != null) hairMat.mainTexture = hTex;
-            Color tint = FallbackHairTints.TryGetValue(id, out Color c)
-                ? c
-                : (hair != null ? Color.Lerp(Color.white, hair.accent, 0.42f) : Color.white);
-            hairMat.SetColor("_Color", tint);
+            // 重要：黏土人完整头模同时包含脸部肤色与发饰，严禁再乘深色 FallbackHairTints 把脸染成泥褐色！
+            hairMat.SetColor("_Color", Color.white);
         }
 
         void EquipWings(ItemDef wingItem)
