@@ -522,9 +522,9 @@ def split_obj_by_predicate(src: bpy.types.Object, name_keep: str, pred_fn) -> bp
 
 
 def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -> None:
-    """用光滑细分蜜桃肤色颈胸内柱替换 AI 原模锯齿白背心颈口：
-    底端深插进连衣裙领口内 (z=0.615)，顶端深插进头模颅底内 (z=0.848)，
-    采样 body_skin.png 实测手臂纯肤色 UV (0.706, 0.801)，彻底 0 白背心带、0 颈部断层、0 锯齿黑点！
+    """用光滑饱满的蜜桃肤色「颈部+锁骨上胸台」替换 AI 原模锯齿白背心颈口：
+    底端深插进连衣裙胸腔 (z=0.615)，中段自然外扩至锁骨 (rx=0.148)，顶端深插进头模颅底 (z=0.870)，
+    采样 body_skin.png 实测手臂纯肤色 UV (0.706, 0.801)，彻底 0 镂空、0 白背心带、0 断层！
     """
     bm = bmesh.new()
     bm.from_mesh(limbs_obj.data)
@@ -534,14 +534,14 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
     skin_uv = (0.706, 0.801)
     vcol = (1.0, 1.0, 1.0, 0.48)
     ns = 24
-    # (z, rx, ry, cy) — 严格贴合 hero_apricot_base_raw 实测颈部截面 (cy=-0.040, ry=0.090)
+    # (z, rx, ry, cy) — 颈部紧贴下巴 (z=0.813)，向下自然展宽为圆润锁骨肩台填平颈肩交界！
     profile = [
-        (0.615, 0.118, 0.108, -0.046),
-        (0.675, 0.112, 0.102, -0.044),
-        (0.735, 0.100, 0.092, -0.041),
-        (0.775, 0.094, 0.088, -0.039),
-        (0.812, 0.092, 0.086, -0.040),
-        (0.858, 0.088, 0.082, -0.044),
+        (0.615, 0.145, 0.118, -0.045),
+        (0.695, 0.148, 0.116, -0.044),
+        (0.752, 0.146, 0.108, -0.042),
+        (0.788, 0.122, 0.098, -0.040),
+        (0.818, 0.102, 0.092, -0.042),
+        (0.870, 0.095, 0.088, -0.046),
     ]
 
     rings = []
@@ -569,6 +569,56 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
     bm.to_mesh(limbs_obj.data)
     bm.free()
     limbs_obj.data.polygons.foreach_set("use_smooth", [True] * len(limbs_obj.data.polygons))
+
+
+def append_smooth_shoulder_caps(upper_arms_obj: bpy.types.Object) -> None:
+    """为无袖裙用的 ChibiUpperArms 补建左右圆润蜜桃肤色实体肩球+上臂桥接（无缝连接颈肩台与裸臂，0 镂空 0 白背心带！）。"""
+    bm = bmesh.new()
+    bm.from_mesh(upper_arms_obj.data)
+    uv_layer = bm.loops.layers.uv.verify()
+    col_layer = bm.loops.layers.color.verify()
+
+    skin_uv = (0.706, 0.801)
+    vcol = (1.0, 1.0, 1.0, 0.48)
+    u_seg, v_seg = 16, 10
+
+    for side in (-1.0, 1.0):
+        # 1) 圆润肩顶球囊：从锁骨内侧 (|x|=0.11) 无缝过渡到肩外侧 (|x|=0.215)，高度 z=0.69..0.798
+        # 2) 上臂桥接胶囊：从肩球 (|x|=0.175, z=0.715) 平滑连到裸小臂 (|x|=0.255, z=0.625)
+        capsules = [
+            ((side * 0.162, -0.030, 0.742), (0.062, 0.066, 0.056), (0.0, side * 0.22, 0.0)),
+            ((side * 0.212, -0.018, 0.668), (0.058, 0.054, 0.052), (0.0, side * 0.72, 0.0)),
+        ]
+        for center, radii, rot in capsules:
+            mat = mathutils.Euler(rot, "XYZ").to_matrix()
+            ctr = mathutils.Vector(center)
+            rings = []
+            for iv in range(v_seg + 1):
+                phi = -0.5 * math.pi + math.pi * (iv / float(v_seg))
+                cp, sp = math.cos(phi), math.sin(phi)
+                ring = []
+                for iu in range(u_seg):
+                    th = (2.0 * math.pi * iu) / u_seg
+                    pt = ctr + mat @ mathutils.Vector((cp * math.cos(th) * radii[0],
+                                                       cp * math.sin(th) * radii[1],
+                                                       sp * radii[2]))
+                    ring.append(bm.verts.new((pt.x, pt.y, pt.z)))
+                rings.append(ring)
+            for iv in range(v_seg):
+                for iu in range(u_seg):
+                    ju = (iu + 1) % u_seg
+                    try:
+                        f = bm.faces.new([rings[iv][iu], rings[iv][ju], rings[iv + 1][ju], rings[iv + 1][iu]])
+                        f.smooth = True
+                        for lp in f.loops:
+                            lp[uv_layer].uv = skin_uv
+                            lp[col_layer] = vcol
+                    except ValueError:
+                        pass
+
+    bm.to_mesh(upper_arms_obj.data)
+    bm.free()
+    upper_arms_obj.data.polygons.foreach_set("use_smooth", [True] * len(upper_arms_obj.data.polygons))
 
 
 def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarray:
@@ -617,7 +667,8 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
         if is_head_or_ponytail(c):
             return False
         ax = abs(c.x)
-        return (0.172 <= ax < 0.248) and (c.z >= 0.46) and (c.z < 0.765)
+        # 仅保留纯净裸臂段 (0.195<=|x|<0.248)，肩头白背心带由 append_smooth_shoulder_caps 的光滑蜜桃肩球取代！
+        return (0.195 <= ax < 0.248) and (c.z >= 0.46) and (c.z < 0.725)
 
     def is_core_limb(c: mathutils.Vector) -> bool:
         if is_head_or_ponytail(c) or is_upper_arm(c):
@@ -642,11 +693,14 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
 
     t_head = decimate_smooth_and_vcol(head_obj, 5200, outline_alpha=0.52)
     t_limbs = decimate_smooth_and_vcol(limbs_obj, 3400, outline_alpha=0.55)
-    # 减面后再拼入光滑无缝皮肤颈胸柱（保持颈柱 100% 规整圆柱拓扑不被减面破坏！）
+    # 减面后再拼入光滑无缝皮肤颈肩台与无袖圆肩球（保持 100% 规整拓扑不被减面破坏！）
     append_smooth_skin_neck(limbs_obj, lm)
     limbs_obj.data.calc_loop_triangles()
     t_limbs = len(limbs_obj.data.loop_triangles)
     t_uarm = decimate_smooth_and_vcol(upper_arms_obj, 900, outline_alpha=0.50)
+    append_smooth_shoulder_caps(upper_arms_obj)
+    upper_arms_obj.data.calc_loop_triangles()
+    t_uarm = len(upper_arms_obj.data.loop_triangles)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
 
     arm_obj = create_standard_hero_armature(lm)
@@ -654,24 +708,37 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     assign_body_limb_weights(upper_arms_obj, arm_obj, lm)
     assign_body_limb_weights(torso_obj, arm_obj, lm)
 
-    # 覆盖光滑颈柱区域的骨骼平滑过渡（z<=0.74 Chest -> 0.78 Neck -> >=0.82 Head，点头呼吸永不裂开！）
+    # 覆盖光滑颈肩台区域的骨骼平滑过渡（z<=0.76 Chest -> 0.80 Neck -> >=0.83 Head，呼吸点头永不裂开！）
     vg_chest = limbs_obj.vertex_groups.get("Chest") or limbs_obj.vertex_groups.new(name="Chest")
     vg_neck = limbs_obj.vertex_groups.get("Neck") or limbs_obj.vertex_groups.new(name="Neck")
     vg_head = limbs_obj.vertex_groups.get("Head") or limbs_obj.vertex_groups.new(name="Head")
     for vi, v in enumerate(limbs_obj.data.vertices):
-        if abs(v.co.x) < 0.13 and v.co.z >= 0.60:
+        if abs(v.co.x) < 0.165 and v.co.z >= 0.60:
             for vg in limbs_obj.vertex_groups:
                 vg.remove([vi])
-            if v.co.z <= 0.73:
+            if v.co.z <= 0.76:
                 vg_chest.add([vi], 1.0, "REPLACE")
-            elif v.co.z <= 0.79:
-                t = (v.co.z - 0.73) / 0.06
+            elif v.co.z <= 0.81:
+                t = (v.co.z - 0.76) / 0.05
                 vg_chest.add([vi], 1.0 - t, "REPLACE")
                 vg_neck.add([vi], t, "REPLACE")
             else:
-                t = min(1.0, (v.co.z - 0.79) / 0.05)
+                t = min(1.0, (v.co.z - 0.81) / 0.05)
                 vg_neck.add([vi], 1.0 - t, "REPLACE")
                 vg_head.add([vi], t, "REPLACE")
+
+    # 无袖肩球平滑过渡到 UpperArm 骨骼（内侧跟 Chest、外侧跟 UpperArm，呼吸抬臂自然不脱臼！）
+    ug_chest = upper_arms_obj.vertex_groups.get("Chest") or upper_arms_obj.vertex_groups.new(name="Chest")
+    ug_ul = upper_arms_obj.vertex_groups.get("UpperArm.L") or upper_arms_obj.vertex_groups.new(name="UpperArm.L")
+    ug_ur = upper_arms_obj.vertex_groups.get("UpperArm.R") or upper_arms_obj.vertex_groups.new(name="UpperArm.R")
+    for vi, v in enumerate(upper_arms_obj.data.vertices):
+        ax = abs(v.co.x)
+        if ax < 0.225:
+            for vg in upper_arms_obj.vertex_groups:
+                vg.remove([vi])
+            t = float(np.clip((ax - 0.135) / 0.085, 0.0, 1.0))
+            ug_chest.add([vi], 1.0 - t, "REPLACE")
+            (ug_ul if v.co.x >= 0 else ug_ur).add([vi], t, "REPLACE")
 
     # 头部绑定 Head 骨
     head_obj.vertex_groups.clear()
