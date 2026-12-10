@@ -41,3 +41,7 @@ npm-debug.log*
 # 生图中间产物和本地截图
 /game_assets_tmp/
 /Screenshots/
+/tmp/
+/Tools/ai3d/inputs_wave1_raw/
+/Tools/ai3d/out_hy3d/
+/Tools/ai3d/__pycache__/
