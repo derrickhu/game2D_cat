@@ -88,9 +88,35 @@ def refresh_cred(cred: dict) -> dict:
     return merged
 
 
+def load_permanent_secret() -> dict | None:
+    """兼容工作室共用永久 COS 密钥文件（Tools/.cdn_secret、../code_2/tools/.cdn_secret、../xiaochu2/scripts/.cdn_secret）。"""
+    env = dict(os.environ)
+    candidates = [
+        ROOT / "Tools/.cdn_secret",
+        ROOT.parent / "code_2/tools/.cdn_secret",
+        ROOT.parent / "xiaochu2/scripts/.cdn_secret",
+    ]
+    for f in candidates:
+        if f.is_file():
+            for line in f.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$", line)
+                if m and m.group(1) not in env:
+                    env[m.group(1)] = m.group(2).strip().strip("'\"")
+            break
+    sid = env.get("TENCENTCLOUD_SECRET_ID", "").strip()
+    skey = env.get("TENCENTCLOUD_SECRET_KEY", "").strip()
+    if sid and skey:
+        return {"tmpSecretId": sid, "tmpSecretKey": skey, "tmpToken": ""}
+    return None
+
+
 def load_auth() -> dict:
+    # 优先使用长期 COS 密钥（与 code_2 / xiaochu2 共用同一个 CloudBase 桶，永不过期）
+    perm = load_permanent_secret()
+    if perm is not None:
+        return perm
     if not AUTH.is_file():
-        raise SystemExit(f"找不到 CloudBase 登录凭证: {AUTH}")
+        raise SystemExit(f"找不到 CloudBase 登录凭证或 .cdn_secret: {AUTH}")
     data = json.loads(AUTH.read_text(encoding="utf-8"))
     cred = data["credential"]
     now = int(time.time() * 1000)
@@ -127,7 +153,9 @@ def sign_cos(secret_id: str, secret_key: str, method: str, uri: str, headers: di
 def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, content_type: str | None = None):
     host = f"{BUCKET}.cos.{REGION}.myqcloud.com"
     uri = "/" + urllib.parse.quote(key, safe="/")
-    headers = {"host": host, "x-cos-security-token": cred["tmpToken"]}
+    headers = {"host": host}
+    if cred.get("tmpToken"):
+        headers["x-cos-security-token"] = cred["tmpToken"]
     if body is not None:
         headers["content-length"] = str(len(body))
         headers["content-type"] = content_type or "application/octet-stream"
@@ -135,8 +163,9 @@ def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, co
     req_headers = {
         "Host": host,
         "Authorization": auth,
-        "x-cos-security-token": cred["tmpToken"],
     }
+    if cred.get("tmpToken"):
+        req_headers["x-cos-security-token"] = cred["tmpToken"]
     if body is not None:
         req_headers["Content-Length"] = headers["content-length"]
         req_headers["Content-Type"] = headers["content-type"]
@@ -206,22 +235,29 @@ def main() -> int:
                 missing_manifest.append(rel)
 
     bundle = detect_wx_cdn_bundle()
-    missing_bundle = False
+    bundle_remote_names: list[str] = []
     if bundle is not None:
-        code, headers = cos_request("HEAD", COS_PREFIX + bundle.name, cred)
-        remote_size = int(headers.get("Content-Length", "0")) if code == 200 else -1
-        if code != 200 or remote_size != bundle.stat().st_size:
-            missing_bundle = True
-            print(f"[CDN 预检] 微信首包资源待上传: {bundle.name} ({bundle.stat().st_size / 1024 / 1024:.2f} MB)")
-        else:
-            print(f"[CDN 预检] 微信首包资源已在云端: {bundle.name} ({remote_size / 1024 / 1024:.2f} MB)")
+        bundle_remote_names.append(bundle.name)
+        # WXGameKit V3 通用模板规范可能按 <MD5>.data.bin 或 <MD5>.data.bin.br 拉取首包，双名同步确保 0 404
+        if bundle.name.endswith(".data.bin.br"):
+            bundle_remote_names.append(bundle.name[:-3])
+    missing_bundle_names: list[str] = []
+    if bundle is not None:
+        for rname in bundle_remote_names:
+            code, headers = cos_request("HEAD", COS_PREFIX + rname, cred)
+            remote_size = int(headers.get("Content-Length", "0")) if code == 200 else -1
+            if code != 200 or remote_size != bundle.stat().st_size:
+                missing_bundle_names.append(rname)
+                print(f"[CDN 预检] 微信首包资源待上传: {rname} ({bundle.stat().st_size / 1024 / 1024:.2f} MB)")
+            else:
+                print(f"[CDN 预检] 微信首包资源已在云端: {rname} ({remote_size / 1024 / 1024:.2f} MB)")
     else:
         if WX_KIT_CONFIG.is_file() or WX_GAME_JS.is_file():
             print("[CDN 预检] 微信首包资源采用「小游戏分包内加载 (data-package)」，无需额外传首包至 CDN")
         else:
             print("[CDN 预检] 尚未生成 wechat-minigame 导出目录，打包后将复检首包模式")
 
-    total_pending = len(missing_manifest) + (1 if missing_bundle else 0)
+    total_pending = len(missing_manifest) + len(missing_bundle_names)
     print(f"[CDN 预检结果] 在线通过: {len(rels) - len(missing_manifest)}/{len(rels)}，新增/更新待上传: {total_pending}")
 
     if args.dry_run or total_pending == 0:
@@ -244,21 +280,22 @@ def main() -> int:
                 return 1
             print(f"[CDN 已上传] {PUBLIC_BASE}{rel} ({len(data) // 1024} KB)")
 
-    if missing_bundle and bundle is not None:
+    if missing_bundle_names and bundle is not None:
         data = bundle.read_bytes()
-        print(f"[CDN 同步] 正在上传首包 {bundle.name} ({len(data) / 1024 / 1024:.2f} MB)...")
-        code, detail = cos_request("PUT", COS_PREFIX + bundle.name, cred, data, "application/octet-stream")
-        if code not in (200, 201):
-            print(f"!! 首包上传失败: {code} {str(detail)[:160]}", file=sys.stderr)
-            return 1
-        req = urllib.request.Request(PUBLIC_BASE + bundle.name, method="GET")
-        req.add_header("Range", "bytes=0-15")
-        with open_url(req, timeout=30) as resp:
-            got = resp.read(16)
-        if got != data[:16]:
-            print("!! 公网首包字节校验不一致", file=sys.stderr)
-            return 1
-        print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{bundle.name}")
+        for rname in missing_bundle_names:
+            print(f"[CDN 同步] 正在上传首包 {rname} ({len(data) / 1024 / 1024:.2f} MB)...")
+            code, detail = cos_request("PUT", COS_PREFIX + rname, cred, data, "application/octet-stream")
+            if code not in (200, 201):
+                print(f"!! 首包上传失败 ({rname}): {code} {str(detail)[:160]}", file=sys.stderr)
+                return 1
+            req = urllib.request.Request(PUBLIC_BASE + rname, method="GET")
+            req.add_header("Range", "bytes=0-15")
+            with open_url(req, timeout=30) as resp:
+                got = resp.read(16)
+            if got != data[:16]:
+                print(f"!! 公网首包字节校验不一致 ({rname})", file=sys.stderr)
+                return 1
+            print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rname}")
 
     return 0
 

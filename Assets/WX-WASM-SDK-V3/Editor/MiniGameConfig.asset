@@ -16,7 +16,7 @@ MonoBehaviour:
     projectName: dress-sort
     Appid: wxd7e8bab5c9f43673
     CDN: https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/dresssort/StreamingAssets
-    assetLoadType: 1
+    assetLoadType: 0
     compressDataPackage: 1
     VideoUrl: images/loading.mp4
     relativeDST: wechat-minigame

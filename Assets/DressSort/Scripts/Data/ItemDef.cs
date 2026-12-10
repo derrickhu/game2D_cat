@@ -20,7 +20,7 @@ namespace DressSort
         [Tooltip("棋盘和衣柜格子里用的小图，带白描边")]
         public Sprite icon;
 
-        public Sprite ResolveIcon() => icon;
+        public Sprite ResolveIcon() => BoardDress25DCache.Resolve(this);
 
         [Tooltip("裙子用身体层，发型用头和前发，翅膀用背后那层")]
         public Sprite worn;

@@ -16,6 +16,13 @@ namespace DressSort
         [SerializeField] Image head;
         [SerializeField] WingMotes motes;
 
+        /// <summary>PoC 开关：默认启用真 3D Q 版纸娃娃舞台；若缺少 3D 资产自动平滑回退 2D。</summary>
+        public static bool Use3D = true;
+        PaperDoll3DStage stage3D;
+        ItemDef lastDress;
+        ItemDef lastWing;
+        ItemDef lastHair;
+
         // 翼根贴在肩背。立绘肩线大约在画布从上往下 36% 的地方。
         const float WingRootFromTop = 0.36f;
         // 翅膀比立绘画布再宽一圈，左右露出肩膀。高度跟着每张图自己的比例走。
@@ -52,6 +59,19 @@ namespace DressSort
             head = UiKit.Icon(transform, "Head", null, new Vector2(0.5f, 0.5f), Vector2.zero, size);
             RectTransform moteHost = UiKit.Stretch(transform, "WingMotes");
             motes = moteHost.gameObject.AddComponent<WingMotes>();
+
+            if (Use3D && PaperDoll3DStage.CanCreate())
+            {
+                stage3D = PaperDoll3DStage.Attach((RectTransform)transform);
+                if (stage3D != null && stage3D.IsReady)
+                {
+                    if (wings != null) wings.enabled = false;
+                    if (hairBack != null) hairBack.enabled = false;
+                    if (body != null) body.enabled = false;
+                    if (head != null) head.enabled = false;
+                    motes.transform.SetAsLastSibling();
+                }
+            }
         }
 
         static void StretchLayers(RectTransform root)
@@ -70,6 +90,31 @@ namespace DressSort
 
         public void Show(ItemDef dress, ItemDef wingItem, ItemDef hair)
         {
+            lastDress = dress;
+            lastWing = wingItem;
+            lastHair = hair;
+
+            if (Use3D && stage3D != null && stage3D.IsReady)
+            {
+                stage3D.gameObject.SetActive(true);
+                stage3D.Show(dress, wingItem, hair);
+                if (wings != null) wings.enabled = false;
+                if (hairBack != null) hairBack.enabled = false;
+                if (body != null) body.enabled = false;
+                if (head != null) head.enabled = false;
+                if (motes != null)
+                {
+                    var parent = (RectTransform)transform;
+                    float slotH = parent.rect.height > 8f ? parent.rect.height : 778f;
+                    motes.SetArea(new Vector2(0f, slotH * 0.08f), slotH * 0.72f, slotH * 0.45f);
+                    motes.Play(wingItem);
+                    motes.transform.SetAsLastSibling();
+                }
+                return;
+            }
+
+            if (stage3D != null) stage3D.gameObject.SetActive(false);
+
             bool headless = dress != null && dress.layeredWithHair;
             LayoutWings(wingItem);
             ShowArt(hairBack, hair != null ? hair.wornBack : null);
@@ -185,8 +230,25 @@ namespace DressSort
 
         public void Pop()
         {
+            if (Use3D && stage3D != null && stage3D.IsReady)
+            {
+                stage3D.PlayTwirlAndSmile();
+                return;
+            }
             StopAllCoroutines();
             StartCoroutine(PopRoutine());
+        }
+
+        public void SetYaw3D(float deg)
+        {
+            if (stage3D != null) stage3D.SetYaw(deg);
+        }
+
+        public void RefreshMode()
+        {
+            if (Use3D && stage3D == null && PaperDoll3DStage.CanCreate())
+                stage3D = PaperDoll3DStage.Attach((RectTransform)transform);
+            Show(lastDress, lastWing, lastHair);
         }
 
         System.Collections.IEnumerator PopRoutine()

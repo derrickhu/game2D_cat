@@ -67,6 +67,8 @@ namespace DressSort
         float sparkleClock;
         Image heldItem;
         Image hookItem;
+        FlyingDress3DRig heldRig3D;
+        RectTransform flight3DRect;
         RectTransform guideTag;
         Text guideText;
         int guideColumn = -1;
@@ -793,10 +795,12 @@ namespace DressSort
             heldItem = null;
             UiKit.Discard(hookItem);
             hookItem = null;
+            if (heldRig3D != null) heldRig3D.ReleaseOverlay();
             if (board.Held != SortBoard.Empty)
             {
                 heldItem = SpawnItem(holdRoot, board.Held, layout.itemSize * 1.15f);
                 PlaceHold(heldItem.rectTransform);
+                BindHeld3D(heldItem, board.Held);
             }
             if (board.Hook != SortBoard.Empty && hookRoot != null)
             {
@@ -1037,9 +1041,28 @@ namespace DressSort
         }
 
         /// <summary>手里那件没事的时候轻轻上下浮、左右晃，告诉玩家「我在这儿」。</summary>
+        void BindHeld3D(Image target, int type)
+        {
+            if (target == null || type < 0 || palette == null || type >= palette.Count)
+            {
+                if (heldRig3D != null) heldRig3D.ReleaseOverlay();
+                return;
+            }
+            if (heldRig3D == null && FlyingDress3DRig.CanCreate())
+                heldRig3D = FlyingDress3DRig.Create(transform);
+            if (heldRig3D != null)
+                heldRig3D.BindTo(target, palette[type]);
+        }
+
         void UpdateIdleHeld()
         {
             if (heldItem == null || Busy || denyRoutine != null) return;
+            if (heldRig3D != null && board != null && board.Held != SortBoard.Empty && flight3DRect == null)
+            {
+                // 确保每次落回手里后恢复 3D 轻晃悬浮表现
+                if (heldItem.transform.Find("MiniDress3DOverlay") == null)
+                    BindHeld3D(heldItem, board.Held);
+            }
             idleClock += Time.deltaTime;
             RectTransform rect = heldItem.rectTransform;
             rect.anchoredPosition = new Vector2(0f, Mathf.Sin(idleClock * 2.6f) * 7f);
@@ -2144,6 +2167,19 @@ namespace DressSort
 
             var landed = new bool[motions.Count];
             var ghostClock = new float[motions.Count];
+            flight3DRect = null;
+            if (heldRig3D != null)
+            {
+                for (int i = 0; i < motions.Count; i++)
+                {
+                    if (motions[i].rect != null && Mathf.Abs(motions[i].spin) > 0.01f
+                        && motions[i].rect.Find("MiniDress3DOverlay") != null)
+                    {
+                        flight3DRect = motions[i].rect;
+                        break;
+                    }
+                }
+            }
             float t = 0f;
             while (t < longest)
             {
@@ -2151,7 +2187,8 @@ namespace DressSort
                 for (int i = 0; i < motions.Count; i++)
                 {
                     Motion m = motions[i];
-                    ApplyMotion(m, t);
+                    bool is3DFlight = flight3DRect != null && m.rect == flight3DRect;
+                    ApplyMotion(m, t, is3DFlight, is3DFlight ? heldRig3D : null);
                     float k = m.duration <= 0f ? 1f : (t - m.delay) / m.duration;
                     float landAt = m.landAt > 0f ? m.landAt : 1f;
                     if (m.trail && k > 0.05f && k < landAt)
@@ -2172,6 +2209,13 @@ namespace DressSort
                 yield return null;
             }
 
+            if (flight3DRect != null && heldRig3D != null)
+            {
+                heldRig3D.EndFlight();
+                heldRig3D.ReleaseOverlay();
+                flight3DRect = null;
+            }
+
             for (int i = 0; i < motions.Count; i++)
             {
                 Motion m = motions[i];
@@ -2188,7 +2232,7 @@ namespace DressSort
             }
         }
 
-        static void ApplyMotion(Motion m, float time)
+        static void ApplyMotion(Motion m, float time, bool use3DSpin = false, FlyingDress3DRig rig3D = null)
         {
             if (m.rect == null) return;
             float local = time - m.delay;
@@ -2196,7 +2240,18 @@ namespace DressSort
             float k = m.duration <= 0f ? 1f : Mathf.Clamp01(local / m.duration);
             float e = SampleEase(m.ease, k);
             if (Mathf.Abs(m.spin) > 0.01f)
-                m.rect.localRotation = Quaternion.Euler(0f, 0f, m.spin * e);
+            {
+                if (use3DSpin && rig3D != null)
+                {
+                    // 真 3D Y 轴 360° 立体翻面（替代旧版 2D 纸片平面转圈！）
+                    rig3D.SetFlightSpin(m.spin * e, k);
+                    m.rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI) * -12f);
+                }
+                else
+                {
+                    m.rect.localRotation = Quaternion.Euler(0f, 0f, m.spin * e);
+                }
+            }
             float landAt = m.landAt > 0f ? m.landAt : 1f;
             if (m.stretch && k < landAt)
             {

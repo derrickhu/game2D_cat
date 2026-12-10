@@ -155,9 +155,11 @@ namespace DressSort.EditorTools
             var so = new SerializedObject(config);
             Set(so, "ProjectConf.projectName", "dress-sort");
             Set(so, "ProjectConf.Appid", DefaultAppId);
+            Set(so, "ProjectConf.CDN", "https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/dresssort/StreamingAssets");
             Set(so, "ProjectConf.relativeDST", "wechat-minigame");
             Set(so, "ProjectConf.DST", Path.Combine(project, "wechat-minigame"));
-            Set(so, "ProjectConf.assetLoadType", 1);
+            // 0 = 首包走 CDN（接入 3D 纸娃娃与 2.5D 棋盘裙后总包 > 30MB，走 CDN 保持高画质且代码包仅 ~8MB）
+            Set(so, "ProjectConf.assetLoadType", 0);
             Set(so, "ProjectConf.Orientation", 0);
             Set(so, "ProjectConf.MemorySize", 256);
             Set(so, "ProjectConf.bgImageSrc", "Assets/DressSort/Art/Loading/loading.jpg");
