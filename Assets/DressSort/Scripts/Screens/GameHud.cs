@@ -23,10 +23,11 @@ namespace DressSort
         public const float RodClearance = 40f;
 
         const float TopRowY = -62f;
-        const float BaseDockY = 160f;
+        const float BaseTrayTop = 296f;
+        const float BaseDockY = 142f;
         const float ToolSize = 186f;
-        const float ToolSpreadX = 250f;
-        const float HookPillOffsetY = -84f;
+        const float ToolSpreadX = 256f;
+        const float HookPillOffsetY = -82f;
         const float HookPillHalfH = 29f;
 
         static readonly Color Cocoa = Ui3DKits.Cocoa;
@@ -80,8 +81,8 @@ namespace DressSort
         public Image hookAdPill;
         public Text hookCaption;
 
-        // Phase 0 3D HUD 扩展引用
-        public bool Use3DBoardChrome = true;
+        // Phase 0.6 默认开启明亮开放的绘本精品屋 2.5D 棋盘（底图/木杆/木衣架/蕾丝粉毯），同时保留全部高光泽 3D Ui3DCore HUD
+        public bool Use3DBoardChrome = false;
         public Image levelPill;
         public Image toastPill;
 
@@ -106,6 +107,7 @@ namespace DressSort
         int lastSwapCount = 1;
         int lastShuffleCount = 1;
         int lastSteps = -1;
+        float currentTrayTop = BaseTrayTop;
         float currentDockY = BaseDockY;
         float lastHookAnchorY = -1f;
         Coroutine stepsAdPulse;
@@ -124,19 +126,22 @@ namespace DressSort
 
         void BuildChildren(GameDatabase db)
         {
-            // 保留字段防止旧引用 NRE，但 3D 模式下默认关闭 2D 不透明幕布/横杆/2D 衣架，100% 透出 3D 精品衣柜
+            // 明亮开放的绘本精品屋底图（默认开启；3D 棋盘模式才隐藏）
             backdrop = UiKit.Backdrop(transform, db != null ? db.BoardBgFor(1) : null);
             backdrop.preserveAspect = false;
             backdrop.raycastTarget = false;
             backdrop.enabled = !Use3DBoardChrome;
             backdrop.gameObject.SetActive(!Use3DBoardChrome);
 
-            rod = UiKit.Icon(transform, "Rod", db != null ? db.gameRod : null, new Vector2(0.5f, 1f),
+            rod = UiKit.Icon(transform, "Rod", db != null ? db.BoardRodFor(1) : null, new Vector2(0.5f, 1f),
                 new Vector2(0f, -RodFromTop + 4f), new Vector2(1010f, 84f));
             rod.preserveAspect = false;
             rod.raycastTarget = false;
             rod.enabled = !Use3DBoardChrome && rod.sprite != null;
             rod.gameObject.SetActive(!Use3DBoardChrome);
+
+            // 底部粉色蕾丝托盘置于 boardRoot 之前，让飞裙/手持裙/临时挂钩盖在花边之上，道具按钮盖在托盘之上
+            BuildTrayBackdrop(db);
 
             boardRoot = UiKit.Stretch(transform, "Board");
 
@@ -149,18 +154,20 @@ namespace DressSort
                 hangers[i].rectTransform.pivot = new Vector2(0.5f, 1f);
                 hangers[i].gameObject.SetActive(false);
             }
+            if (!Use3DBoardChrome)
+                LayoutHangers(5);
 
             laneSolved = db != null ? db.boardLaneSolved : null;
             checkSolved = db != null ? db.boardCheckSolved : null;
             sparkleSprite = db != null ? db.rewardSparkle : null;
             BindMechanics(db);
 
-            BuildBoosterDock(db);
-
-            // 透明锚点：中下 3D 手持裙展示圆台 + 右下 3D 黄铜临时挂钩立架
+            // 手持裙位（居中粉色蕾丝椭圆地毯上）+ 临时挂钩位（地毯右侧）
             holdSlot = UiKit.Rect(boardRoot, "Hold", new Vector2(0.5f, 0f),
-                new Vector2(-48f, 376f), new Vector2(240f, 240f));
+                new Vector2(-56f, BaseTrayTop + 184f), new Vector2(260f, 260f));
             EnsureHook(db);
+
+            BuildBoosterDock(db);
 
             BuildTopBar(db);
             BuildToast();
@@ -168,7 +175,25 @@ namespace DressSort
             Set3DBoardChrome(Use3DBoardChrome);
         }
 
-        /// <summary>切换 3D 透明前景（true）或兼容旧 2D 棋盘壳（false）。默认 true。</summary>
+        void BuildTrayBackdrop(GameDatabase db)
+        {
+            Sprite panelSp = db != null ? db.dressupPanel : (UiKit.Skin != null ? UiKit.Skin.dressupPanel : null);
+            tray = UiKit.Icon(transform, "Tray", panelSp, new Vector2(0.5f, 0f),
+                Vector2.zero, new Vector2(0f, 860f));
+            var rect = tray.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, BaseTrayTop);
+            rect.sizeDelta = new Vector2(0f, 860f);
+            tray.preserveAspect = false;
+            tray.color = Color.white;
+            tray.raycastTarget = !Use3DBoardChrome;
+            tray.enabled = !Use3DBoardChrome && tray.sprite != null;
+            tray.gameObject.SetActive(!Use3DBoardChrome);
+        }
+
+        /// <summary>切换开放 2.5D 绘本精品屋棋盘壳（false，默认）或全 3D 透明前景（true）。</summary>
         public void Set3DBoardChrome(bool on)
         {
             Use3DBoardChrome = on;
@@ -192,13 +217,24 @@ namespace DressSort
             }
             if (tray != null)
             {
-                tray.enabled = !on;
+                if (!on && tray.sprite == null && UiKit.Skin != null)
+                    tray.sprite = UiKit.Skin.dressupPanel;
+                tray.gameObject.SetActive(!on);
+                tray.enabled = !on && tray.sprite != null;
                 tray.raycastTarget = !on;
+                tray.color = on ? new Color(1f, 1f, 1f, 0f) : Color.white;
             }
             if (hookFace != null)
-                hookFace.color = on ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            {
+                if (on)
+                    hookFace.color = new Color(1f, 1f, 1f, 0f);
+                else
+                    Ui3DKits.ApplySprite(hookFace, Ui3DKits.Keys.CardSlot, hookFace.rectTransform.sizeDelta,
+                        UiKit.Skin != null ? UiKit.Skin.dressupCard : null, preserveAspect: false);
+            }
             if (hookHanger != null)
                 hookHanger.gameObject.SetActive(!on);
+            ApplyResponsiveDockLayout();
         }
 
         public void BindMechanics(GameDatabase db)
@@ -364,13 +400,6 @@ namespace DressSort
 
         void BuildBoosterDock(GameDatabase db)
         {
-            // 保留 tray 字段但 3D 模式下透明化，不再用 860px 巨型 2D 底板挡住 3D 地板
-            tray = UiKit.Icon(transform, "Tray", null, new Vector2(0.5f, 0f),
-                new Vector2(0f, BaseDockY), new Vector2(820f, 200f));
-            tray.color = new Color(1f, 1f, 1f, 0f);
-            tray.raycastTarget = false;
-            tray.enabled = false;
-
             swapButton = BuildBooster("交换", Ui3DKits.Keys.IcoSwap, -ToolSpreadX, true, db,
                 out swapFace, out swapCaption, out swapBadgeBg, out swapCount, out swapAdMark);
             undoButton = BuildBooster("撤回", Ui3DKits.Keys.IcoUndo, 0f, false, db,
@@ -387,8 +416,9 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 双分辨率垂直平衡：9:16 保持稳健底部高度，19.5:9 全面屏温和上提道具坞消除木质衣柜与底部按钮间的大片空洞，
-        /// 同时依据 3D 临时挂钩胶囊位置自动限高，绝对杜绝任何重叠。
+        /// 双分辨率（720x1280 与 1170x2532）垂直平衡：
+        /// 开放 2.5D 绘本模式把粉色蕾丝托盘紧贴粉毯底缘，并让 3 枚高光泽 3D 道具按钮居中落在花边内，
+        /// 手持裙与临时挂钩稳稳坐在粉红蕾丝地毯上、与底部道具坞零重叠；3D 透明模式则平滑上提消除长屏空洞。
         /// </summary>
         public void ApplyResponsiveDockLayout()
         {
@@ -397,24 +427,41 @@ namespace DressSort
             if (selfRect != null && selfRect.rect.height > 400f)
                 canvasH = selfRect.rect.height;
 
-            float tallLift = Mathf.Clamp((canvasH - ScreenFit.DesignH) * 0.24f, 0f, 110f);
-            float bottomPadLift = Mathf.Max(0f, ScreenFit.BottomPad - 24f) * 0.45f;
-            float desiredY = BaseDockY + Mathf.Max(tallLift, bottomPadLift);
-
-            if (lastHookAnchorY > 0f)
+            if (!Use3DBoardChrome)
             {
-                float hookPillBottom = lastHookAnchorY + HookPillOffsetY - HookPillHalfH;
-                // 顶部留出道具卡半高 + 右上角计数圆章外凸(30px) + 32px 呼吸间距
-                float maxSafeY = hookPillBottom - (ToolSize * 0.5f + 62f);
-                desiredY = Mathf.Min(desiredY, Mathf.Max(144f, maxSafeY));
+                float tallLift = Mathf.Clamp((canvasH - ScreenFit.DesignH) * 0.14f, 0f, 64f);
+                float padLift = Mathf.Max(0f, ScreenFit.BottomPad - 24f) * 0.4f;
+                currentTrayTop = BaseTrayTop + Mathf.Max(tallLift, padLift);
+                currentDockY = Mathf.Clamp(currentTrayTop * 0.475f + 6f, 140f, 184f);
+
+                if (tray != null)
+                    tray.rectTransform.anchoredPosition = new Vector2(0f, currentTrayTop);
+                if (holdSlot != null)
+                    holdSlot.anchoredPosition = new Vector2(-56f, currentTrayTop + 184f);
+                if (hookSlot != null)
+                    hookSlot.anchoredPosition = new Vector2(288f, currentTrayTop + 174f);
+            }
+            else
+            {
+                float tallLift = Mathf.Clamp((canvasH - ScreenFit.DesignH) * 0.24f, 0f, 110f);
+                float bottomPadLift = Mathf.Max(0f, ScreenFit.BottomPad - 24f) * 0.45f;
+                float desiredY = 160f + Mathf.Max(tallLift, bottomPadLift);
+
+                if (lastHookAnchorY > 0f)
+                {
+                    float hookPillBottom = lastHookAnchorY + HookPillOffsetY - HookPillHalfH;
+                    float maxSafeY = hookPillBottom - (ToolSize * 0.5f + 62f);
+                    desiredY = Mathf.Min(desiredY, Mathf.Max(144f, maxSafeY));
+                }
+
+                currentDockY = Mathf.Clamp(desiredY, 144f, 276f);
+                if (tray != null)
+                    tray.rectTransform.anchoredPosition = new Vector2(0f, currentDockY);
             }
 
-            currentDockY = Mathf.Clamp(desiredY, 144f, 276f);
             SetDockButtonY(swapButton, -ToolSpreadX, currentDockY);
             SetDockButtonY(undoButton, 0f, currentDockY);
             SetDockButtonY(shuffleButton, ToolSpreadX, currentDockY);
-            if (tray != null)
-                tray.rectTransform.anchoredPosition = new Vector2(0f, currentDockY);
         }
 
         static void SetDockButtonY(Button btn, float x, float y)
@@ -552,7 +599,7 @@ namespace DressSort
         {
             Transform host = boardRoot != null ? (Transform)boardRoot : transform;
             if (holdSlot != null)
-                holdSlot.anchoredPosition = new Vector2(-48f, 376f);
+                holdSlot.anchoredPosition = new Vector2(-56f, currentTrayTop + 184f);
 
             if (hookSlot == null)
             {
@@ -563,10 +610,10 @@ namespace DressSort
             if (hookSlot == null)
             {
                 hookSlot = UiKit.Rect(host, "HookSlot", new Vector2(0.5f, 0f),
-                    new Vector2(292f, 364f), new Vector2(210f, 218f));
+                    new Vector2(288f, currentTrayTop + 174f), new Vector2(196f, 206f));
             }
-            hookSlot.anchoredPosition = new Vector2(292f, 364f);
-            hookSlot.sizeDelta = new Vector2(210f, 218f);
+            hookSlot.anchoredPosition = new Vector2(288f, currentTrayTop + 174f);
+            hookSlot.sizeDelta = new Vector2(196f, 206f);
 
             if (hookFace == null)
             {
@@ -575,11 +622,16 @@ namespace DressSort
                 if (hookFace == null)
                 {
                     hookFace = UiKit.Icon(hookSlot, "Face", null, new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 6f), new Vector2(204f, 206f));
+                        new Vector2(0f, 8f), new Vector2(182f, 188f));
                     hookFace.preserveAspect = false;
+                    Ui3DKits.AddSoftShadow(hookFace, new Vector2(0f, -5f), new Color(0.29f, 0.15f, 0.17f, 0.34f));
                 }
             }
-            hookFace.color = Use3DBoardChrome ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            if (Use3DBoardChrome)
+                hookFace.color = new Color(1f, 1f, 1f, 0f);
+            else
+                Ui3DKits.ApplySprite(hookFace, Ui3DKits.Keys.CardSlot, hookFace.rectTransform.sizeDelta,
+                    db != null ? db.dressupCard : null, preserveAspect: false);
             hookFace.raycastTarget = true;
 
             if (hookHanger == null)
@@ -591,7 +643,7 @@ namespace DressSort
                     Sprite h = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoHook,
                         db != null ? db.iconHanger : null, out _);
                     hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
-                        new Vector2(0f, -34f), new Vector2(84f, 64f));
+                        new Vector2(0f, -38f), new Vector2(96f, 74f));
                     hookHanger.preserveAspect = true;
                     hookHanger.raycastTarget = false;
                 }
@@ -653,6 +705,21 @@ namespace DressSort
 
         public void PaintHook(GameDatabase db, bool unlocked, bool hasHookItem, bool handEmpty)
         {
+            if (!Use3DBoardChrome)
+            {
+                if (hookFace != null)
+                {
+                    string faceKey = unlocked ? Ui3DKits.Keys.CardSlot : Ui3DKits.Keys.PanelCream;
+                    Ui3DKits.ApplySprite(hookFace, faceKey, hookFace.rectTransform.sizeDelta,
+                        db != null ? (unlocked ? db.dressupCard : db.dressupCardLock) : null, preserveAspect: false);
+                    hookFace.color = unlocked ? Color.white : new Color(0.95f, 0.92f, 0.94f, 0.94f);
+                }
+                if (hookHanger != null)
+                {
+                    hookHanger.gameObject.SetActive(true);
+                    hookHanger.color = new Color(1f, 1f, 1f, hasHookItem ? 0.30f : (unlocked ? 0.96f : 0.78f));
+                }
+            }
             if (hookAdPill == null) return;
 
             bool showAd = !unlocked;
@@ -708,7 +775,7 @@ namespace DressSort
         {
             if (toastPill == null) return;
             bool adShown = stepsAdButton != null && stepsAdButton.gameObject.activeSelf;
-            toastPill.rectTransform.anchoredPosition = new Vector2(0f, adShown ? -220f : -148f);
+            toastPill.rectTransform.anchoredPosition = new Vector2(0f, adShown ? -206f : -148f);
         }
 
         /// <summary>轻量化顶置浮条，不压盖 3D 衣柜。</summary>
@@ -918,10 +985,26 @@ namespace DressSort
         {
             if (!Use3DBoardChrome)
             {
-                if (backdrop != null && background != null)
-                    backdrop.sprite = background;
-                if (rod != null && rodSprite != null)
-                    rod.sprite = rodSprite;
+                if (backdrop != null)
+                {
+                    if (background != null) backdrop.sprite = background;
+                    backdrop.enabled = true;
+                    backdrop.gameObject.SetActive(true);
+                }
+                if (rod != null)
+                {
+                    if (rodSprite != null) rod.sprite = rodSprite;
+                    rod.enabled = rod.sprite != null;
+                    rod.gameObject.SetActive(true);
+                }
+                if (tray != null)
+                {
+                    if (tray.sprite == null && UiKit.Skin != null)
+                        tray.sprite = UiKit.Skin.dressupPanel;
+                    tray.gameObject.SetActive(true);
+                    tray.enabled = tray.sprite != null;
+                    tray.raycastTarget = true;
+                }
                 if (hanger != null && hangers != null)
                 {
                     for (int i = 0; i < hangers.Length; i++)

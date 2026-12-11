@@ -12,20 +12,54 @@ namespace DressSort
     public static class BoardDress25DCache
     {
         public static bool Use25D = true;
+        const string Board25DRoot = "Dress3D/Board25D/";
         static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> PropCache = new Dictionary<string, Sprite>();
 
         public static Sprite Resolve(ItemDef item)
         {
             if (item == null) return null;
-            if (!Use25D || item.slot != ItemSlot.Dress || string.IsNullOrEmpty(item.id))
+            if (!Use25D || string.IsNullOrEmpty(item.id))
+                return item.icon;
+
+            if (item.id == "mystery")
+                return ResolveProp("prop_mystery_box", item.icon);
+
+            if (item.slot != ItemSlot.Dress)
                 return item.icon;
 
             if (Cache.TryGetValue(item.id, out Sprite cached))
                 return cached != null ? cached : item.icon;
 
-            Sprite sp25 = Resources.Load<Sprite>("Dress3D/Board25D/dress_" + item.id);
+            Sprite sp25 = Resources.Load<Sprite>(Board25DRoot + "dress_" + item.id);
+            if (sp25 == null)
+            {
+                string canonical = GameDatabase.CanonicalId(item.id);
+                if (!string.IsNullOrEmpty(canonical) && canonical != item.id)
+                    sp25 = Resources.Load<Sprite>(Board25DRoot + "dress_" + canonical);
+            }
             Cache[item.id] = sp25;
             return sp25 != null ? sp25 : item.icon;
+        }
+
+        /// <summary>解析与 2.5D 烘焙裙同棚同质感的混元 3D 关卡道具图（prop_mystery_box/gold_lock/wing_key/retro_alarm/victory_box）。</summary>
+        public static Sprite ResolveProp(string propKey, Sprite fallback = null)
+        {
+            if (!Use25D || string.IsNullOrEmpty(propKey))
+                return fallback;
+
+            if (PropCache.TryGetValue(propKey, out Sprite cached))
+                return cached != null ? cached : fallback;
+
+            Sprite sp = Resources.Load<Sprite>(Board25DRoot + propKey);
+            PropCache[propKey] = sp;
+            return sp != null ? sp : fallback;
+        }
+
+        public static void ClearCache()
+        {
+            Cache.Clear();
+            PropCache.Clear();
         }
     }
 

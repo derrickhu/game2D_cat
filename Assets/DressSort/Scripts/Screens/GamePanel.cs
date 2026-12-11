@@ -7,12 +7,16 @@ namespace DressSort
     public class GamePanel : Panel
     {
         GameHud hud;
-        Board3DStage board;
+        BoardView board;
         BoardFx fx;
         SortBoard logic;
         LevelDef level;
 
-        public Board3DStage Stage3D => board;
+        public BoardView Board => board;
+        public BoardView Stage3D => board;
+
+        public void DebugSetDragPreview(int colIndex) => board?.DebugSetDragPreview(colIndex);
+        public void DebugTriggerColumnClearFx(int colIndex) => board?.DebugTriggerColumnClearFx(colIndex);
 
         const int MaxStepsAds = 2;
 
@@ -38,7 +42,7 @@ namespace DressSort
             if (frameBg != null)
                 frameBg.enabled = false;
 
-            // Phase 0 全 3D 休闲 UI：直接走 GameHud.Assemble 构建透明 3D HUD（跳过旧版 2D GameScreen.prefab）
+            // Phase 0.6：保留全新 3D 糖果质感 HUD，但关卡棋盘采用清爽通透的 2.5D 精品店舞台 + 20k 面柔雾烘焙裙与道具！
             hud = GameHud.Assemble((RectTransform)transform, app.Database);
 
             if (hud == null)
@@ -47,7 +51,7 @@ namespace DressSort
                 return;
             }
 
-            hud.Set3DBoardChrome(true);
+            hud.Set3DBoardChrome(false);
             Stretch(hud.transform as RectTransform);
             hud.transform.SetAsFirstSibling();
             if (hud.topBar != null)
@@ -74,14 +78,14 @@ namespace DressSort
                 OnFailHome,
                 OnClearNow);
 
-            board = Board3DStage.Create(hud.boardRoot != null ? (Transform)hud.boardRoot : root);
+            board = BoardView.Create(hud.boardRoot != null ? (Transform)hud.boardRoot : root,
+                new BoardView.Layout { overlap = 0.70f });
             board.AttachHud(hud);
             fx = BoardFx.Create(hud.transform, app.Database);
             board.AttachFx(fx);
             board.OnColumnClicked = OnColumnClicked;
             board.OnItemClicked = OnSwapPick;
-            board.OnHookClicked = OnHookClicked;
-            board.SetStageVisible(false);
+            Board3DStage.Active?.SetStageVisible(false);
         }
 
         public void RefreshGm()
@@ -100,8 +104,7 @@ namespace DressSort
 
         public override void OnShow()
         {
-            if (board != null)
-                board.SetStageVisible(true);
+            Board3DStage.Active?.SetStageVisible(false);
             level = app.CurrentLevel;
             if (level == null || !level.IsValid)
             {
@@ -121,7 +124,7 @@ namespace DressSort
             CloseFail();
             CancelSwap();
             if (board != null)
-                board.SetStageVisible(false);
+                board.CancelDragIfActive();
         }
 
         public SortBoard Logic => logic;
@@ -179,7 +182,7 @@ namespace DressSort
                     level.columns);
             }
 
-            board.Bind(logic, level.palette, level.mystery);
+            board.Bind(logic, level.palette, level.mystery, app.Database.iconCheck);
             UpdateHud(false);
             if (hud != null)
                 hud.ShowToast(LevelCatalog.IntroFor(level), true);

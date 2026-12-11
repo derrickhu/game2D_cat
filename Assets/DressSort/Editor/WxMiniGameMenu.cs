@@ -79,6 +79,7 @@ namespace DressSort.EditorTools
                 AssetDatabase.SaveAssets();
             }
             SpriteImportSettings.EnsureUi3DCoreAtlas();
+            Dress3DAssetImporter.EnsureBoard25DImportSettings();
             BuildTarget wxTarget = BuildTarget.WebGL;
             try
             {

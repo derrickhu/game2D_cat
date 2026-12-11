@@ -49,6 +49,8 @@ namespace DressSort
             public System.Action onLand;
         }
 
+        public static BoardView Active { get; private set; }
+
         Layout layout;
         GameHud hud;
         SortBoard board;
@@ -64,15 +66,31 @@ namespace DressSort
         readonly List<Image> laneWashes = new List<Image>();
         readonly List<Image> laneChecks = new List<Image>();
         readonly List<List<Image>> laneSparkles = new List<List<Image>>();
+        readonly List<RectTransform> urgentAlarms = new List<RectTransform>();
         float sparkleClock;
         Image heldItem;
         Image hookItem;
-        FlyingDress3DRig heldRig3D;
-        RectTransform flight3DRect;
         RectTransform guideTag;
         Text guideText;
         int guideColumn = -1;
         bool verboseEjectHint;
+
+        // 双模交互（点列直入 + 长按手持裙平滑拖拽）零 GC 状态与视觉池
+        Image dragShadow;
+        Image dragGhost;
+        bool isDraggingHeld;
+        bool debugDragActive;
+        int dragHoverColumn = -1;
+        Vector2 dragTargetAnchored;
+        float dragLastX;
+        float dragVelX;
+        float dragAngle;
+        float dragAngleVel;
+        Coroutine returnHeldRoutine;
+        bool hasKeyFlightOrigin;
+        Vector3 keyFlightOriginWorld;
+        readonly List<GameObject> debugFxObjects = new List<GameObject>();
+        static Sprite s_softOvalSprite;
 
         readonly List<Image> laneBacks = new List<Image>();
         readonly List<LaneTap> laneTaps = new List<LaneTap>();
@@ -94,6 +112,7 @@ namespace DressSort
         static readonly Color LaneIdle = new Color(1f, 1f, 1f, 0.34f);
         static readonly Color LanePick = new Color(1f, 0.82f, 0.86f, 0.78f);
         static readonly Color LanePress = new Color(1f, 1f, 1f, 0.72f);
+        static readonly Color LaneDragHover = new Color(0.84f, 0.99f, 0.91f, 0.82f);
         static readonly Color MintRing = new Color32(0x7F, 0xE0, 0xB8, 0xFF);
         static readonly Color GoldRing = new Color32(0xFF, 0xD3, 0x4E, 0xFF);
 
@@ -152,6 +171,33 @@ namespace DressSort
             }
         }
 
+        /// <summary>手持裙拖拽代理：支持按住底部 2.5D 手持裙自由拖至任意有效列，抬手松放即磁吸飞入。</summary>
+        class HeldDragHandler : MonoBehaviour,
+            UnityEngine.EventSystems.IPointerDownHandler,
+            UnityEngine.EventSystems.IBeginDragHandler,
+            UnityEngine.EventSystems.IDragHandler,
+            UnityEngine.EventSystems.IEndDragHandler
+        {
+            public BoardView owner;
+
+            public void OnPointerDown(UnityEngine.EventSystems.PointerEventData data) { }
+
+            public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData data)
+            {
+                owner?.BeginDragHeld(data);
+            }
+
+            public void OnDrag(UnityEngine.EventSystems.PointerEventData data)
+            {
+                owner?.DragHeld(data);
+            }
+
+            public void OnEndDrag(UnityEngine.EventSystems.PointerEventData data)
+            {
+                owner?.EndDragHeld(data);
+            }
+        }
+
         public bool PickMode
         {
             get => pickMode;
@@ -173,13 +219,25 @@ namespace DressSort
             {
                 existing.layout = layout;
                 existing.root = parent as RectTransform;
+                Active = existing;
                 return existing;
             }
 
             var view = parent.gameObject.AddComponent<BoardView>();
             view.root = parent as RectTransform;
             view.layout = layout;
+            Active = view;
             return view;
+        }
+
+        public void RenderNow()
+        {
+            // 供 App.FlushRender3D 离线双分辨率截图同步调用
+        }
+
+        void OnDestroy()
+        {
+            if (Active == this) Active = null;
         }
 
         public void AttachHud(GameHud next)
@@ -192,6 +250,9 @@ namespace DressSort
         public void Bind(SortBoard board, IReadOnlyList<ItemDef> palette, ItemDef mystery,
             Sprite solvedMark = null)
         {
+            Active = this;
+            CancelDragIfActive();
+            ClearDebugFx();
             this.board = board;
             this.palette = palette;
             this.mystery = mystery;
@@ -334,6 +395,8 @@ namespace DressSort
                 holdRoot = UiKit.Rect(root, "Hold", new Vector2(0.5f, 0f),
                     new Vector2(-56f, 400f), new Vector2(200f, 200f));
             hookRoot = hud != null && hud.hookSlot != null ? hud.hookSlot : null;
+
+            EnsureDragVisuals();
         }
 
         public void ConfigureHints(int guideCol, bool showVerboseEject)
@@ -396,8 +459,8 @@ namespace DressSort
             wash.raycastTarget = false;
             wash.transform.SetSiblingIndex(laneBacks[column].transform.GetSiblingIndex() + 1);
 
-            Sprite sprite = hud != null ? hud.lockSprite : null;
-            float size = Mathf.Min(104f, w * 0.86f);
+            Sprite sprite = BoardDress25DCache.ResolveProp("prop_gold_lock", hud != null ? hud.lockSprite : null);
+            float size = Mathf.Min(114f, w * 0.90f);
             Image padlock = UiKit.Icon(root, "Padlock_" + column, sprite, new Vector2(0.5f, 1f),
                 new Vector2(x, top - size * 0.42f), new Vector2(size, size));
             padlock.preserveAspect = true;
@@ -470,8 +533,47 @@ namespace DressSort
         IEnumerator OpenLocks()
         {
             int[] opened = board.LastUnlocked;
-            if (opened == null || opened.Length == 0) yield break;
+            if (opened == null || opened.Length == 0)
+            {
+                hasKeyFlightOrigin = false;
+                yield break;
+            }
             Sfx.Play(SfxId.Unlock);
+
+            // 飞空金翼钥匙动画：从刚顶出的钥匙裙弧线飞向锁芯，抵达爆星解锁！
+            if (hasKeyFlightOrigin && opened.Length > 0 && opened[0] >= 0 && opened[0] < padlocks.Count && padlocks[opened[0]] != null)
+            {
+                Sprite keySp = BoardDress25DCache.ResolveProp("prop_wing_key", hud != null ? hud.keySprite : null);
+                if (keySp != null && root != null)
+                {
+                    Image flyKey = UiKit.Icon(root, "FlyingWingKey", keySp, new Vector2(0.5f, 0.5f),
+                        Vector2.zero, new Vector2(96f, 96f));
+                    flyKey.preserveAspect = true;
+                    flyKey.raycastTarget = false;
+                    flyKey.rectTransform.SetAsLastSibling();
+                    Vector3 startW = keyFlightOriginWorld;
+                    Vector3 endW = padlocks[opened[0]].rectTransform.position;
+                    Vector3 midW = (startW + endW) * 0.5f + new Vector3(0f, 140f, 0f);
+                    float kt = 0f;
+                    const float keyDur = 0.26f;
+                    while (kt < keyDur && flyKey != null)
+                    {
+                        kt += Time.deltaTime;
+                        float u = Mathf.Clamp01(kt / keyDur);
+                        float e = 1f - (1f - u) * (1f - u) * (1f - u);
+                        float om = 1f - e;
+                        flyKey.rectTransform.position = om * om * startW + 2f * om * e * midW + e * e * endW;
+                        flyKey.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-24f, 18f, e));
+                        flyKey.rectTransform.localScale = Vector3.one * (1f + Mathf.Sin(u * Mathf.PI) * 0.25f);
+                        yield return null;
+                    }
+                    if (fx != null)
+                        fx.Sparkles(endW, 8, 420f, 50f);
+                    UiKit.Discard(flyKey);
+                }
+            }
+            hasKeyFlightOrigin = false;
+
             var images = new List<Image>();
             for (int i = 0; i < opened.Length; i++)
             {
@@ -485,7 +587,7 @@ namespace DressSort
                 alphas.Add(images[i].color.a);
 
             float t = 0f;
-            const float duration = 0.4f;
+            const float duration = 0.36f;
             while (t < duration)
             {
                 t += Time.deltaTime;
@@ -510,6 +612,7 @@ namespace DressSort
         /// </summary>
         void SnapBadges()
         {
+            urgentAlarms.Clear();
             float size = layout.itemSize;
             for (int c = 0; c < laneItems.Count; c++)
             {
@@ -538,18 +641,23 @@ namespace DressSort
                 return;
             }
             Image key = found != null ? found.GetComponent<Image>() : null;
+            Sprite sprite = BoardDress25DCache.ResolveProp("prop_wing_key", hud != null ? hud.keySprite : null);
             if (key == null)
             {
-                Sprite sprite = hud != null ? hud.keySprite : null;
                 key = UiKit.Icon(view.transform, "Key", sprite != null ? sprite : UiKit.Circle,
                     new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one);
                 key.preserveAspect = true;
                 key.raycastTarget = false;
                 if (sprite == null) key.color = KeyFallback;
             }
+            else if (sprite != null)
+            {
+                key.sprite = sprite;
+                key.color = Color.white;
+            }
             key.gameObject.SetActive(true);
-            key.rectTransform.anchoredPosition = new Vector2(-size * 0.26f, size * 0.12f);
-            key.rectTransform.sizeDelta = new Vector2(size * 0.5f, size * 0.5f);
+            key.rectTransform.anchoredPosition = new Vector2(-size * 0.27f, size * 0.13f);
+            key.rectTransform.sizeDelta = new Vector2(size * 0.56f, size * 0.56f);
         }
 
         void SetAlarm(Image view, int left, float size)
@@ -561,9 +669,9 @@ namespace DressSort
                 return;
             }
             Image alarm = found != null ? found.GetComponent<Image>() : null;
+            Sprite sprite = BoardDress25DCache.ResolveProp("prop_retro_alarm", hud != null ? hud.alarmSprite : null);
             if (alarm == null)
             {
-                Sprite sprite = hud != null ? hud.alarmSprite : null;
                 alarm = UiKit.Icon(view.transform, "Alarm", sprite != null ? sprite : UiKit.Circle,
                     new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one);
                 alarm.preserveAspect = true;
@@ -573,22 +681,30 @@ namespace DressSort
                     Vector2.zero, Vector2.one, 30, Color.white);
                 label.raycastTarget = false;
                 var rim = label.gameObject.AddComponent<Outline>();
-                rim.effectColor = new Color(1f, 0.98f, 0.93f, 0.9f);
-                rim.effectDistance = new Vector2(1.5f, -1.5f);
+                rim.effectColor = new Color(1f, 0.98f, 0.93f, 0.92f);
+                rim.effectDistance = new Vector2(1.6f, -1.6f);
+            }
+            else if (sprite != null)
+            {
+                alarm.sprite = sprite;
+                alarm.color = Color.white;
             }
             alarm.gameObject.SetActive(true);
-            float s = size * 0.62f;
-            alarm.rectTransform.anchoredPosition = new Vector2(size * 0.22f, size * 0.1f);
+            float s = size * 0.66f;
+            alarm.rectTransform.anchoredPosition = new Vector2(size * 0.23f, size * 0.10f);
             alarm.rectTransform.sizeDelta = new Vector2(s, s);
-            // 闹钟图上面是两个铃，钟面圆心在图中心偏下。
-            bool art = hud != null && hud.alarmSprite != null;
+            alarm.rectTransform.localRotation = Quaternion.identity;
+            // 闹钟上方是双铃，象牙白表盘圆心位于中心略偏下
+            bool art = sprite != null;
             Text count = alarm.transform.Find("Count").GetComponent<Text>();
             RectTransform cr = count.rectTransform;
-            cr.anchoredPosition = art ? new Vector2(0f, -s * 0.047f) : Vector2.zero;
+            cr.anchoredPosition = art ? new Vector2(0f, -s * 0.06f) : Vector2.zero;
             cr.sizeDelta = new Vector2(s, s);
-            count.fontSize = Mathf.RoundToInt(s * 0.38f);
+            count.fontSize = Mathf.RoundToInt(s * 0.36f);
             count.text = Mathf.Max(0, left).ToString();
             count.color = left <= 3 ? AlarmUrgent : CoverInk;
+            if (left <= 3)
+                urgentAlarms.Add(alarm.rectTransform);
             if (left <= 0)
                 StartCoroutine(PopReveal(alarm.rectTransform));
         }
@@ -671,7 +787,7 @@ namespace DressSort
                     bool wasWrapped = view.name == "Parcel";
                     if (wrapped)
                     {
-                        Sprite parcel = hud != null ? hud.parcelSprite : null;
+                        Sprite parcel = BoardDress25DCache.ResolveProp("prop_mystery_box", hud != null ? hud.parcelSprite : null);
                         view.sprite = parcel != null ? parcel : UiKit.Rounded;
                         view.color = parcel != null ? Color.white : ParcelFallback;
                         view.name = "Parcel";
@@ -755,7 +871,7 @@ namespace DressSort
         Sprite SpriteFor(int type)
         {
             if (type == board.MysteryIndex)
-                return mystery != null ? mystery.ResolveIcon() : null;
+                return BoardDress25DCache.ResolveProp("prop_mystery_box", mystery != null ? mystery.ResolveIcon() : null);
             return type >= 0 && type < palette.Count ? palette[type].ResolveIcon() : null;
         }
 
@@ -763,12 +879,16 @@ namespace DressSort
         {
             var image = UiKit.Icon(parent, "Item", SpriteFor(type), new Vector2(0.5f, 1f),
                 Vector2.zero, new Vector2(size, size));
+            image.preserveAspect = true;
+            image.raycastTarget = false;
             return image;
         }
 
         /// <summary>整盘重画，用在发牌、洗牌、撤回之后。</summary>
         public void Refresh()
         {
+            CancelDragIfActive();
+            ClearDebugFx();
             StopDeny();
             foreach (Coroutine running in squishes.Values)
                 if (running != null) StopCoroutine(running);
@@ -795,12 +915,11 @@ namespace DressSort
             heldItem = null;
             UiKit.Discard(hookItem);
             hookItem = null;
-            if (heldRig3D != null) heldRig3D.ReleaseOverlay();
             if (board.Held != SortBoard.Empty)
             {
                 heldItem = SpawnItem(holdRoot, board.Held, layout.itemSize * 1.15f);
                 PlaceHold(heldItem.rectTransform);
-                BindHeld3D(heldItem, board.Held);
+                AttachHeldDragHandler(heldItem);
             }
             if (board.Hook != SortBoard.Empty && hookRoot != null)
             {
@@ -989,15 +1108,18 @@ namespace DressSort
         void Update()
         {
             UpdatePress();
+            UpdateDragSpring();
             UpdateIdleHeld();
-            if (guideTag != null && guideTag.gameObject.activeSelf && guideColumn >= 0 && guideColumn < board.ColumnCount)
+            UpdateUrgentAlarms();
+            if (guideTag != null && guideTag.gameObject.activeSelf && board != null && guideColumn >= 0 && guideColumn < board.ColumnCount)
             {
                 Image hanger = hud != null ? hud.Hanger(guideColumn) : null;
                 float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(guideColumn);
                 float baseY = hanger != null ? hanger.rectTransform.anchoredPosition.y - 32f : -GameHud.RodFromTop - 32f;
                 float bob = Mathf.Sin(Time.time * 6.2f) * 8f;
                 guideTag.anchoredPosition = new Vector2(x, baseY + bob);
-                if (guideColumn < laneBacks.Count && laneBacks[guideColumn] != null && !pickMode && pressedColumn != guideColumn)
+                if (guideColumn < laneBacks.Count && laneBacks[guideColumn] != null && !pickMode
+                    && pressedColumn != guideColumn && dragHoverColumn != guideColumn)
                 {
                     float glow = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.0f);
                     laneBacks[guideColumn].color = Color.Lerp(LaneIdle, new Color(1f, 0.94f, 0.68f, 0.82f), glow * 0.7f);
@@ -1021,52 +1143,485 @@ namespace DressSort
             }
         }
 
-        /// <summary>手指按住哪列，那列底色亮一下、衣架往下沉一点；松手弹回。</summary>
+        void UpdateUrgentAlarms()
+        {
+            if (urgentAlarms.Count == 0) return;
+            float t = Time.time;
+            for (int i = 0; i < urgentAlarms.Count; i++)
+            {
+                RectTransform rt = urgentAlarms[i];
+                if (rt == null || !rt.gameObject.activeInHierarchy) continue;
+                float j = Mathf.Sin(t * 28f + i * 2.1f) * 10f;
+                float s = 1f + 0.07f * Mathf.Abs(Mathf.Sin(t * 10f + i));
+                rt.localRotation = Quaternion.Euler(0f, 0f, j);
+                rt.localScale = new Vector3(s, s, 1f);
+            }
+        }
+
+        /// <summary>手指按住或拖拽悬停在哪列，那列底色亮一下、衣架往下沉一点；松手弹回。</summary>
         void UpdatePress()
         {
             float dt = Time.deltaTime;
             for (int c = 0; c < pressValue.Count; c++)
             {
-                float target = c == pressedColumn && !pickMode ? 1f : 0f;
+                bool hovered = (c == dragHoverColumn) && (isDraggingHeld || debugDragActive);
+                float target = ((c == pressedColumn && !pickMode) || hovered) ? 1f : 0f;
                 float before = pressValue[c];
                 if (Mathf.Approximately(before, target)) continue;
-                float now = Mathf.MoveTowards(before, target, dt * (target > before ? 14f : 7f));
+                float now = Mathf.MoveTowards(before, target, dt * (target > before ? 16f : 8f));
                 pressValue[c] = now;
-                if (c < laneBacks.Count && laneBacks[c] != null)
-                    laneBacks[c].color = Color.Lerp(LaneIdle, LanePress, now);
+                if (c < laneBacks.Count && laneBacks[c] != null && !pickMode)
+                    laneBacks[c].color = Color.Lerp(LaneIdle, hovered ? LaneDragHover : LanePress, now);
                 Image hanger = hud != null ? hud.Hanger(c) : null;
                 if (hanger != null)
-                    hanger.rectTransform.localScale = new Vector3(1f + now * 0.06f, 1f - now * 0.1f, 1f);
+                    hanger.rectTransform.localScale = new Vector3(1f + now * 0.08f, 1f - now * 0.12f, 1f);
             }
-        }
-
-        /// <summary>手里那件没事的时候轻轻上下浮、左右晃，告诉玩家「我在这儿」。</summary>
-        void BindHeld3D(Image target, int type)
-        {
-            if (target == null || type < 0 || palette == null || type >= palette.Count)
-            {
-                if (heldRig3D != null) heldRig3D.ReleaseOverlay();
-                return;
-            }
-            if (heldRig3D == null && FlyingDress3DRig.CanCreate())
-                heldRig3D = FlyingDress3DRig.Create(transform);
-            if (heldRig3D != null)
-                heldRig3D.BindTo(target, palette[type]);
         }
 
         void UpdateIdleHeld()
         {
-            if (heldItem == null || Busy || denyRoutine != null) return;
-            if (heldRig3D != null && board != null && board.Held != SortBoard.Empty && flight3DRect == null)
-            {
-                // 确保每次落回手里后恢复 3D 轻晃悬浮表现
-                if (heldItem.transform.Find("MiniDress3DOverlay") == null)
-                    BindHeld3D(heldItem, board.Held);
-            }
+            if (heldItem == null || Busy || denyRoutine != null || isDraggingHeld || debugDragActive || returnHeldRoutine != null)
+                return;
             idleClock += Time.deltaTime;
             RectTransform rect = heldItem.rectTransform;
             rect.anchoredPosition = new Vector2(0f, Mathf.Sin(idleClock * 2.6f) * 7f);
             rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(idleClock * 1.7f) * 3f);
+        }
+
+        // ------------------------------------------------------------ 双模拖拽（长按手持裙拖至任意列）+ 确定性调试钩子
+
+        void EnsureDragVisuals()
+        {
+            if (root == null) return;
+            if (dragShadow == null)
+            {
+                dragShadow = UiKit.Icon(root, "DragDropShadow", GetSoftOvalSprite(),
+                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.itemSize * 1.05f, layout.itemSize * 0.36f));
+                dragShadow.color = new Color(0.24f, 0.12f, 0.16f, 0.34f);
+                dragShadow.raycastTarget = false;
+                dragShadow.gameObject.SetActive(false);
+            }
+            if (dragGhost == null)
+            {
+                dragGhost = UiKit.Icon(root, "DragDropGhost", null,
+                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.itemSize, layout.itemSize));
+                dragGhost.preserveAspect = true;
+                dragGhost.color = new Color(1f, 1f, 1f, 0.46f);
+                dragGhost.raycastTarget = false;
+                dragGhost.gameObject.SetActive(false);
+            }
+        }
+
+        static Sprite GetSoftOvalSprite()
+        {
+            if (s_softOvalSprite != null) return s_softOvalSprite;
+            const int sz = 64;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            var px = new Color32[sz * sz];
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - d);
+                    a = a * a * (3f - 2f * a);
+                    px[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            s_softOvalSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+            return s_softOvalSprite;
+        }
+
+        void AttachHeldDragHandler(Image item)
+        {
+            if (item == null) return;
+            item.raycastTarget = true;
+            var handler = item.GetComponent<HeldDragHandler>();
+            if (handler == null)
+                handler = item.gameObject.AddComponent<HeldDragHandler>();
+            handler.owner = this;
+            handler.enabled = true;
+        }
+
+        static void DetachHeldDragHandler(Image item)
+        {
+            if (item == null) return;
+            item.raycastTarget = false;
+            var handler = item.GetComponent<HeldDragHandler>();
+            if (handler != null)
+                handler.enabled = false;
+        }
+
+        void BeginDragHeld(UnityEngine.EventSystems.PointerEventData data)
+        {
+            if (Busy || pickMode || board == null || board.Held == SortBoard.Empty || heldItem == null || root == null)
+                return;
+            if (returnHeldRoutine != null)
+            {
+                StopCoroutine(returnHeldRoutine);
+                returnHeldRoutine = null;
+            }
+            StopDeny();
+            ClearDebugFx();
+            debugDragActive = false;
+            isDraggingHeld = true;
+            dragHoverColumn = -1;
+            dragAngle = 0f;
+            dragAngleVel = 0f;
+            dragVelX = 0f;
+
+            Sfx.Play(SfxId.Lift);
+            EnsureDragVisuals();
+
+            Vector3 world = heldItem.rectTransform.position;
+            heldItem.rectTransform.SetParent(root, false);
+            PlaceOnBoard(heldItem.rectTransform, Vector2.zero);
+            heldItem.rectTransform.position = world;
+            heldItem.rectTransform.localScale = Vector3.one * 1.08f;
+
+            dragTargetAnchored = ScreenToBoardAnchored(data.position, data.pressEventCamera) + new Vector2(0f, 28f);
+            dragLastX = dragTargetAnchored.x;
+
+            if (dragShadow != null)
+            {
+                dragShadow.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.08f, layout.itemSize * 0.36f);
+                dragShadow.rectTransform.anchoredPosition = heldItem.rectTransform.anchoredPosition + new Vector2(0f, -layout.itemSize * 0.44f);
+                dragShadow.gameObject.SetActive(true);
+                dragShadow.rectTransform.SetAsLastSibling();
+            }
+            heldItem.rectTransform.SetAsLastSibling();
+            SetDragHoverColumn(FindHoverColumn(dragTargetAnchored));
+        }
+
+        void DragHeld(UnityEngine.EventSystems.PointerEventData data)
+        {
+            if (!isDraggingHeld || heldItem == null || root == null) return;
+            Vector2 next = ScreenToBoardAnchored(data.position, data.pressEventCamera) + new Vector2(0f, 28f);
+            float dt = Mathf.Max(0.008f, Time.deltaTime);
+            float rawVel = (next.x - dragLastX) / dt;
+            dragVelX = Mathf.Lerp(dragVelX, rawVel, 0.42f);
+            dragLastX = next.x;
+            dragTargetAnchored = next;
+            SetDragHoverColumn(FindHoverColumn(next));
+        }
+
+        void EndDragHeld(UnityEngine.EventSystems.PointerEventData data)
+        {
+            if (!isDraggingHeld) return;
+            int commitCol = dragHoverColumn;
+            isDraggingHeld = false;
+            SetDragHoverColumn(-1);
+            if (dragShadow != null) dragShadow.gameObject.SetActive(false);
+            if (dragGhost != null) dragGhost.gameObject.SetActive(false);
+
+            if (commitCol >= 0 && board != null && board.CanPlay(commitCol))
+            {
+                if (heldItem != null)
+                {
+                    heldItem.rectTransform.localRotation = Quaternion.identity;
+                    heldItem.rectTransform.localScale = Vector3.one;
+                }
+                OnColumnClicked?.Invoke(commitCol);
+                return;
+            }
+
+            if (commitCol >= 0)
+                OnColumnClicked?.Invoke(commitCol);
+
+            if (heldItem != null && holdRoot != null)
+            {
+                Vector3 world = heldItem.rectTransform.position;
+                heldItem.rectTransform.SetParent(holdRoot, false);
+                PlaceHold(heldItem.rectTransform);
+                heldItem.rectTransform.position = world;
+                if (Application.isPlaying && isActiveAndEnabled)
+                    returnHeldRoutine = StartCoroutine(ReturnHeldSpringRoutine());
+                else
+                {
+                    heldItem.rectTransform.anchoredPosition = Vector2.zero;
+                    heldItem.rectTransform.localRotation = Quaternion.identity;
+                    heldItem.rectTransform.localScale = Vector3.one;
+                }
+            }
+        }
+
+        public void CancelDragIfActive()
+        {
+            if (returnHeldRoutine != null)
+            {
+                StopCoroutine(returnHeldRoutine);
+                returnHeldRoutine = null;
+            }
+            if (!isDraggingHeld && !debugDragActive) return;
+            isDraggingHeld = false;
+            debugDragActive = false;
+            SetDragHoverColumn(-1);
+            if (dragShadow != null) dragShadow.gameObject.SetActive(false);
+            if (dragGhost != null) dragGhost.gameObject.SetActive(false);
+            if (heldItem != null && holdRoot != null)
+            {
+                heldItem.rectTransform.SetParent(holdRoot, false);
+                PlaceHold(heldItem.rectTransform);
+                heldItem.rectTransform.localRotation = Quaternion.identity;
+                heldItem.rectTransform.localScale = Vector3.one;
+                AttachHeldDragHandler(heldItem);
+            }
+        }
+
+        IEnumerator ReturnHeldSpringRoutine()
+        {
+            if (heldItem == null)
+            {
+                returnHeldRoutine = null;
+                yield break;
+            }
+            RectTransform rt = heldItem.rectTransform;
+            Vector2 from = rt.anchoredPosition;
+            Quaternion fromRot = rt.localRotation;
+            Vector3 fromScale = rt.localScale;
+            float t = 0f;
+            const float dur = 0.20f;
+            while (t < dur && rt != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                float e = SampleEase(EaseKind.OutBack, k);
+                rt.anchoredPosition = Vector2.LerpUnclamped(from, Vector2.zero, e);
+                rt.localRotation = Quaternion.Slerp(fromRot, Quaternion.identity, k);
+                rt.localScale = Vector3.Lerp(fromScale, Vector3.one, k);
+                yield return null;
+            }
+            if (rt != null)
+            {
+                rt.anchoredPosition = Vector2.zero;
+                rt.localRotation = Quaternion.identity;
+                rt.localScale = Vector3.one;
+                Squish(rt, 0.12f, 0.22f);
+            }
+            returnHeldRoutine = null;
+        }
+
+        void UpdateDragSpring()
+        {
+            if (!isDraggingHeld || heldItem == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            RectTransform rt = heldItem.rectTransform;
+            rt.anchoredPosition = Vector2.Lerp(rt.anchoredPosition, dragTargetAnchored, Mathf.Clamp01(dt * 28f));
+
+            // 二阶弹簧倾斜（±16°），手指横移时裙摆自然顺势摆动！
+            dragVelX = Mathf.Lerp(dragVelX, 0f, dt * 10f);
+            float targetAngle = Mathf.Clamp(-dragVelX * 0.014f, -16f, 16f);
+            float accel = (targetAngle - dragAngle) * 180f - dragAngleVel * 18f;
+            dragAngleVel += accel * dt;
+            dragAngle = Mathf.Clamp(dragAngle + dragAngleVel * dt, -18f, 18f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, dragAngle);
+
+            if (dragShadow != null && dragShadow.gameObject.activeSelf)
+                dragShadow.rectTransform.anchoredPosition = rt.anchoredPosition + new Vector2(0f, -layout.itemSize * 0.44f);
+        }
+
+        Vector2 ScreenToBoardAnchored(Vector2 screenPos, Camera eventCam)
+        {
+            if (root == null) return Vector2.zero;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screenPos, eventCam, out Vector2 local))
+                return Vector2.zero;
+            return new Vector2(local.x, local.y - root.rect.yMax);
+        }
+
+        int FindHoverColumn(Vector2 boardAnchored)
+        {
+            if (board == null || board.ColumnCount <= 0) return -1;
+            float bottomLimit = SlotPosition(0, Mathf.Max(0, board.ColumnHeight - 1)).y - layout.itemSize * 1.15f;
+            if (boardAnchored.y < bottomLimit) return -1;
+
+            float pitch = 920f / Mathf.Max(1, board.ColumnCount);
+            float bestDist = pitch * 0.62f;
+            int bestCol = -1;
+            for (int c = 0; c < board.ColumnCount; c++)
+            {
+                Image hanger = hud != null ? hud.Hanger(c) : null;
+                float cx = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(c);
+                float d = Mathf.Abs(boardAnchored.x - cx);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestCol = c;
+                }
+            }
+            return bestCol;
+        }
+
+        void SetDragHoverColumn(int col)
+        {
+            if (dragHoverColumn == col) return;
+            int prev = dragHoverColumn;
+            dragHoverColumn = col;
+
+            if (prev >= 0 && prev < laneBacks.Count && laneBacks[prev] != null && !pickMode)
+            {
+                laneBacks[prev].color = LaneIdle;
+                Image ph = hud != null ? hud.Hanger(prev) : null;
+                if (ph != null) ph.rectTransform.localScale = Vector3.one;
+            }
+
+            bool valid = col >= 0 && board != null && col < board.ColumnCount && board.CanPlay(col);
+            if (valid && col < laneBacks.Count && laneBacks[col] != null)
+            {
+                laneBacks[col].color = LaneDragHover;
+                Image h = hud != null ? hud.Hanger(col) : null;
+                if (h != null) h.rectTransform.localScale = new Vector3(1.08f, 0.88f, 1f);
+            }
+
+            if (dragGhost != null)
+            {
+                if (valid && heldItem != null && heldItem.sprite != null)
+                {
+                    dragGhost.sprite = heldItem.sprite;
+                    dragGhost.rectTransform.sizeDelta = new Vector2(layout.itemSize, layout.itemSize);
+                    dragGhost.rectTransform.anchoredPosition = SlotPosition(col, 0);
+                    dragGhost.gameObject.SetActive(true);
+                    dragGhost.rectTransform.SetAsLastSibling();
+                    if (dragShadow != null && dragShadow.gameObject.activeSelf)
+                        dragShadow.rectTransform.SetAsLastSibling();
+                    if (heldItem != null)
+                        heldItem.rectTransform.SetAsLastSibling();
+                }
+                else
+                {
+                    dragGhost.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        /// <summary>Phase 0.6 确定性验收钩子：定格手持 2.5D 裙拖拽悬停于 colIndex 上方（倾斜+软投影+目标列高亮+落位虚影）。</summary>
+        public void DebugSetDragPreview(int colIndex)
+        {
+            if (board == null || root == null) return;
+            if (colIndex < 0 || colIndex >= board.ColumnCount || heldItem == null || board.Held == SortBoard.Empty)
+            {
+                CancelDragIfActive();
+                return;
+            }
+
+            isDraggingHeld = false;
+            debugDragActive = true;
+            EnsureDragVisuals();
+
+            Vector2 targetTop = SlotPosition(colIndex, 0);
+            Vector2 dragPos = targetTop + new Vector2(36f, 68f);
+
+            heldItem.rectTransform.SetParent(root, false);
+            PlaceOnBoard(heldItem.rectTransform, dragPos);
+            heldItem.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.15f, layout.itemSize * 1.15f);
+            heldItem.rectTransform.localScale = Vector3.one * 1.08f;
+            heldItem.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 13.5f);
+
+            SetDragHoverColumn(colIndex);
+            if (colIndex < pressValue.Count) pressValue[colIndex] = 1f;
+            if (colIndex < laneBacks.Count && laneBacks[colIndex] != null)
+                laneBacks[colIndex].color = LaneDragHover;
+            Image hanger = hud != null ? hud.Hanger(colIndex) : null;
+            if (hanger != null)
+                hanger.rectTransform.localScale = new Vector3(1.08f, 0.88f, 1f);
+
+            if (dragShadow != null)
+            {
+                dragShadow.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.08f, layout.itemSize * 0.36f);
+                dragShadow.rectTransform.anchoredPosition = dragPos + new Vector2(0f, -layout.itemSize * 0.44f);
+                dragShadow.gameObject.SetActive(true);
+                dragShadow.rectTransform.SetAsLastSibling();
+            }
+            heldItem.rectTransform.SetAsLastSibling();
+        }
+
+        /// <summary>Phase 0.6 确定性验收钩子：在 colIndex 立刻定格呈现满列金光柱 + 满列勾印章 + 漫天彩纸星爆 + 夸奖字！</summary>
+        public void DebugTriggerColumnClearFx(int colIndex)
+        {
+            ClearDebugFx();
+            if (board == null || root == null || colIndex < 0) return;
+            int col = Mathf.Clamp(colIndex, 0, Mathf.Max(0, board.ColumnCount - 1));
+
+            Image wash = col < laneWashes.Count ? laneWashes[col] : null;
+            if (wash != null)
+            {
+                wash.color = new Color(1f, 0.96f, 0.78f, 0.58f);
+                RectTransform w = wash.rectTransform;
+                Image pillar = UiKit.Slice(root, "DebugClearPillar", UiKit.Rounded, w.anchorMin, w.anchoredPosition,
+                    new Vector2(w.sizeDelta.x * 1.12f, w.sizeDelta.y), new Color(1f, 0.95f, 0.70f, 0.42f));
+                pillar.pixelsPerUnitMultiplier = 0.4f;
+                pillar.raycastTarget = false;
+                pillar.rectTransform.SetAsLastSibling();
+                debugFxObjects.Add(pillar.gameObject);
+            }
+
+            Image check = col < laneChecks.Count ? laneChecks[col] : null;
+            if (check != null)
+            {
+                check.transform.localScale = Vector3.one;
+                check.transform.localRotation = Quaternion.identity;
+                check.transform.SetAsLastSibling();
+            }
+
+            List<Image> views = col < laneItems.Count ? laneItems[col] : null;
+            Vector2 top = SlotPosition(col, 0);
+            Vector2 bottom = SlotPosition(col, views != null && views.Count > 0 ? views.Count - 1 : 0);
+            Vector2 middle = (top + bottom) * 0.5f;
+
+            // 确定性漫天彩纸与闪星快照（零协程依赖，EditMode 截图 100% 稳定可见）
+            Color[] confettiCols =
+            {
+                new Color32(0xFF, 0x62, 0x94, 0xFF),
+                new Color32(0xFF, 0xCA, 0x3A, 0xFF),
+                new Color32(0x4E, 0xD6, 0xB8, 0xFF),
+                new Color32(0xA8, 0x7A, 0xFF, 0xFF),
+                new Color32(0xFF, 0x8F, 0x52, 0xFF),
+            };
+            Sprite sparkSp = hud != null ? hud.sparkleSprite : null;
+            for (int i = 0; i < 18; i++)
+            {
+                float ang = (i / 18f) * Mathf.PI * 2f + 0.25f;
+                float rad = 64f + (i % 3) * 58f;
+                Vector2 pos = top + new Vector2(Mathf.Cos(ang) * rad * 1.15f, Mathf.Sin(ang) * rad * 0.85f - (i % 4) * 42f);
+                bool isSpark = sparkSp != null && i % 3 == 0;
+                Image bit = UiKit.Icon(root, "DebugConfetti_" + i, isSpark ? sparkSp : UiKit.Rounded,
+                    new Vector2(0.5f, 1f), pos, isSpark ? new Vector2(44f, 44f) : new Vector2(22f, 12f));
+                bit.color = isSpark ? Color.white : confettiCols[i % confettiCols.Length];
+                bit.raycastTarget = false;
+                bit.rectTransform.localRotation = Quaternion.Euler(0f, 0f, i * 37f);
+                bit.rectTransform.SetAsLastSibling();
+                debugFxObjects.Add(bit.gameObject);
+            }
+
+            Text praise = UiKit.Label(root, "DebugPraiseWord", ComboWords[0], new Vector2(0.5f, 1f),
+                middle + new Vector2(0f, 32f), new Vector2(280f, 96f), 54, ComboColors[0]);
+            praise.raycastTarget = false;
+            var ol = praise.gameObject.AddComponent<Outline>();
+            ol.effectColor = Color.white;
+            ol.effectDistance = new Vector2(3f, -3f);
+            var sh = praise.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0.28f, 0.12f, 0.18f, 0.45f);
+            sh.effectDistance = new Vector2(0f, -4f);
+            praise.rectTransform.SetAsLastSibling();
+            debugFxObjects.Add(praise.gameObject);
+        }
+
+        void ClearDebugFx()
+        {
+            for (int i = debugFxObjects.Count - 1; i >= 0; i--)
+            {
+                if (debugFxObjects[i] != null)
+                    UiKit.Discard(debugFxObjects[i].transform);
+            }
+            debugFxObjects.Clear();
         }
 
         // ------------------------------------------------------------ 小动作
@@ -1277,8 +1832,11 @@ namespace DressSort
                 }
                 Sfx.Play(SfxId.Whoosh);
                 moveCount++;
-                Image ejected = views[views.Count - 1];
-                views.RemoveAt(views.Count - 1);
+                int ejectIdx = views.Count - 1;
+                Image ejected = views[ejectIdx];
+                hasKeyFlightOrigin = board.HasKey(column, ejectIdx);
+                keyFlightOriginWorld = ejected.rectTransform.position;
+                views.RemoveAt(ejectIdx);
                 SetBottomHint(ejected, false);
                 board.Play(column);
 
@@ -1317,6 +1875,7 @@ namespace DressSort
                 });
                 idleClock = 0f;
                 heldItem = ejected;
+                AttachHeldDragHandler(heldItem);
                 if (board.LastSettles != null && board.LastSettles.Length > 0)
                 {
                     yield return PulseHold();
@@ -1344,6 +1903,7 @@ namespace DressSort
                     Busy = false;
                     yield break;
                 }
+                DetachHeldDragHandler(fillIn);
                 Sfx.Play(SfxId.Lift);
                 Sfx.Play(SfxId.Whoosh);
                 heldItem = null;
@@ -1429,6 +1989,7 @@ namespace DressSort
                 yield return RunMotions(fillMotions);
                 idleClock = 0f;
                 heldItem = fromHook;
+                AttachHeldDragHandler(heldItem);
                 if (board.LastSettles != null && board.LastSettles.Length > 0)
                 {
                     yield return PulseHold();
@@ -1454,6 +2015,7 @@ namespace DressSort
                 Busy = false;
                 yield break;
             }
+            DetachHeldDragHandler(incoming);
             Sfx.Play(SfxId.Lift);
             Sfx.Play(SfxId.Whoosh);
             heldItem = null;
@@ -1467,8 +2029,12 @@ namespace DressSort
             incoming.rectTransform.SetAsLastSibling();
             views.Insert(0, incoming);
 
-            Image outgoing = views[views.Count - 1];
-            views.RemoveAt(views.Count - 1);
+            int outIdx = views.Count - 1;
+            Image outgoing = views[outIdx];
+            // 注意 views 已 Insert(0, incoming)，原列底索引是 outIdx - 1
+            hasKeyFlightOrigin = board.HasKey(column, Mathf.Max(0, outIdx - 1));
+            keyFlightOriginWorld = outgoing.rectTransform.position;
+            views.RemoveAt(outIdx);
             SetBottomHint(outgoing, false);
             ApplySiblingOrder(column);
             incoming.rectTransform.SetAsLastSibling();
@@ -1479,6 +2045,7 @@ namespace DressSort
 
             Vector2 landing = SlotPosition(column, 0);
             RectTransform incomingRect = incoming.rectTransform;
+            Image targetHanger = hud != null ? hud.Hanger(column) : null;
             float spinSign = landing.x >= incomingRect.anchoredPosition.x ? -1f : 1f;
             motions.Add(new Motion
             {
@@ -1488,7 +2055,7 @@ namespace DressSort
                 sizeFrom = holdSize,
                 sizeTo = itemSize,
                 delay = 0f,
-                duration = 0.3f,
+                duration = 0.24f,
                 arc = 42f,
                 scale = true,
                 ease = EaseKind.OutBack,
@@ -1500,7 +2067,9 @@ namespace DressSort
                 {
                     Sfx.Play(SfxId.Land);
                     WxBridge.Vibrate(WxBridge.Buzz.Light);
-                    Squish(incomingRect, 0.24f, 0.36f);
+                    Squish(incomingRect, 0.14f, 0.30f);
+                    if (targetHanger != null)
+                        Squish(targetHanger.rectTransform, 0.10f, 0.22f);
                     if (fx != null)
                         fx.Puff(WorldOf(root, landing + new Vector2(0f, -layout.itemSize * 0.3f)), layout.itemSize);
                 },
@@ -1509,17 +2078,17 @@ namespace DressSort
             for (int r = 1; r < views.Count; r++)
             {
                 RectTransform rect = views[r].rectTransform;
-                float ripple = Mathf.Lerp(0.16f, 0.06f, r / Mathf.Max(1f, views.Count - 1f));
+                float ripple = Mathf.Lerp(0.14f, 0.06f, r / Mathf.Max(1f, views.Count - 1f));
                 motions.Add(new Motion
                 {
                     rect = rect,
                     from = rect.anchoredPosition,
                     to = SlotPosition(column, r),
-                    delay = 0.17f + r * 0.025f,
+                    delay = 0.14f + r * 0.018f,
                     duration = 0.15f,
                     arc = 0f,
                     ease = EaseKind.OutBack,
-                    onLand = () => Squish(rect, ripple, 0.3f),
+                    onLand = () => Squish(rect, ripple, 0.26f),
                 });
             }
 
@@ -1565,6 +2134,7 @@ namespace DressSort
             idleClock = 0f;
 
             heldItem = outgoing;
+            AttachHeldDragHandler(heldItem);
             if (board.LastSettles != null && board.LastSettles.Length > 0)
             {
                 yield return PulseHold();
@@ -1611,6 +2181,7 @@ namespace DressSort
 
             if (prevHeld != null)
             {
+                DetachHeldDragHandler(prevHeld);
                 Vector3 w = prevHeld.rectTransform.position;
                 prevHeld.rectTransform.SetParent(hookRoot, true);
                 prevHeld.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
@@ -1657,6 +2228,7 @@ namespace DressSort
                     ease = EaseKind.OutCubic,
                 });
                 heldItem = prevHook;
+                AttachHeldDragHandler(heldItem);
             }
 
             if (motions.Count > 0)
@@ -1694,6 +2266,7 @@ namespace DressSort
                 yield break;
             }
             StopDeny();
+            DetachHeldDragHandler(incoming);
             Image outgoing = views[row];
             heldItem = null;
             moveCount++;
@@ -1775,6 +2348,7 @@ namespace DressSort
             idleClock = 0f;
 
             heldItem = outgoing;
+            AttachHeldDragHandler(heldItem);
             if (board.LastSettles != null && board.LastSettles.Length > 0)
             {
                 yield return PulseHold();
@@ -2167,19 +2741,6 @@ namespace DressSort
 
             var landed = new bool[motions.Count];
             var ghostClock = new float[motions.Count];
-            flight3DRect = null;
-            if (heldRig3D != null)
-            {
-                for (int i = 0; i < motions.Count; i++)
-                {
-                    if (motions[i].rect != null && Mathf.Abs(motions[i].spin) > 0.01f
-                        && motions[i].rect.Find("MiniDress3DOverlay") != null)
-                    {
-                        flight3DRect = motions[i].rect;
-                        break;
-                    }
-                }
-            }
             float t = 0f;
             while (t < longest)
             {
@@ -2187,8 +2748,7 @@ namespace DressSort
                 for (int i = 0; i < motions.Count; i++)
                 {
                     Motion m = motions[i];
-                    bool is3DFlight = flight3DRect != null && m.rect == flight3DRect;
-                    ApplyMotion(m, t, is3DFlight, is3DFlight ? heldRig3D : null);
+                    ApplyMotion(m, t);
                     float k = m.duration <= 0f ? 1f : (t - m.delay) / m.duration;
                     float landAt = m.landAt > 0f ? m.landAt : 1f;
                     if (m.trail && k > 0.05f && k < landAt)
@@ -2209,13 +2769,6 @@ namespace DressSort
                 yield return null;
             }
 
-            if (flight3DRect != null && heldRig3D != null)
-            {
-                heldRig3D.EndFlight();
-                heldRig3D.ReleaseOverlay();
-                flight3DRect = null;
-            }
-
             for (int i = 0; i < motions.Count; i++)
             {
                 Motion m = motions[i];
@@ -2227,36 +2780,33 @@ namespace DressSort
                     m.rect.sizeDelta = m.sizeTo;
                 if (Mathf.Abs(m.spin) > 0.01f)
                     m.rect.localRotation = Quaternion.identity;
-                if (m.stretch && !squishes.ContainsKey(m.rect))
+                if ((m.stretch || Mathf.Abs(m.spin) > 0.01f) && !squishes.ContainsKey(m.rect))
                     m.rect.localScale = Vector3.one;
             }
         }
 
-        static void ApplyMotion(Motion m, float time, bool use3DSpin = false, FlyingDress3DRig rig3D = null)
+        static void ApplyMotion(Motion m, float time)
         {
             if (m.rect == null) return;
             float local = time - m.delay;
             if (local < 0f) return;
             float k = m.duration <= 0f ? 1f : Mathf.Clamp01(local / m.duration);
             float e = SampleEase(m.ease, k);
+            float landAt = m.landAt > 0f ? m.landAt : 1f;
+            float stretch = (m.stretch && k < landAt) ? Mathf.Sin(k / landAt * Mathf.PI) * 0.14f : 0f;
+
             if (Mathf.Abs(m.spin) > 0.01f)
             {
-                if (use3DSpin && rig3D != null)
-                {
-                    // 真 3D Y 轴 360° 立体翻面（替代旧版 2D 纸片平面转圈！）
-                    rig3D.SetFlightSpin(m.spin * e, k);
-                    m.rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI) * -12f);
-                }
-                else
-                {
-                    m.rect.localRotation = Quaternion.Euler(0f, 0f, m.spin * e);
-                }
+                // 3D Y 轴余弦卡片翻面感 + 轻盈飞行倾角（保留 2.5D 柔雾黏土烘焙裙的立体美感，绝不上下倒转！）
+                float flipCos = Mathf.Cos(e * Mathf.PI * 2f);
+                float flipScaleX = Mathf.Lerp(0.28f, 1.0f, Mathf.Abs(flipCos));
+                float bankZ = Mathf.Sin(k * Mathf.PI) * -14f * Mathf.Sign(m.spin);
+                m.rect.localRotation = Quaternion.Euler(0f, 0f, bankZ);
+                m.rect.localScale = new Vector3(flipScaleX * (1f - stretch * 0.45f), 1f + stretch, 1f);
             }
-            float landAt = m.landAt > 0f ? m.landAt : 1f;
-            if (m.stretch && k < landAt)
+            else if (m.stretch && k < landAt)
             {
-                float s = Mathf.Sin(k / landAt * Mathf.PI) * 0.16f;
-                m.rect.localScale = new Vector3(1f - s, 1f + s, 1f);
+                m.rect.localScale = new Vector3(1f - stretch, 1f + stretch, 1f);
             }
             Vector2 p = Vector2.LerpUnclamped(m.from, m.to, e);
             if (Mathf.Abs(m.arc) > 0.01f)

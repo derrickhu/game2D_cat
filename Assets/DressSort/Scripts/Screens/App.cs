@@ -477,11 +477,14 @@ namespace DressSort
             cameraDirector?.ApplyNow();
             heroStage?.RenderNow();
             Board3DStage.Active?.RenderNow();
+            BoardView.Active?.RenderNow();
             Canvas.ForceUpdateCanvases();
         }
 
+        // Home & DressUp 保持真 3D 精品屋舞台（0 不透明 2D Backdrop）；
+        // Game 关卡页回归清爽明快的 2.5D 精品店绘本背景 + 20,000 面混元 3D 烘图挂裙与道具！
         static bool Is3DScreen(ScreenId id) =>
-            id == ScreenId.Home || id == ScreenId.DressUp || id == ScreenId.Game;
+            id == ScreenId.Home || id == ScreenId.DressUp;
 
         void BuildPanels()
         {

@@ -154,6 +154,11 @@ namespace DressSort.EditorTools
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
                 ti.spritePixelsPerUnit = 100f;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.filterMode = FilterMode.Bilinear;
+                ti.wrapMode = TextureWrapMode.Clamp;
                 ti.maxTextureSize = 512;
                 var ts = new TextureImporterSettings();
                 ti.ReadTextureSettings(ts);
@@ -182,6 +187,7 @@ namespace DressSort.EditorTools
             wx.overridden = true;
             wx.maxTextureSize = ti.maxTextureSize;
             wx.format = TextureImporterFormat.ASTC_4x4;
+            wx.textureCompression = TextureImporterCompression.CompressedHQ;
             wx.compressionQuality = 100;
             ti.SetPlatformTextureSettings(wx);
         }
@@ -278,8 +284,70 @@ namespace DressSort.EditorTools
             }
             EnsureModelsImportedWithRig();
             EnsureHairMaskImportSettings();
+            EnsureBoard25DImportSettings();
             SpriteImportSettings.EnsureUi3DCoreAtlas();
             SpriteAtlasUtility.PackAllAtlases(EditorUserBuildSettings.activeBuildTarget);
+        }
+
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/校准 Board25D 精灵导入 (512 ASTC 4x4)", priority = 46)]
+        public static void EnsureBoard25DImportSettings()
+        {
+            string board25DDir = Board25DRoot.TrimEnd('/');
+            if (!AssetDatabase.IsValidFolder(board25DDir)) return;
+
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { board25DDir });
+            int reimported = 0;
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                var ts = new TextureImporterSettings();
+                ti.ReadTextureSettings(ts);
+                var wx = ti.GetPlatformTextureSettings("WeixinMiniGame");
+
+                bool mismatch = ti.textureType != TextureImporterType.Sprite
+                    || ti.spriteImportMode != SpriteImportMode.Single
+                    || ts.spriteMeshType != SpriteMeshType.FullRect
+                    || !ti.sRGBTexture
+                    || !ti.alphaIsTransparency
+                    || ti.mipmapEnabled
+                    || ti.filterMode != FilterMode.Bilinear
+                    || ti.wrapMode != TextureWrapMode.Clamp
+                    || ti.maxTextureSize != 512
+                    || !wx.overridden
+                    || wx.format != TextureImporterFormat.ASTC_4x4
+                    || wx.compressionQuality != 100
+                    || wx.maxTextureSize != 512;
+
+                if (!mismatch) continue;
+
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.spritePixelsPerUnit = 100f;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.filterMode = FilterMode.Bilinear;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 512;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.ReadTextureSettings(ts);
+                ts.spriteMeshType = SpriteMeshType.FullRect;
+                ti.SetTextureSettings(ts);
+
+                wx.overridden = true;
+                wx.maxTextureSize = 512;
+                wx.format = TextureImporterFormat.ASTC_4x4;
+                wx.textureCompression = TextureImporterCompression.CompressedHQ;
+                wx.compressionQuality = 100;
+                ti.SetPlatformTextureSettings(wx);
+                ti.SaveAndReimport();
+                reimported++;
+            }
+            if (reimported > 0)
+                Debug.Log($"[Board25D Importer] 已自动校准 {reimported}/{guids.Length} 张 Board25D 精灵（Sprite/Single/FullRect/mip=false/512/WeixinMiniGame ASTC_4x4 Q100）");
         }
 
         static void EnsureHairMaskImportSettings()
@@ -406,7 +474,8 @@ namespace DressSort.EditorTools
 
             SpriteAtlas uiAtlas = Resources.Load<SpriteAtlas>("Atlases/Ui3DCore")
                 ?? AssetDatabase.LoadAssetAtPath<SpriteAtlas>(SpriteImportSettings.Ui3DAtlasPath);
-            Debug.Log($"[Phase 0 QA] Ui3DCore.spriteatlas spriteCount = {(uiAtlas != null ? uiAtlas.spriteCount : 0)} (Mode={EditorSettings.spritePackerMode})");
+            Sprite[] board25DSprites = Resources.LoadAll<Sprite>("Dress3D/Board25D");
+            Debug.Log($"[Phase 0 QA] Ui3DCore.spriteatlas spriteCount = {(uiAtlas != null ? uiAtlas.spriteCount : 0)} (Mode={EditorSettings.spritePackerMode}), Board25D sprites = {(board25DSprites != null ? board25DSprites.Length : 0)}");
 
             string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "phase0_shots");
             Directory.CreateDirectory(outDir);
@@ -526,6 +595,7 @@ namespace DressSort.EditorTools
             Canvas.ForceUpdateCanvases();
             InvokeAppFlushRender3D(app);
             RenderAll3DStages();
+            Canvas.ForceUpdateCanvases();
             SaveRt(cam, rt, path);
         }
 
@@ -585,20 +655,90 @@ namespace DressSort.EditorTools
             return active ?? UnityEngine.Object.FindObjectOfType(boardType, true);
         }
 
+        static BoardView FindActiveBoardView(GamePanel gp)
+        {
+            if (gp != null)
+            {
+                var inPanel = gp.GetComponentInChildren<BoardView>(true);
+                if (inPanel != null && inPanel.gameObject.activeInHierarchy)
+                    return inPanel;
+
+                const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                foreach (PropertyInfo p in typeof(GamePanel).GetProperties(Flags))
+                {
+                    if (p.PropertyType == typeof(BoardView) && p.GetIndexParameters().Length == 0)
+                    {
+                        var v = p.GetValue(gp) as BoardView;
+                        if (v != null && v.gameObject.activeInHierarchy) return v;
+                    }
+                }
+                foreach (FieldInfo f in typeof(GamePanel).GetFields(Flags))
+                {
+                    if (f.FieldType == typeof(BoardView))
+                    {
+                        var v = f.GetValue(gp) as BoardView;
+                        if (v != null && v.gameObject.activeInHierarchy) return v;
+                    }
+                }
+            }
+            foreach (var v in UnityEngine.Object.FindObjectsOfType<BoardView>(false))
+            {
+                if (v != null && v.gameObject.activeInHierarchy)
+                    return v;
+            }
+            return null;
+        }
+
+        static bool TryInvokeBoardDebugMethod(App app, string methodName, int colIndex)
+        {
+            const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            GamePanel gp = app != null ? app.PanelOf<GamePanel>(ScreenId.Game) : null;
+
+            // 1. 优先尝试 GamePanel 暴露的调试入口（兼容 BoardView / Board3DStage 任意底层）
+            if (gp != null)
+            {
+                MethodInfo gpMethod = typeof(GamePanel).GetMethod(methodName, Flags, null, new[] { typeof(int) }, null);
+                if (gpMethod != null)
+                {
+                    gpMethod.Invoke(gp, new object[] { colIndex });
+                    return true;
+                }
+            }
+
+            // 2. 尝试激活中的 BoardView（Phase 0.6 2.5D 柔雾陶泥工作室渲染模式）
+            BoardView bv = FindActiveBoardView(gp);
+            if (bv != null)
+            {
+                MethodInfo bvMethod = typeof(BoardView).GetMethod(methodName, Flags, null, new[] { typeof(int) }, null);
+                if (bvMethod != null)
+                {
+                    bvMethod.Invoke(bv, new object[] { colIndex });
+                    return true;
+                }
+            }
+
+            // 3. 回退到 Board3DStage（兼容 3D 棋盘模式）
+            object stage = FindBoard3DStage(app);
+            if (stage != null)
+            {
+                MethodInfo stMethod = stage.GetType().GetMethod(methodName, Flags, null, new[] { typeof(int) }, null);
+                if (stMethod != null)
+                {
+                    stMethod.Invoke(stage, new object[] { colIndex });
+                    return true;
+                }
+            }
+            return false;
+        }
+
         static void InvokeBoardDragPreview(App app, int colIndex)
         {
-            object stage = FindBoard3DStage(app);
-            if (stage == null) return;
-            MethodInfo m = stage.GetType().GetMethod("DebugSetDragPreview", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
-            if (m != null) m.Invoke(stage, new object[] { colIndex });
+            TryInvokeBoardDebugMethod(app, "DebugSetDragPreview", colIndex);
         }
 
         static void InvokeBoardClearFx(App app, int colIndex)
         {
-            object stage = FindBoard3DStage(app);
-            if (stage == null) return;
-            MethodInfo m = stage.GetType().GetMethod("DebugTriggerColumnClearFx", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
-            if (m != null) m.Invoke(stage, new object[] { colIndex });
+            TryInvokeBoardDebugMethod(app, "DebugTriggerColumnClearFx", colIndex);
         }
 
         static Type FindRuntimeType(string fullName)
