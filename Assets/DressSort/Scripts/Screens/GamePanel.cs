@@ -7,10 +7,12 @@ namespace DressSort
     public class GamePanel : Panel
     {
         GameHud hud;
-        BoardView board;
+        Board3DStage board;
         BoardFx fx;
         SortBoard logic;
         LevelDef level;
+
+        public Board3DStage Stage3D => board;
 
         const int MaxStepsAds = 2;
 
@@ -36,18 +38,16 @@ namespace DressSort
             if (frameBg != null)
                 frameBg.enabled = false;
 
-            GameObject prefab = Resources.Load<GameObject>("Prefabs/GameScreen");
-            if (prefab != null)
-                hud = Instantiate(prefab, transform).GetComponent<GameHud>();
-            else
-                hud = GameHud.Assemble((RectTransform)transform, app.Database);
+            // Phase 0 全 3D 休闲 UI：直接走 GameHud.Assemble 构建透明 3D HUD（跳过旧版 2D GameScreen.prefab）
+            hud = GameHud.Assemble((RectTransform)transform, app.Database);
 
             if (hud == null)
             {
-                Debug.LogError("[一裙又一裙] 关卡预制没有 GameHud");
+                Debug.LogError("[一裙又一裙] 关卡创建 GameHud 失败");
                 return;
             }
 
+            hud.Set3DBoardChrome(true);
             Stretch(hud.transform as RectTransform);
             hud.transform.SetAsFirstSibling();
             if (hud.topBar != null)
@@ -74,13 +74,14 @@ namespace DressSort
                 OnFailHome,
                 OnClearNow);
 
-            board = BoardView.Create(hud.boardRoot != null ? hud.boardRoot : root,
-                new BoardView.Layout { overlap = 0.70f });
+            board = Board3DStage.Create(hud.boardRoot != null ? (Transform)hud.boardRoot : root);
             board.AttachHud(hud);
             fx = BoardFx.Create(hud.transform, app.Database);
             board.AttachFx(fx);
             board.OnColumnClicked = OnColumnClicked;
             board.OnItemClicked = OnSwapPick;
+            board.OnHookClicked = OnHookClicked;
+            board.SetStageVisible(false);
         }
 
         public void RefreshGm()
@@ -99,6 +100,8 @@ namespace DressSort
 
         public override void OnShow()
         {
+            if (board != null)
+                board.SetStageVisible(true);
             level = app.CurrentLevel;
             if (level == null || !level.IsValid)
             {
@@ -111,6 +114,14 @@ namespace DressSort
             alarmAdUsed = false;
             shuffleSerial = 0;
             Deal(level.seed, true);
+        }
+
+        public override void OnHide()
+        {
+            CloseFail();
+            CancelSwap();
+            if (board != null)
+                board.SetStageVisible(false);
         }
 
         public SortBoard Logic => logic;

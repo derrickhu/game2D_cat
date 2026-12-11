@@ -5,7 +5,8 @@ namespace DressSort
 {
     /// <summary>
     /// 微信竖屏适配。设计稿按 1080×1920（9:16），Game 窗口和真机预览用 720×1280，
-    /// 比例一样所以会铺满。更高的刘海屏按宽匹配，多出来的高度留给安全区。
+    /// 全面屏 (1170×2532) 按宽匹配（Width-First），多出来的高度用于安全区与 3D 场景上下自然延展。
+    /// 已解除正交相机锁定：主相机统一为透视 3D，由 CameraDirector3D 控制机位与水平锁宽 FOV 补偿。
     /// </summary>
     public static class ScreenFit
     {
@@ -21,15 +22,18 @@ namespace DressSort
 
         public static void Apply(Camera cam, Canvas canvas)
         {
-            float w = Mathf.Max(1, Screen.width);
-            float h = Mathf.Max(1, Screen.height);
+            // 离线双分辨率截图时，优先读取 captureCamera.targetTexture 的真实宽高！
+            bool offscreen = cam != null && cam.targetTexture != null && cam.targetTexture.width > 0 && cam.targetTexture.height > 0;
+            float w = offscreen ? cam.targetTexture.width : Mathf.Max(1, Screen.width);
+            float h = offscreen ? cam.targetTexture.height : Mathf.Max(1, Screen.height);
             float aspect = w / h;
 
             if (cam != null)
             {
-                cam.orthographic = true;
+                cam.orthographic = false;
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = Palette.Sky;
+                if (CameraDirector3D.Instance == null || CameraDirector3D.Instance.Camera != cam)
+                    cam.backgroundColor = new Color32(0xFA, 0xF0, 0xE6, 0xFF);
             }
 
             if (canvas != null)
@@ -40,28 +44,43 @@ namespace DressSort
                     scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                     scaler.referenceResolution = new Vector2(DesignW, DesignH);
                     scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-                    // 竖屏按宽匹配，刘海机长出来的高度用来排安全区；横屏（编辑器误开 16:9）按高匹配，避免整页缩成一条
+                    // 竖屏严格 Width-First 锁宽；横屏编辑器按高匹配防止整页压扁
                     scaler.matchWidthOrHeight = aspect < 0.7f ? 0f : 1f;
                 }
             }
 
-            float scale = canvas != null && canvas.scaleFactor > 0.01f ? canvas.scaleFactor : 1f;
-            CanvasW = w / scale;
-            CanvasH = h / scale;
+            float scale = canvas != null && canvas.scaleFactor > 0.01f
+                ? canvas.scaleFactor
+                : (aspect < 0.7f ? w / DesignW : h / DesignH);
+            if (offscreen)
+                scale = aspect < 0.7f ? w / DesignW : h / DesignH;
+            CanvasW = w / Mathf.Max(0.01f, scale);
+            CanvasH = h / Mathf.Max(0.01f, scale);
 
-            Rect sa = Screen.safeArea;
-            TopPad = (h - sa.yMax) / scale;
-            BottomPad = sa.yMin / scale;
+            if (offscreen)
+            {
+                // 离线双分辨率验收：1170x2532 (19.5:9) 模拟真机刘海+微信胶囊与 Home Indicator 安全区
+                bool tall = (h / w) > 1.95f;
+                TopPad = tall ? 112f : 24f;
+                BottomPad = tall ? 64f : 16f;
+            }
+            else
+            {
+                Rect sa = Screen.safeArea;
+                TopPad = (h - sa.yMax) / Mathf.Max(0.01f, scale);
+                BottomPad = sa.yMin / Mathf.Max(0.01f, scale);
 
-            Vector2 inset = WxBridge.SafeInsetFrac();
-            if (inset.x >= 0f) TopPad = Mathf.Max(TopPad, inset.x * CanvasH);
-            if (inset.y >= 0f) BottomPad = Mathf.Max(BottomPad, inset.y * CanvasH);
+                Vector2 inset = WxBridge.SafeInsetFrac();
+                if (inset.x >= 0f) TopPad = Mathf.Max(TopPad, inset.x * CanvasH);
+                if (inset.y >= 0f) BottomPad = Mathf.Max(BottomPad, inset.y * CanvasH);
 
-            if (TopPad < 24f) TopPad = 24f;
-            if (BottomPad < 16f) BottomPad = 16f;
+                bool tall = (h / w) > 1.95f;
+                if (TopPad < (tall ? 96f : 24f)) TopPad = tall ? 96f : 24f;
+                if (BottomPad < (tall ? 54f : 16f)) BottomPad = tall ? 54f : 16f;
 
-            float capsule = WxBridge.CapsuleBottomFrac();
-            if (capsule > 0f) TopPad = Mathf.Max(TopPad, capsule * CanvasH + 12f);
+                float capsule = WxBridge.CapsuleBottomFrac();
+                if (capsule > 0f) TopPad = Mathf.Max(TopPad, capsule * CanvasH + 12f);
+            }
         }
 
         public static void ApplySafeArea(RectTransform safe)

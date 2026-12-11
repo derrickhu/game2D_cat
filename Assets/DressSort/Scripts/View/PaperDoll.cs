@@ -4,9 +4,10 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 角色展示。所有换装同一规则：翅膀 → 后发 → 衣服 → 头/前发。
-    /// 各层顶边对齐同一张基准画布。正好 1084 高时铺满槽位；
-    /// 脚超出基准时画布更高，多出来的部分从槽底伸出去。
+    /// 角色展示壳：
+    /// - 3D 模式统一路由至全局唯一 HeroStageSingleton（Home / DressUp / Showcase 共用 1 份 1024² RT，VRAM 直降 60%+）；
+    /// - 若 3D 资产缺失则自动优雅回退 2D 分层立绘；
+    /// - 宿主销毁（如关闭穿搭大片弹窗）时自动安全剥离共享舞台，绝不误毁全局人偶。
     /// </summary>
     public class PaperDoll : MonoBehaviour
     {
@@ -16,32 +17,37 @@ namespace DressSort
         [SerializeField] Image head;
         [SerializeField] WingMotes motes;
 
-        /// <summary>PoC 开关：默认启用真 3D Q 版纸娃娃舞台；若缺少 3D 资产自动平滑回退 2D。</summary>
+        /// <summary>启用真 3D Q 版黏土人舞台；缺少 3D 资产时自动回退 2D。</summary>
         public static bool Use3D = true;
-        PaperDoll3DStage stage3D;
+
+        ScreenId ownerScreen = ScreenId.Home;
+        bool alignToWorldPlinth = true;
         ItemDef lastDress;
         ItemDef lastWing;
         ItemDef lastHair;
 
-        // 翼根贴在肩背。立绘肩线大约在画布从上往下 36% 的地方。
         const float WingRootFromTop = 0.36f;
-        // 翅膀比立绘画布再宽一圈，左右露出肩膀。高度跟着每张图自己的比例走。
         const float WingWidthOverSlot = 1.18f;
-        // 对齐画布的基准高度。更长的裙子只在下面多出一截，不能把整个人缩进这个高度里。
         const float CanonH = 1084f;
 
-        public static PaperDoll Create(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size)
+        public static PaperDoll Create(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size,
+            ScreenId screen = ScreenId.DressUp, bool alignToPlinth = false)
         {
             RectTransform root = UiKit.Rect(parent, "PaperDoll", anchor, offset, size);
             var doll = root.gameObject.AddComponent<PaperDoll>();
+            doll.ownerScreen = screen;
+            doll.alignToWorldPlinth = alignToPlinth;
             doll.BuildLayers(size);
             return doll;
         }
 
-        public static PaperDoll CreateFill(RectTransform parent)
+        public static PaperDoll CreateFill(RectTransform parent, ScreenId screen = ScreenId.Home,
+            bool alignToPlinth = true)
         {
             RectTransform root = UiKit.Stretch(parent, "PaperDoll");
             var doll = root.gameObject.AddComponent<PaperDoll>();
+            doll.ownerScreen = screen;
+            doll.alignToWorldPlinth = alignToPlinth;
             Vector2 size = parent.rect.size;
             if (size.x < 8f)
                 size = new Vector2(640f, 804f);
@@ -62,15 +68,10 @@ namespace DressSort
 
             if (Use3D && PaperDoll3DStage.CanCreate())
             {
-                stage3D = PaperDoll3DStage.Attach((RectTransform)transform);
-                if (stage3D != null && stage3D.IsReady)
-                {
-                    if (wings != null) wings.enabled = false;
-                    if (hairBack != null) hairBack.enabled = false;
-                    if (body != null) body.enabled = false;
-                    if (head != null) head.enabled = false;
-                    motes.transform.SetAsLastSibling();
-                }
+                if (wings != null) wings.enabled = false;
+                if (hairBack != null) hairBack.enabled = false;
+                if (body != null) body.enabled = false;
+                if (head != null) head.enabled = false;
             }
         }
 
@@ -94,26 +95,28 @@ namespace DressSort
             lastWing = wingItem;
             lastHair = hair;
 
-            if (Use3D && stage3D != null && stage3D.IsReady)
+            if (Use3D && PaperDoll3DStage.CanCreate())
             {
-                stage3D.gameObject.SetActive(true);
-                stage3D.Show(dress, wingItem, hair);
-                if (wings != null) wings.enabled = false;
-                if (hairBack != null) hairBack.enabled = false;
-                if (body != null) body.enabled = false;
-                if (head != null) head.enabled = false;
-                if (motes != null)
+                HeroStageSingleton hero = HeroStageSingleton.Ensure();
+                PaperDoll3DStage stage = hero.AttachHost((RectTransform)transform, ownerScreen, alignToWorldPlinth);
+                if (stage != null && stage.IsReady)
                 {
-                    var parent = (RectTransform)transform;
-                    float slotH = parent.rect.height > 8f ? parent.rect.height : 778f;
-                    motes.SetArea(new Vector2(0f, slotH * 0.08f), slotH * 0.72f, slotH * 0.45f);
-                    motes.Play(wingItem);
-                    motes.transform.SetAsLastSibling();
+                    hero.ShowOutfit(dress, wingItem, hair);
+                    if (wings != null) wings.enabled = false;
+                    if (hairBack != null) hairBack.enabled = false;
+                    if (body != null) body.enabled = false;
+                    if (head != null) head.enabled = false;
+                    if (motes != null)
+                    {
+                        var parent = (RectTransform)transform;
+                        float slotH = parent.rect.height > 8f ? parent.rect.height : 778f;
+                        motes.SetArea(new Vector2(0f, slotH * 0.08f), slotH * 0.72f, slotH * 0.45f);
+                        motes.Play(wingItem);
+                        motes.transform.SetAsLastSibling();
+                    }
+                    return;
                 }
-                return;
             }
-
-            if (stage3D != null) stage3D.gameObject.SetActive(false);
 
             bool headless = dress != null && dress.layeredWithHair;
             LayoutWings(wingItem);
@@ -133,7 +136,6 @@ namespace DressSort
             }
         }
 
-        // 翼根在贴图里的位置（从上往下）。三对轮廓不一样，根不在同一高度。
         static float RootInSprite(string id)
         {
             if (id == "wing_aqua") return 0.40f;
@@ -199,11 +201,6 @@ namespace DressSort
             CdnAssets.Bind(image, key, () => LayoutArt(image));
         }
 
-        /// <summary>
-        /// 画布宽按 864 对齐槽宽。包里的立绘是缩小的，高清图更大，两边比例相同，
-        /// 所以不能拿当前贴图像素高度去除 1084，否则高清一到人就突然变大。
-        /// 脚超出基准时画布更高，多出来的部分从槽底伸出去。
-        /// </summary>
         void LayoutArt(Image image)
         {
             if (image == null) return;
@@ -230,9 +227,9 @@ namespace DressSort
 
         public void Pop()
         {
-            if (Use3D && stage3D != null && stage3D.IsReady)
+            if (Use3D && HeroStageSingleton.Instance != null && HeroStageSingleton.Instance.IsReady)
             {
-                stage3D.PlayTwirlAndSmile();
+                HeroStageSingleton.Instance.PlayTwirlAndSmile();
                 return;
             }
             StopAllCoroutines();
@@ -241,13 +238,12 @@ namespace DressSort
 
         public void SetYaw3D(float deg)
         {
-            if (stage3D != null) stage3D.SetYaw(deg);
+            if (HeroStageSingleton.Instance != null)
+                HeroStageSingleton.Instance.SetYaw(deg);
         }
 
         public void RefreshMode()
         {
-            if (Use3D && stage3D == null && PaperDoll3DStage.CanCreate())
-                stage3D = PaperDoll3DStage.Attach((RectTransform)transform);
             Show(lastDress, lastWing, lastHair);
         }
 
@@ -265,6 +261,12 @@ namespace DressSort
                 yield return null;
             }
             rect.localScale = Vector3.one;
+        }
+
+        void OnDestroy()
+        {
+            if (HeroStageSingleton.Instance != null)
+                HeroStageSingleton.Instance.DetachIfOwner(transform);
         }
     }
 }

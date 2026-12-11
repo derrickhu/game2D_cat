@@ -44,4 +44,10 @@ npm-debug.log*
 /tmp/
 /Tools/ai3d/inputs_wave1_raw/
 /Tools/ai3d/out_hy3d/
-/Tools/ai3d/__pycache__/
+**/__pycache__/
+/Tools/ai3d/p0_concepts/raw/
+/Tools/ai3d/p0_concepts/cutout/
+/Tools/ai3d/p0_concepts/sheet_p0_*.png
+/Tools/ai3d/p0_concepts/cutout_qa.png
+/Tools/ui3d/raw_sheets/
+/Tools/ui3d/qa_contact_*.png

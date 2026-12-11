@@ -23,19 +23,12 @@ namespace DressSort
 
         protected override void Build()
         {
-            GameObject prefab = Resources.Load<GameObject>("Prefabs/HomeScreen");
-            if (prefab != null)
-            {
-                hud = Instantiate(prefab, root).GetComponent<HomeHud>();
-            }
-            else
-            {
-                hud = HomeHud.Assemble(root, app.Database);
-            }
+            // Phase 0 全 3D 休闲 UI：直接走 HomeHud.Assemble 构建最新 3D 透明 HUD（跳过旧版 2D HomeScreen.prefab）
+            hud = HomeHud.Assemble(root, app.Database);
 
             if (hud == null)
             {
-                Debug.LogError("[一裙又一裙] 首页预制没有 HomeHud");
+                Debug.LogError("[一裙又一裙] 首页创建 HomeHud 失败");
                 return;
             }
 
@@ -47,10 +40,14 @@ namespace DressSort
                 hud.BindStage(frame);
 
             if (hud.dollSlot != null)
-                doll = PaperDoll.CreateFill(hud.dollSlot);
+            {
+                doll = PaperDoll.CreateFill(hud.dollSlot, ScreenId.Home, true);
+            }
             else
+            {
                 doll = PaperDoll.Create(root, new Vector2(0.5f, 0.5f), Vector2.zero,
-                    new Vector2(640f, 780f));
+                    new Vector2(640f, 780f), ScreenId.Home, true);
+            }
         }
 
         public void RefreshGm()
@@ -61,11 +58,16 @@ namespace DressSort
         public override void OnShow()
         {
             RefreshGm();
+            if (app != null && app.HeroStage != null)
+                app.HeroStage.SetRoomSkin(app.Wardrobe.EquippedBg);
             if (doll != null)
                 doll.Show(app.Wardrobe.EquippedDress, app.Wardrobe.EquippedWings,
                     app.Wardrobe.EquippedHair);
             if (hud != null)
+            {
                 hud.SetEnergy(app.Wardrobe.RecoverEnergy(), WardrobeService.MaxEnergy);
+                hud.SetStars(app.Wardrobe.Stars);
+            }
             if (hud != null && hud.progressLabel != null)
                 hud.progressLabel.text = $"已解锁 {app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
             if (hud != null)

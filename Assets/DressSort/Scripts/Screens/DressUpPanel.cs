@@ -57,11 +57,15 @@ namespace DressSort
             if (hud.topBar != null)
                 hud.topBar.SetParent(root, false);
 
+            // Phase 0 全 3D 精品屋：隐藏旧 2D 幕布，透出与首页共享的真 3D 精品屋平滑推镜！
+            if (hud.backdrop != null)
+                hud.backdrop.gameObject.SetActive(false);
+
             hud.EnsureTopExtras(app.Database);
             Sfx.BindClick(hud.stageButton, OpenStageModal);
             Sfx.BindClick(hud.showcaseButton, OpenShowcaseModal);
 
-            doll = PaperDoll.CreateFill(hud.dollSlot);
+            doll = PaperDoll.CreateFill(hud.dollSlot, ScreenId.DressUp, true);
             hud.dollSlot.SetAsLastSibling();
             hud.Wire(OnBack, OnSaveOrJump, SwitchTo, OnPick);
             EnsureResetButton();
@@ -115,8 +119,10 @@ namespace DressSort
                 : "秀台";
             if (hud.stageLabel != null)
                 hud.stageLabel.text = "舞台·" + bgName;
-            if (hud.backdrop != null && app.Database.ActiveBg != null)
-                hud.backdrop.sprite = app.Database.ActiveBg;
+            if (hud.backdrop != null)
+                hud.backdrop.gameObject.SetActive(false);
+            if (app != null && app.HeroStage != null)
+                app.HeroStage.SetRoomSkin(bgIdx);
             hud.SetShowcaseBadge(app.Wardrobe.ShareReady);
             UpdateSaveButton();
         }
@@ -543,7 +549,8 @@ namespace DressSort
                 ? activeBgSprite.rect.width / activeBgSprite.rect.height
                 : 9f / 16f;
 
-            PaperDoll shotDoll = PaperDoll.Create(photo, new Vector2(0.5f, 0f), new Vector2(0f, 336f), new Vector2(476f, 595f));
+            PaperDoll shotDoll = PaperDoll.Create(photo, new Vector2(0.5f, 0f), new Vector2(0f, 336f),
+                new Vector2(476f, 595f), ScreenId.DressUp, false);
             shotDoll.Show(app.Wardrobe.EquippedDress, app.Wardrobe.EquippedWings, app.Wardrobe.EquippedHair);
 
             Sprite tagSprite = app.Database.rewardPlate != null ? app.Database.rewardPlate : app.Database.dressupBtnCream;
@@ -609,8 +616,13 @@ namespace DressSort
             }
             if (showcaseModal != null)
             {
+                // 销毁大片弹窗前先将全局唯一人偶剥离并归位到试衣间舞台！
+                if (HeroStageSingleton.Instance != null)
+                    HeroStageSingleton.Instance.DetachIfOwner(showcaseModal.transform);
                 UiKit.Discard(showcaseModal.transform);
                 showcaseModal = null;
+                if (gameObject.activeInHierarchy && doll != null)
+                    Redraw();
             }
             shareBusy = false;
         }

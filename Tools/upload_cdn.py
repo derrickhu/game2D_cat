@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""校验并增量同步《一裙又一裙》微信小游戏 CDN 资源（立绘/长音频 CdnManifest + 首包资源包）。
+"""校验并增量同步《一裙又一裙》微信小游戏 CDN 资源（立绘/长音频 CdnManifest + ArtPacks AssetBundles + 首包资源包）。
+
+强门禁（Fail-Closed）：
+- 严格校验 `wechat-minigame/minigame/wx-game-kit/config.json` 中解压后 `launch.data.fileSize < 96 MiB`
+  （微信 `readCompressedFile` 单次 Native Buffer 硬上限为 100 MiB = 104,857,600 B），超限立即非零退出熔断！
+- 单一共享 CDN 前缀 `dresssort/StreamingAssets/`，同时承载首包 `*.data.bin.br`、旧立绘/BGM 与 `ArtPacks/*.bundle`。
 
 用法：
-    python3 Tools/upload_cdn.py --dry-run   # 增量预检（只读比对云端 COS）
-    python3 Tools/upload_cdn.py             # 执行增量上传并校验公网可读
+    python3 Tools/upload_cdn.py --dry-run   # 增量预检（只读比对云端 COS + 96 MiB 门禁校验）
+    python3 Tools/upload_cdn.py             # 执行增量上传并校验公网 HTTP 200 可读
 """
 
 from __future__ import annotations
@@ -26,9 +31,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_CS = ROOT / "Assets/DressSort/Scripts/Platform/CdnManifest.cs"
 CDN_OUT = ROOT / "Library/CdnOut/StreamingAssets"
+ARTPACKS_DIR = CDN_OUT / "ArtPacks"
 WX_KIT_CONFIG = ROOT / "wechat-minigame/minigame/wx-game-kit/config.json"
 WX_GAME_JS = ROOT / "wechat-minigame/minigame/game.js"
 WEBGL_DIR = ROOT / "wechat-minigame/webgl"
+WEBGL_RAW_DATA = WEBGL_DIR / "Build/webgl.data"
+
+# 微信 readCompressedFile 单次 Native Buffer 硬上限 100 MiB (104,857,600 B)，保留 4 MiB 安全缓冲熔断线
+MAX_DATA_FILE_SIZE_BYTES = 96 * 1024 * 1024  # 100,663,296 B
 
 AUTH = Path.home() / ".config/.cloudbase/auth.json"
 ENV_ID = "rosa-env-d7grf78r5dbd37323"
@@ -150,7 +160,14 @@ def sign_cos(secret_id: str, secret_key: str, method: str, uri: str, headers: di
     )
 
 
-def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, content_type: str | None = None):
+def cos_request(
+    method: str,
+    key: str,
+    cred: dict,
+    body: bytes | None = None,
+    content_type: str | None = None,
+    cache_control: str | None = None,
+):
     host = f"{BUCKET}.cos.{REGION}.myqcloud.com"
     uri = "/" + urllib.parse.quote(key, safe="/")
     headers = {"host": host}
@@ -159,6 +176,8 @@ def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, co
     if body is not None:
         headers["content-length"] = str(len(body))
         headers["content-type"] = content_type or "application/octet-stream"
+    if cache_control:
+        headers["cache-control"] = cache_control
     auth = sign_cos(cred["tmpSecretId"], cred["tmpSecretKey"], method, uri, headers)
     req_headers = {
         "Host": host,
@@ -169,6 +188,8 @@ def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, co
     if body is not None:
         req_headers["Content-Length"] = headers["content-length"]
         req_headers["Content-Type"] = headers["content-type"]
+    if cache_control:
+        req_headers["Cache-Control"] = cache_control
     req = urllib.request.Request(f"https://{host}{uri}", data=body, headers=req_headers, method=method)
     try:
         with open_url(req, timeout=120) as resp:
@@ -178,9 +199,52 @@ def cos_request(method: str, key: str, cred: dict, body: bytes | None = None, co
         return err.code, err.read().decode(errors="replace")
 
 
+def check_data_size_gate() -> tuple[bool, int | None, str]:
+    """Fail-closed 校验解压后 launch.data.fileSize < 96 MiB (100,663,296 B)。"""
+    if WX_KIT_CONFIG.is_file():
+        try:
+            cfg = json.loads(WX_KIT_CONFIG.read_text(encoding="utf-8"))
+            file_size = cfg.get("launch", {}).get("data", {}).get("fileSize")
+            if not isinstance(file_size, int) or file_size <= 0:
+                return False, None, f"无法解析 {WX_KIT_CONFIG} 中的 launch.data.fileSize（fail-closed 拦截）"
+        except Exception as exc:
+            return False, None, f"读取 {WX_KIT_CONFIG} 失败: {exc}（fail-closed 拦截）"
+        if file_size >= MAX_DATA_FILE_SIZE_BYTES:
+            mib = file_size / (1024 * 1024)
+            return (
+                False,
+                file_size,
+                f"launch.data.fileSize = {file_size:,} B ({mib:.2f} MiB) >= 96.00 MiB ({MAX_DATA_FILE_SIZE_BYTES:,} B)！"
+                "微信 readCompressedFile 硬上限 100 MiB，继续上传必在真机报 native buffer exceed size limit！",
+            )
+        return True, file_size, "wx-game-kit/config.json"
+
+    if WEBGL_RAW_DATA.is_file():
+        file_size = WEBGL_RAW_DATA.stat().st_size
+        if file_size >= MAX_DATA_FILE_SIZE_BYTES:
+            mib = file_size / (1024 * 1024)
+            return (
+                False,
+                file_size,
+                f"webgl.data = {file_size:,} B ({mib:.2f} MiB) >= 96.00 MiB ({MAX_DATA_FILE_SIZE_BYTES:,} B)！",
+            )
+        return True, file_size, "webgl/Build/webgl.data"
+
+    return True, None, "no-export"
+
+
 def parse_manifest_rels() -> list[str]:
     text = MANIFEST_CS.read_text(encoding="utf-8")
     return [m.group(2) for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', text)]
+
+
+def collect_local_artpacks() -> tuple[list[Path], Path | None]:
+    """扫描 Library/CdnOut/StreamingAssets/ArtPacks/ 下的 *.bundle 和 ArtPackManifest.json。"""
+    if not ARTPACKS_DIR.is_dir():
+        return [], None
+    bundles = sorted(p for p in ARTPACKS_DIR.glob("*.bundle") if p.is_file())
+    manifest = ARTPACKS_DIR / "ArtPackManifest.json"
+    return bundles, (manifest if manifest.is_file() else None)
 
 
 def detect_wx_cdn_bundle() -> Path | None:
@@ -212,14 +276,35 @@ def detect_wx_cdn_bundle() -> Path | None:
     return None
 
 
+def verify_public_prefix(rel: str, expected_prefix: bytes) -> bool:
+    req = urllib.request.Request(PUBLIC_BASE + rel, method="GET")
+    req.add_header("Range", f"bytes=0-{max(0, len(expected_prefix) - 1)}")
+    with open_url(req, timeout=30) as resp:
+        got = resp.read(len(expected_prefix))
+    return got == expected_prefix
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true", help="仅预检云端缺失或大小不一致的文件")
+    ap.add_argument("--dry-run", action="store_true", help="仅预检云端缺失或大小不一致的文件，并执行 96 MiB 门禁校验")
     args = ap.parse_args()
+
+    # 1. Fail-Closed 96 MiB 首包解压体积门禁（无论 dry-run 还是正式上传均强制执行）
+    gate_ok, data_size, gate_info = check_data_size_gate()
+    if not gate_ok:
+        print(f"!! [FATAL 96MiB 门禁拦截] {gate_info}", file=sys.stderr)
+        print("!! 请先将大型头模/高定裙贴图/章节场景拆入 Assets/DressSort/ArtPacks/ 走 CDN，再重新导出。", file=sys.stderr)
+        return 2
+    if data_size is not None:
+        mib = data_size / (1024 * 1024)
+        spare = (MAX_DATA_FILE_SIZE_BYTES - data_size) / (1024 * 1024)
+        print(f"[首包门禁 PASS] {gate_info}: launch.data.fileSize = {data_size:,} B ({mib:.2f} MiB / 96.00 MiB，安全余量 {spare:.2f} MiB)")
+    else:
+        print("[首包门禁] 尚未生成 wechat-minigame 导出目录，导出后将自动校验 < 96 MiB")
 
     cred = load_auth()
     rels = parse_manifest_rels()
-    print(f"[CDN 预检] CdnManifest 条目数: {len(rels)} (远端前缀: {COS_PREFIX})")
+    print(f"[CDN 预检] CdnManifest 条目数: {len(rels)} (共享远端前缀: {COS_PREFIX})")
 
     missing_manifest: list[str] = []
 
@@ -234,6 +319,39 @@ def main() -> int:
             if code != 200:
                 missing_manifest.append(rel)
 
+    # 2. 检查 ArtPacks/*.bundle + ArtPackManifest.json（共享前缀下 ArtPacks/）
+    artpack_bundles, artpack_manifest = collect_local_artpacks()
+    missing_artpacks: list[Path] = []
+    manifest_dirty = False
+    if artpack_bundles or artpack_manifest is not None:
+        print(f"[CDN 预检] 本地 ArtPacks: {len(artpack_bundles)} 个 .bundle" + (" + ArtPackManifest.json" if artpack_manifest else ""))
+
+        def check_artpack(path: Path) -> tuple[Path, bool]:
+            rel = f"ArtPacks/{path.name}"
+            code, headers = cos_request("HEAD", COS_PREFIX + rel, cred)
+            remote_size = int(headers.get("Content-Length", "0")) if code == 200 else -1
+            return path, (code == 200 and remote_size == path.stat().st_size)
+
+        if artpack_bundles:
+            with ThreadPoolExecutor(max_workers=12) as pool:
+                for p, ok in pool.map(check_artpack, artpack_bundles):
+                    if not ok:
+                        missing_artpacks.append(p)
+                        print(f"[CDN 预检] ArtPack 待上传: ArtPacks/{p.name} ({p.stat().st_size / 1024:.1f} KB)")
+
+        if artpack_manifest is not None:
+            local_md5 = hashlib.md5(artpack_manifest.read_bytes()).hexdigest()
+            code, headers = cos_request("HEAD", COS_PREFIX + "ArtPacks/ArtPackManifest.json", cred)
+            remote_etag = (headers.get("ETag", "") if code == 200 else "").strip('"').lower()
+            if code != 200 or remote_etag != local_md5:
+                manifest_dirty = True
+                print(f"[CDN 预检] ArtPackManifest.json 待更新 (local md5={local_md5[:8]})")
+            else:
+                print(f"[CDN 预检] ArtPackManifest.json 已同步 (md5={local_md5[:8]})")
+    else:
+        print("[CDN 预检] 本地尚无 ArtPacks/*.bundle（Phase 0 首包模式，跳过分包上传）")
+
+    # 3. 检查微信首包 data.bin.br
     bundle = detect_wx_cdn_bundle()
     bundle_remote_names: list[str] = []
     if bundle is not None:
@@ -257,12 +375,22 @@ def main() -> int:
         else:
             print("[CDN 预检] 尚未生成 wechat-minigame 导出目录，打包后将复检首包模式")
 
-    total_pending = len(missing_manifest) + len(missing_bundle_names)
-    print(f"[CDN 预检结果] 在线通过: {len(rels) - len(missing_manifest)}/{len(rels)}，新增/更新待上传: {total_pending}")
+    total_pending = (
+        len(missing_manifest)
+        + len(missing_artpacks)
+        + (1 if manifest_dirty else 0)
+        + len(missing_bundle_names)
+    )
+    print(
+        f"[CDN 预检结果] CdnManifest 通过: {len(rels) - len(missing_manifest)}/{len(rels)}，"
+        f"ArtPacks 待传: {len(missing_artpacks) + (1 if manifest_dirty else 0)}，"
+        f"首包待传: {len(missing_bundle_names)}，总计新增/更新: {total_pending}"
+    )
 
     if args.dry_run or total_pending == 0:
         return 0
 
+    # 4. 上传 CdnManifest 缺失文件
     if missing_manifest:
         if not CDN_OUT.is_dir():
             print("[CDN 同步] 正在生成本地 CdnOut 产物...")
@@ -280,6 +408,46 @@ def main() -> int:
                 return 1
             print(f"[CDN 已上传] {PUBLIC_BASE}{rel} ({len(data) // 1024} KB)")
 
+    # 5. 先传全部 ArtPacks/*.bundle（内容寻址强缓存），全部校验通过后再原子更新 ArtPackManifest.json
+    for p in missing_artpacks:
+        rel = f"ArtPacks/{p.name}"
+        data = p.read_bytes()
+        code, detail = cos_request(
+            "PUT",
+            COS_PREFIX + rel,
+            cred,
+            data,
+            "application/octet-stream",
+            cache_control="public, max-age=31536000, immutable",
+        )
+        if code not in (200, 201):
+            print(f"!! ArtPack 上传失败 ({rel}): {code} {str(detail)[:160]}", file=sys.stderr)
+            return 1
+        if not verify_public_prefix(rel, data[:16]):
+            print(f"!! ArtPack 公网字节校验不一致 ({rel})", file=sys.stderr)
+            return 1
+        print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rel} ({len(data) / 1024:.1f} KB)")
+
+    if manifest_dirty and artpack_manifest is not None:
+        rel = "ArtPacks/ArtPackManifest.json"
+        data = artpack_manifest.read_bytes()
+        code, detail = cos_request(
+            "PUT",
+            COS_PREFIX + rel,
+            cred,
+            data,
+            "application/json; charset=utf-8",
+            cache_control="no-cache",
+        )
+        if code not in (200, 201):
+            print(f"!! ArtPackManifest.json 上传失败: {code} {str(detail)[:160]}", file=sys.stderr)
+            return 1
+        if not verify_public_prefix(rel, data[:16]):
+            print("!! ArtPackManifest.json 公网字节校验不一致", file=sys.stderr)
+            return 1
+        print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rel} ({len(data)} B)")
+
+    # 6. 上传微信首包 data.bin.br
     if missing_bundle_names and bundle is not None:
         data = bundle.read_bytes()
         for rname in missing_bundle_names:
@@ -288,11 +456,7 @@ def main() -> int:
             if code not in (200, 201):
                 print(f"!! 首包上传失败 ({rname}): {code} {str(detail)[:160]}", file=sys.stderr)
                 return 1
-            req = urllib.request.Request(PUBLIC_BASE + rname, method="GET")
-            req.add_header("Range", "bytes=0-15")
-            with open_url(req, timeout=30) as resp:
-                got = resp.read(16)
-            if got != data[:16]:
+            if not verify_public_prefix(rname, data[:16]):
                 print(f"!! 公网首包字节校验不一致 ({rname})", file=sys.stderr)
                 return 1
             print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rname}")

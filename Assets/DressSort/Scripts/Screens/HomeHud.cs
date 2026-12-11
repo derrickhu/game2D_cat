@@ -7,7 +7,11 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 首页预制：顶部状态、左右功能钮、立绘槽、底部主按钮。
+    /// Phase 0 全 3D 休闲首页 HUD：
+    /// 纯透明前景叠于 3D 精品屋舞台之上（零不透明 2D 幕布）；
+    /// 顶栏严格避让微信右上胶囊（720x1280 与 1170x2532 双分辨率右侧留空 >=32%）；
+    /// 左右 3+3 无框 3D 精雕悬浮大图标；底部黄金拇指区超大呼吸薄荷翡翠主 CTA + 玫瑰粉装扮 CTA + 收集进度胶囊。
+    /// 完整保留 HomePanel 所需的全部公开字段与方法签名。
     /// </summary>
     public class HomeHud : MonoBehaviour
     {
@@ -28,24 +32,47 @@ namespace DressSort
         public Text shareLabel;
         public HomeSideEntry[] sideButtons;
 
-        static readonly string[] LeftIds = { "circle", "rank", "checkin" };
-        static readonly string[] LeftNames = { "游戏圈", "排行榜", "签到" };
+        // Phase 0 3D Casual HUD 扩展引用
+        public Button profileButton;
+        public Image starRibbon;
+        public Image progressPill;
+        public Image toastPill;
+
+        static readonly string[] LeftIds = { "rank", "checkin", "circle" };
+        static readonly string[] LeftNames = { "排行榜", "签到", "游戏圈" };
+        static readonly string[] LeftIconKeys =
+        {
+            Ui3DKits.Keys.IcoRank, Ui3DKits.Keys.IcoCheckin, Ui3DKits.Keys.IcoClub
+        };
+
         static readonly string[] RightIds = { "workshop", "quest", "event" };
         static readonly string[] RightNames = { "工坊", "任务", "活动" };
-        // 图标 168，缎带垂到中心下方约 120。间距 268 时，上一条缎带和下一个圆钮之间留出大约 60。
-        static readonly float[] SideYs = { 390f, 122f, -146f };
-        static readonly Color CaptionInk = Palette.Ink;
-        static readonly Color TagInk = new Color32(0x4A, 0x26, 0x2C, 0xFF);
+        static readonly string[] RightIconKeys =
+        {
+            Ui3DKits.Keys.IcoWorkshop, Ui3DKits.Keys.IcoQuest, Ui3DKits.Keys.IcoEvent
+        };
+
+        // 左右 3+3 无框大图标纵向排布（104px 图标 + 26px 字 + 充足呼吸留白）
+        static readonly float[] SideYs = { 320f, 128f, -64f };
+
+        const float WingOffsetX = 84f;
+        const float WingIconSize = 104f;
+        const float TopRowY = -62f;
         const float StagePodiumY = 0.258f;
         const float DollHeightFrac = 0.42f;
         const float PortraitAspect = 864f / 1084f;
         const float StageAspect = 1080f / 1920f;
 
+        bool builtUi3D;
+        App cachedApp;
+        Image energyPlate;
+        Image starIcon;
+
         public static HomeHud Assemble(RectTransform parent, GameDatabase db)
         {
             var go = new GameObject("HomeScreen", typeof(RectTransform), typeof(HomeHud));
             go.transform.SetParent(parent, false);
-            Stretch((RectTransform)go.transform);
+            Ui3DKits.Stretch((RectTransform)go.transform);
             var hud = go.GetComponent<HomeHud>();
             hud.BuildChildren(db);
             return hud;
@@ -53,248 +80,226 @@ namespace DressSort
 
         void BuildChildren(GameDatabase db)
         {
-            EnsureEnergyBar(db);
+            builtUi3D = true;
 
-            dollSlot = UiKit.Rect(transform, "DollSlot", new Vector2(0.5f, 1f),
-                new Vector2(0f, -780f), new Vector2(640f, 780f));
+            // 透明立绘槽（Mode A 同步 Option B RT 贴合 3D 圆台；Mode B 直渲时完全透明无遮挡）
+            dollSlot = UiKit.Rect(transform, "DollSlot", new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero);
+            ConfigureDefaultDollSlot();
 
-            var sides = new List<HomeSideEntry>();
+            BuildTopBar(db);
+            BuildWingIcons(db);
+            BuildBottomThumbZone(db);
+            BuildToast();
+            EnsureGmButton();
+        }
+
+        void ConfigureDefaultDollSlot()
+        {
+            if (dollSlot == null) return;
+            dollSlot.pivot = new Vector2(0.5f, 0f);
+            dollSlot.anchorMin = new Vector2(0.14f, 0.25f);
+            dollSlot.anchorMax = new Vector2(0.86f, 0.77f);
+            dollSlot.offsetMin = Vector2.zero;
+            dollSlot.offsetMax = Vector2.zero;
+            dollSlot.anchoredPosition = Vector2.zero;
+        }
+
+        void BuildTopBar(GameDatabase db)
+        {
+            // 全部顶栏元素严格约束在 x ∈ [24, 728] 内（右侧 352px = 32.6% 绝对避让微信右上胶囊）
+            RectTransform profileRect = UiKit.Rect(transform, "ProfileBadge", new Vector2(0f, 1f),
+                new Vector2(68f, TopRowY), new Vector2(86f, 86f));
+            var profileImg = profileRect.gameObject.AddComponent<Image>();
+            profileImg.raycastTarget = true;
+            Ui3DKits.ApplySprite(profileImg, Ui3DKits.Keys.IcoProfile, new Vector2(86f, 86f),
+                null, preserveAspect: true);
+            Ui3DKits.AddSoftShadow(profileImg, new Vector2(0f, -4f));
+            profileButton = profileRect.gameObject.AddComponent<Button>();
+            profileButton.targetGraphic = profileImg;
+            profileButton.transition = Selectable.Transition.None;
+            Ui3DPressSquish.Attach(profileButton, 0.93f);
+
+            // 糖果体力胶囊（x ∈ [126, 374]）+ 翡翠绿 "+" 按钮（x ∈ [377, 439]）
+            Sprite legacyEnergyIcon = db != null ? db.iconHomeEnergy : null;
+            Sprite legacyPill = db != null ? db.btnGameSteps : null;
+            energyPlate = Ui3DKits.MakeHudPill(transform, "EnergyPill", new Vector2(0f, 1f),
+                new Vector2(250f, TopRowY), new Vector2(248f, 66f),
+                Ui3DKits.Keys.IcoEnergy, "5/5", Ui3DKits.T2,
+                out energyLabel, out energyIcon, Ui3DKits.CreamLight,
+                Ui3DKits.Keys.PillHud, legacyPill, legacyEnergyIcon);
+
+            Sprite legacyPlus = db != null && db.adBtn != null ? db.adBtn : (db != null ? db.craftBtnMint : null);
+            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", Ui3DKits.Keys.BtnEmerald, "+",
+                new Vector2(0f, 1f), new Vector2(408f, TopRowY), new Vector2(62f, 62f),
+                Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.92f, legacyFallback: legacyPlus);
+
+            // 星数收集丝带胶囊（x ∈ [460, 728]，右缘距屏右留足 352px 给微信胶囊）
+            Sprite legacyStar = db != null ? db.iconStar : null;
+            starRibbon = Ui3DKits.MakeHudPill(transform, "StarRibbon", new Vector2(0f, 1f),
+                new Vector2(594f, TopRowY), new Vector2(268f, 66f),
+                Ui3DKits.Keys.IcoStar, "0", Ui3DKits.T2,
+                out starLabel, out starIcon, Ui3DKits.AmberWarn,
+                Ui3DKits.Keys.PillHud, legacyPill, legacyStar);
+        }
+
+        void BuildWingIcons(GameDatabase db)
+        {
+            var sides = new List<HomeSideEntry>(6);
             for (int i = 0; i < 3; i++)
             {
-                sides.Add(MakeSide(LeftIds[i], LeftNames[i], SpriteOf(db, LeftIds[i]),
-                    new Vector2(0f, 0.5f), new Vector2(88f, SideYs[i])));
-                sides.Add(MakeSide(RightIds[i], RightNames[i], SpriteOf(db, RightIds[i]),
-                    new Vector2(1f, 0.5f), new Vector2(-88f, SideYs[i])));
-            }
+                sides.Add(MakeWingEntry(LeftIds[i], LeftNames[i], LeftIconKeys[i],
+                    LegacySideSprite(db, LeftIds[i]),
+                    new Vector2(0f, 0.5f), new Vector2(WingOffsetX, SideYs[i])));
 
+                sides.Add(MakeWingEntry(RightIds[i], RightNames[i], RightIconKeys[i],
+                    LegacySideSprite(db, RightIds[i]),
+                    new Vector2(1f, 0.5f), new Vector2(-WingOffsetX, SideYs[i])));
+            }
             sideButtons = sides.ToArray();
-
-            startButton = MakeCta("开始游戏", db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal),
-                new Vector2(0.5f, 0f), new Vector2(0f, 300f), new Vector2(520f, 134f), 44);
-            dressButton = MakeCta("装扮", db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink),
-                new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(380f, 139f), 36);
-
-            progressLabel = UiKit.Label(transform, "Progress", "", new Vector2(0.5f, 0f),
-                new Vector2(0f, 36f), new Vector2(360f, 32f), 24, Palette.Ink);
-
-            wipeButton = UiKit.Button(transform, "重置", new Vector2(1f, 0f),
-                new Vector2(-88f, 56f), new Vector2(140f, 56f), Chip.White, 24, () => { });
-            gmButton = UiKit.Button(transform, "GM", new Vector2(0f, 0f),
-                new Vector2(88f, 56f), new Vector2(140f, 56f), Chip.White, 24, () => { });
-
-            toastLabel = UiKit.Label(transform, "Toast", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -420f), new Vector2(620f, 64f), 32, Palette.RoseDark);
-            toastLabel.gameObject.SetActive(false);
         }
 
-        public void ApplyChromeLayout()
+        HomeSideEntry MakeWingEntry(string id, string caption, string iconKey, Sprite legacyFallback,
+            Vector2 anchor, Vector2 offset)
         {
-            Transform title = transform.Find("Title");
-            if (title != null)
-                title.gameObject.SetActive(false);
-
-            EnsureEnergyBar(UiKit.Skin);
-            EnsureShare(UiKit.Skin);
-
-            Place(startButton != null ? startButton.transform as RectTransform : null,
-                new Vector2(0.5f, 0f), new Vector2(0f, 300f), new Vector2(520f, 134f));
-            Place(dressButton != null ? dressButton.transform as RectTransform : null,
-                new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(380f, 139f));
-            SetCtaAspect(startButton);
-            SetCtaAspect(dressButton);
-            // 图标占左侧，字放在右侧空面上，并略微上移，躲开底部的深色底边。
-            StyleCtaLabel(startButton, 0.16f);
-            StyleCtaLabel(dressButton, 0.14f);
-            EnsureGmButton();
-            if (sideButtons == null) return;
-            for (int i = 0; i < sideButtons.Length; i++)
-            {
-                HomeSideEntry entry = sideButtons[i];
-                if (entry == null || entry.button == null) continue;
-                bool left = entry.id == "circle" || entry.id == "rank" || entry.id == "checkin";
-                int row = entry.id == "circle" || entry.id == "workshop" ? 0
-                    : entry.id == "rank" || entry.id == "quest" ? 1 : 2;
-                var group = entry.button.transform as RectTransform;
-                Place(group, left ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f),
-                    new Vector2(left ? 88f : -88f, SideYs[row]), new Vector2(168f, 168f));
-                if (entry.icon != null)
-                    Place(entry.icon.rectTransform, new Vector2(0.5f, 0.5f),
-                        Vector2.zero, new Vector2(168f, 168f));
-                OverlaySideLabel(entry);
-            }
-        }
-
-        static void StyleCtaLabel(Button button, float shift)
-        {
-            if (button == null) return;
-            var label = button.GetComponentInChildren<Text>();
-            if (label == null) return;
-            var host = (RectTransform)button.transform;
-            float w = host.sizeDelta.x;
-            float h = host.sizeDelta.y;
-            var rect = label.rectTransform;
-            rect.anchoredPosition = new Vector2(w * shift, h * 0.05f);
-            rect.sizeDelta = new Vector2(w * 0.56f, h * 0.6f);
-            label.color = TagInk;
-            label.fontStyle = FontStyle.Normal;
-            label.alignment = TextAnchor.MiddleCenter;
-            var shadow = label.GetComponent<Shadow>();
-            if (shadow == null)
-                shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.enabled = false;
-        }
-
-        static void SetCtaAspect(Button button)
-        {
-            if (button == null) return;
-            var image = button.GetComponent<Image>();
-            if (image != null)
-                image.preserveAspect = true;
-        }
-
-        void OverlaySideLabel(HomeSideEntry entry)
-        {
-            if (entry == null || entry.button == null || entry.label == null) return;
-            Sprite tagSprite = LabelOf(UiKit.Skin, entry.id);
-            Transform tagT = entry.button.transform.Find("Tag");
-            if (tagSprite != null)
-            {
-                Image tag = tagT != null ? tagT.GetComponent<Image>() : null;
-                if (tag == null)
-                {
-                    tag = UiKit.Icon(entry.button.transform, "Tag", tagSprite, new Vector2(0.5f, 0.5f),
-                        Vector2.zero, Vector2.one);
-                    tag.raycastTarget = false;
-                }
-                tag.sprite = tagSprite;
-                tag.preserveAspect = true;
-                tag.gameObject.SetActive(true);
-                tag.transform.SetAsLastSibling();
-                Place(tag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -82f), new Vector2(156f, 64f));
-                entry.label.transform.SetParent(tag.transform, false);
-                Place(entry.label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(156f, 52f));
-                entry.label.text = entry.Caption;
-                entry.label.gameObject.SetActive(true);
-                StyleSideLabel(entry.label);
-                entry.label.fontSize = 28;
-                entry.label.color = TagInk;
-                Transform labelHost = entry.button.transform.Find("Plate");
-                if (labelHost != null)
-                    labelHost.gameObject.SetActive(false);
-                return;
-            }
-            if (tagT != null) tagT.gameObject.SetActive(false);
-            Transform plateT = entry.button.transform.Find("Plate");
-            if (plateT != null)
-            {
-                plateT.gameObject.SetActive(true);
-                var plateImg = plateT.GetComponent<Image>();
-                if (plateImg != null)
-                {
-                    plateImg.enabled = false;
-                    plateImg.raycastTarget = false;
-                }
-                Place((RectTransform)plateT, new Vector2(0.5f, 0f),
-                    new Vector2(0f, -36f), new Vector2(168f, 36f));
-                Place(entry.label.rectTransform, new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(168f, 36f));
-            }
-            else
-            {
-                Place(entry.label.rectTransform, new Vector2(0.5f, 0f),
-                    new Vector2(0f, -36f), new Vector2(168f, 36f));
-            }
-            StyleSideLabel(entry.label);
-        }
-
-        static void StyleSideLabel(Text label)
-        {
-            if (label == null) return;
-            label.fontSize = 26;
-            // 字体文件已经是 700 字重，再开 Bold 会错位叠一层，边缘发虚。
-            label.fontStyle = FontStyle.Normal;
-            label.color = CaptionInk;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            label.verticalOverflow = VerticalWrapMode.Overflow;
-            label.resizeTextForBestFit = false;
-            var outline = label.GetComponent<Outline>();
-            if (outline != null)
-                outline.enabled = false;
-            var shadow = label.GetComponent<Shadow>();
-            if (shadow != null)
-                shadow.enabled = false;
-        }
-
-        static void Place(RectTransform rect, Vector2 anchor, Vector2 offset, Vector2 size)
-        {
-            if (rect == null) return;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = offset;
-            rect.sizeDelta = size;
-        }
-
-        HomeSideEntry MakeSide(string id, string caption, Sprite sprite, Vector2 anchor, Vector2 offset)
-        {
-            RectTransform rect = UiKit.Rect(transform, "Side_" + id, anchor, offset, new Vector2(168f, 168f));
-            Image icon = UiKit.Icon(rect, "Icon", sprite, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(168f, 168f));
-            icon.raycastTarget = true;
-
-            Text label = UiKit.Label(rect, "Label", caption, new Vector2(0.5f, 0f),
-                new Vector2(0f, -36f), new Vector2(168f, 36f), 26, CaptionInk);
-            StyleSideLabel(label);
-
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = icon;
-            button.transition = Selectable.Transition.None;
+            Button btn = Ui3DKits.MakeFloatingIconButton(transform, "Side_" + id, iconKey, caption,
+                anchor, offset, out Image icon, out Text label, WingIconSize, Ui3DKits.T4, legacyFallback);
             return new HomeSideEntry
             {
                 id = id,
                 caption = caption,
-                button = button,
+                button = btn,
                 icon = icon,
                 label = label,
             };
         }
 
-        Button MakeCta(string caption, Sprite sprite, Vector2 anchor, Vector2 offset, Vector2 size,
-            int fontSize)
+        void BuildBottomThumbZone(GameDatabase db)
         {
-            RectTransform rect = UiKit.Rect(transform, "Cta_" + caption, anchor, offset, size);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = sprite != null ? sprite : UiKit.Rounded;
-            image.preserveAspect = true;
-            image.raycastTarget = true;
+            // 黄金拇指区：超大呼吸 3D 薄荷翡翠主 CTA (480x108) + 高光泽玫瑰粉装扮 CTA (296x108)
+            Sprite legacyStart = db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal);
+            startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", Ui3DKits.Keys.BtnMint, "开始第 1 关",
+                new Vector2(0.5f, 0f), new Vector2(-160f, 166f), new Vector2(480f, 108f),
+                40, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
+            if (startButton.GetComponent<Ui3DBreathe>() == null)
+                startButton.gameObject.AddComponent<Ui3DBreathe>();
 
-            UiKit.Label(rect, "Label", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(28f, 1f), new Vector2(size.x * 0.56f, size.y * 0.62f), fontSize, Color.white);
+            Sprite legacyDress = db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink);
+            dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", Ui3DKits.Keys.BtnRose, "装扮",
+                new Vector2(0.5f, 0f), new Vector2(252f, 166f), new Vector2(296f, 108f),
+                36, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyDress);
 
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            var colors = button.colors;
-            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f);
-            colors.fadeDuration = 0.05f;
-            button.colors = colors;
-            return button;
+            // 底部收集进度胶囊（T4 >=26px 硬底线）
+            progressPill = Ui3DKits.MakeCreamCard(transform, "ProgressPill", new Vector2(0.5f, 0f),
+                new Vector2(0f, 68f), new Vector2(384f, 48f), slotStyle: false);
+            progressPill.color = new Color(1f, 0.98f, 0.95f, 0.92f);
+            progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 1f), new Vector2(356f, 40f), Ui3DKits.T4, Ui3DKits.Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+
+            // GM / 重置按钮仅开发态显示，绝不与进度胶囊重叠
+            gmButton = Ui3DKits.MakeJellyButton(transform, "Btn_GM", Ui3DKits.Keys.BtnCocoa, "GM",
+                new Vector2(0f, 0f), new Vector2(80f, 56f), new Vector2(116f, 56f),
+                Ui3DKits.T4, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
+            wipeButton = Ui3DKits.MakeJellyButton(transform, "Btn_Wipe", Ui3DKits.Keys.BtnCocoa, "重置",
+                new Vector2(1f, 0f), new Vector2(-80f, 56f), new Vector2(116f, 56f),
+                Ui3DKits.T4, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
         }
 
+        void BuildToast()
+        {
+            toastPill = Ui3DKits.MakeCreamCard(transform, "ToastPill", new Vector2(0.5f, 0f),
+                new Vector2(0f, 266f), new Vector2(640f, 68f), slotStyle: false);
+            toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(600f, 56f), Ui3DKits.T3, Ui3DKits.Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+            toastPill.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 兼容旧 HomeScreen.prefab 实例化与新 3D Assemble：
+        /// 若检测到旧 2D 预制体结构，自动重建为全 3D 休闲 HUD，彻底杜绝旧 UI 残留。
+        /// </summary>
+        public void ApplyChromeLayout()
+        {
+            if (!builtUi3D)
+            {
+                RebuildFromLegacy(UiKit.Skin);
+                return;
+            }
+
+            HideNamed("Title");
+            HideNamed("Gear");
+            if (gearButton != null)
+                gearButton.gameObject.SetActive(false);
+
+            EnsureShare(UiKit.Skin);
+            RefreshGm();
+            SyncStarsFromApp();
+        }
+
+        void RebuildFromLegacy(GameDatabase db)
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = transform.GetChild(i);
+                UiKit.Discard(child);
+            }
+            dollSlot = null;
+            starLabel = null;
+            energyLabel = null;
+            energyIcon = null;
+            energyFill = null;
+            progressLabel = null;
+            toastLabel = null;
+            startButton = null;
+            dressButton = null;
+            gearButton = null;
+            wipeButton = null;
+            gmButton = null;
+            energyPlus = null;
+            shareButton = null;
+            shareLabel = null;
+            sideButtons = null;
+            profileButton = null;
+            starRibbon = null;
+            progressPill = null;
+            toastPill = null;
+
+            BuildChildren(db);
+        }
+
+        /// <summary>
+        /// 绑定人偶舞台槽位。在 3D 精品屋模式下（frame.Find("Backdrop") 不存在或已禁用）安全保持透明前景槽位，
+        /// 绝不盖任何不透明 2D 幕布。
+        /// </summary>
         public void BindStage(RectTransform frame)
         {
-            if (frame == null || dollSlot == null) return;
+            if (dollSlot == null) return;
+            if (frame == null)
+            {
+                ConfigureDefaultDollSlot();
+                return;
+            }
+
             Transform bgT = frame.Find("Backdrop");
-            if (bgT == null) return;
+            Image bgImg = bgT != null ? bgT.GetComponent<Image>() : null;
+            bool legacy2DBackdropActive = bgT != null && bgT.gameObject.activeSelf && bgImg != null && bgImg.enabled;
+            if (!legacy2DBackdropActive)
+            {
+                if (dollSlot.parent != transform)
+                    dollSlot.SetParent(transform, false);
+                dollSlot.SetAsFirstSibling();
+                ConfigureDefaultDollSlot();
+                return;
+            }
 
             var bg = (RectTransform)bgT;
             bg.anchorMin = new Vector2(0.5f, 0.5f);
             bg.anchorMax = new Vector2(0.5f, 0.5f);
             bg.pivot = new Vector2(0.5f, 0.5f);
             bg.anchoredPosition = Vector2.zero;
-            var image = bg.GetComponent<Image>();
-            if (image != null)
-                image.preserveAspect = false;
+            bgImg.preserveAspect = false;
 
             var fitter = bg.GetComponent<AspectRatioFitter>();
             if (fitter == null)
@@ -311,44 +316,6 @@ namespace DressSort
             dollSlot.offsetMin = Vector2.zero;
             dollSlot.offsetMax = Vector2.zero;
             dollSlot.anchoredPosition = Vector2.zero;
-        }
-
-        static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        static Sprite SpriteOf(GameDatabase db, string id)
-        {
-            if (db == null) return null;
-            switch (id)
-            {
-                case "circle": return db.iconHomeCircle;
-                case "rank": return db.iconHomeRank;
-                case "checkin": return db.iconHomeCheckin;
-                case "workshop": return db.iconHomeWorkshop;
-                case "quest": return db.iconHomeQuest;
-                case "event": return db.iconHomeEvent;
-                default: return null;
-            }
-        }
-
-        static Sprite LabelOf(GameDatabase db, string id)
-        {
-            if (db == null) return null;
-            switch (id)
-            {
-                case "circle": return db.labelHomeCircle;
-                case "rank": return db.labelHomeRank;
-                case "checkin": return db.labelHomeCheckin;
-                case "workshop": return db.labelHomeWorkshop;
-                case "quest": return db.labelHomeQuest;
-                case "event": return db.labelHomeEvent;
-                default: return null;
-            }
         }
 
         public void Wire(UnityAction onStart, UnityAction onDress, UnityAction onEnergyPlus,
@@ -383,135 +350,44 @@ namespace DressSort
             if (wipeButton != null)
                 wipeButton.gameObject.SetActive(show);
             if (gmButton != null)
-            {
                 gmButton.gameObject.SetActive(show);
-                if (!show) return;
-                Place((RectTransform)gmButton.transform, new Vector2(0f, 0f),
-                    new Vector2(88f, 56f), new Vector2(140f, 56f));
-                return;
-            }
-            gmButton = UiKit.Button(transform, "GM", new Vector2(0f, 0f),
-                new Vector2(88f, 56f), new Vector2(140f, 56f), Chip.White, 24, () => { });
-            gmButton.gameObject.SetActive(show);
         }
 
         public void SetStartCaption(string caption)
         {
             if (startButton == null) return;
-            var label = startButton.GetComponentInChildren<Text>();
+            Text label = startButton.GetComponentInChildren<Text>();
             if (label == null) return;
-            label.text = caption;
-            label.fontSize = caption != null && caption.Length > 4 ? 36 : 44;
+            string formatted = caption ?? "开始游戏";
+            if (formatted.StartsWith("第", StringComparison.Ordinal) && !formatted.StartsWith("开始", StringComparison.Ordinal))
+                formatted = "开始" + formatted;
+            label.text = formatted;
+            label.fontSize = formatted.Length > 6 ? 34 : (formatted.Length > 4 ? 38 : 42);
         }
 
         public void SetEnergy(int current, int max)
         {
-            EnsureEnergyBar(UiKit.Skin);
             if (energyLabel != null)
                 energyLabel.text = current + "/" + max;
+            SyncStarsFromApp();
         }
 
-        void EnsureEnergyBar(GameDatabase db)
+        public void SetStars(int stars)
         {
-            HideNamed("Star");
-            HideNamed("StarCount");
-            HideNamed("Gear");
-            HideNamed("EnergyTrack");
-            HideNamed("EnergyTrackBack");
-            if (gearButton != null)
-                gearButton.gameObject.SetActive(false);
             if (starLabel != null)
-                starLabel.gameObject.SetActive(false);
-            if (energyFill != null)
-                energyFill.gameObject.SetActive(false);
-
-            Sprite sprite = EnergySprite(db);
-            if (energyIcon == null)
-            {
-                Transform existing = transform.Find("EnergyIcon");
-                energyIcon = existing != null ? existing.GetComponent<Image>() : null;
-            }
-            if (energyIcon == null)
-                energyIcon = UiKit.Icon(transform, "EnergyIcon", sprite, new Vector2(0f, 1f),
-                    new Vector2(72f, -72f), new Vector2(64f, 64f));
-            if (sprite != null)
-                energyIcon.sprite = sprite;
-            energyIcon.type = Image.Type.Simple;
-            energyIcon.preserveAspect = true;
-            energyIcon.color = Color.white;
-            energyIcon.raycastTarget = false;
-            energyIcon.gameObject.SetActive(true);
-            Place(energyIcon.rectTransform, new Vector2(0f, 1f),
-                new Vector2(72f, -72f), new Vector2(64f, 64f));
-
-            Image plate = EnsureEnergyCountPlate(db);
-            Place(plate.rectTransform, new Vector2(0f, 1f),
-                new Vector2(182f, -72f), new Vector2(146f, 54f));
-
-            if (energyLabel == null)
-            {
-                Transform labelT = transform.Find("Energy");
-                if (labelT == null && energyIcon != null)
-                    labelT = energyIcon.transform.Find("Energy");
-                if (labelT == null)
-                    labelT = plate.transform.Find("Energy");
-                energyLabel = labelT != null ? labelT.GetComponent<Text>() : null;
-            }
-            if (energyLabel == null)
-                energyLabel = UiKit.Label(plate.transform, "Energy", "5/5", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 2f), new Vector2(132f, 44f), 32, Color.white);
-            energyLabel.transform.SetParent(plate.transform, false);
-            energyLabel.fontSize = 32;
-            energyLabel.color = Color.white;
-            energyLabel.alignment = TextAnchor.MiddleCenter;
-            var outline = energyLabel.GetComponent<Outline>();
-            if (outline != null)
-                outline.enabled = false;
-            Place(energyLabel.rectTransform, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(132f, 44f));
-
-            if (energyPlus == null)
-            {
-                Transform plusT = transform.Find("EnergyPlus");
-                if (plusT != null)
-                    energyPlus = plusT.GetComponent<Button>();
-            }
-            Sprite plusSprite = db != null && db.adBtn != null ? db.adBtn
-                : (db != null ? db.craftBtnMint : null);
-            if (energyPlus == null)
-            {
-                Image face = UiKit.Slice(transform, "EnergyPlus", plusSprite, new Vector2(0f, 1f),
-                    new Vector2(292f, -72f), new Vector2(58f, 52f), Color.white);
-                face.raycastTarget = true;
-                Text plusTxt = UiKit.Label(face.transform, "Label", "+", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 3f), new Vector2(48f, 44f), 34, TagInk);
-                plusTxt.fontStyle = FontStyle.Bold;
-                energyPlus = face.gameObject.AddComponent<Button>();
-                energyPlus.targetGraphic = face;
-                energyPlus.transition = Selectable.Transition.None;
-            }
-            else
-            {
-                Image plusImg = energyPlus.GetComponent<Image>();
-                if (plusImg != null && plusSprite != null)
-                {
-                    plusImg.color = Color.white;
-                    UiKit.FitPill(plusImg, plusSprite, 52f);
-                }
-                Text plusTxt = energyPlus.GetComponentInChildren<Text>();
-                if (plusTxt != null)
-                {
-                    plusTxt.color = TagInk;
-                    plusTxt.fontStyle = FontStyle.Bold;
-                    plusTxt.rectTransform.anchoredPosition = new Vector2(0f, 3f);
-                }
-            }
-            energyPlus.gameObject.SetActive(true);
-            Place(energyPlus.transform as RectTransform, new Vector2(0f, 1f),
-                new Vector2(292f, -72f), new Vector2(58f, 52f));
+                starLabel.text = Mathf.Max(0, stars).ToString();
         }
 
-        /// <summary>分享领道具先关掉。预制里如果还留着这颗按钮，直接藏掉。</summary>
+        void SyncStarsFromApp()
+        {
+            if (starLabel == null) return;
+            if (cachedApp == null)
+                cachedApp = GetComponentInParent<App>();
+            if (cachedApp != null && cachedApp.Wardrobe != null)
+                starLabel.text = cachedApp.Wardrobe.Stars.ToString();
+        }
+
+        /// <summary>分享领道具暂关；如旧预制残留该按钮直接隐藏。</summary>
         public void EnsureShare(GameDatabase db)
         {
             if (shareButton == null)
@@ -524,37 +400,37 @@ namespace DressSort
                 shareButton.gameObject.SetActive(false);
         }
 
-        Image EnsureEnergyCountPlate(GameDatabase db)
+        public void SetSideBadge(string id, bool showDot, string countText = null)
         {
-            Transform plateT = transform.Find("EnergyCountPlate");
-            Image plate = plateT != null ? plateT.GetComponent<Image>() : null;
-            Sprite chipSprite = db != null
-                ? (db.btnGameSteps != null ? db.btnGameSteps : db.dressupTabTrack)
-                : (UiKit.Skin != null ? UiKit.Skin.btnGameSteps : null);
-            if (plate == null)
-                plate = UiKit.Slice(transform, "EnergyCountPlate", chipSprite, new Vector2(0f, 1f),
-                    new Vector2(182f, -72f), new Vector2(146f, 54f), Color.white);
-            if (chipSprite != null)
+            if (sideButtons == null) return;
+            for (int i = 0; i < sideButtons.Length; i++)
             {
-                plate.color = Color.white;
-                UiKit.FitPill(plate, chipSprite, 54f);
+                HomeSideEntry entry = sideButtons[i];
+                if (entry == null || entry.id != id || entry.button == null) continue;
+                Ui3DKits.ApplyBadge(entry.button.transform, showDot, countText, new Vector2(44f, 46f));
+            }
+        }
+
+        public void SetDressBadge(bool showDot)
+        {
+            if (dressButton == null) return;
+            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(126f, 40f));
+        }
+
+        public void ShowToast(string message)
+        {
+            if (toastLabel == null) return;
+            bool show = !string.IsNullOrEmpty(message);
+            toastLabel.text = message ?? "";
+            if (toastPill != null)
+            {
+                toastPill.gameObject.SetActive(show);
+                if (show) toastPill.transform.SetAsLastSibling();
             }
             else
             {
-                plate.sprite = UiKit.SoftRect;
-                plate.type = Image.Type.Sliced;
-                plate.color = Palette.Ink;
+                toastLabel.gameObject.SetActive(show);
             }
-            plate.raycastTarget = false;
-            plate.gameObject.SetActive(true);
-            return plate;
-        }
-
-        static Sprite EnergySprite(GameDatabase db)
-        {
-            if (db != null && db.iconHomeEnergy != null)
-                return db.iconHomeEnergy;
-            return UiKit.Skin != null ? UiKit.Skin.iconHomeEnergy : null;
         }
 
         void HideNamed(string child)
@@ -564,104 +440,19 @@ namespace DressSort
                 found.gameObject.SetActive(false);
         }
 
-        public void SetSideBadge(string id, bool showDot, string countText = null)
+        static Sprite LegacySideSprite(GameDatabase db, string id)
         {
-            if (sideButtons == null) return;
-            for (int i = 0; i < sideButtons.Length; i++)
+            if (db == null) return null;
+            switch (id)
             {
-                HomeSideEntry entry = sideButtons[i];
-                if (entry == null || entry.id != id || entry.button == null) continue;
-                ApplyBadge(entry.button.transform, showDot, countText, new Vector2(58f, 58f));
+                case "circle": return db.iconHomeCircle;
+                case "rank": return db.iconHomeRank;
+                case "checkin": return db.iconHomeCheckin;
+                case "workshop": return db.iconHomeWorkshop;
+                case "quest": return db.iconHomeQuest;
+                case "event": return db.iconHomeEvent;
+                default: return null;
             }
-        }
-
-        public void SetDressBadge(bool showDot)
-        {
-            if (dressButton == null) return;
-            ApplyBadge(dressButton.transform, showDot, null, new Vector2(158f, 46f));
-        }
-
-        static void ApplyBadge(Transform host, bool showDot, string countText, Vector2 pos)
-        {
-            if (host == null) return;
-            Transform found = host.Find("RedDot");
-            bool visible = showDot || !string.IsNullOrEmpty(countText);
-            if (!visible)
-            {
-                if (found != null) found.gameObject.SetActive(false);
-                return;
-            }
-            Image dot = found != null ? found.GetComponent<Image>() : null;
-            Text txt;
-            if (dot == null)
-            {
-                dot = UiKit.Icon(host, "RedDot", null, new Vector2(0.5f, 0.5f),
-                    pos, new Vector2(40f, 40f));
-                dot.raycastTarget = false;
-                txt = UiKit.Label(dot.transform, "Count", "", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 3f), new Vector2(76f, 34f), 21, Color.white);
-                txt.fontStyle = FontStyle.Bold;
-                txt.raycastTarget = false;
-                var sh = txt.gameObject.AddComponent<Shadow>();
-                sh.effectColor = new Color(0.28f, 0.08f, 0.14f, 0.75f);
-                sh.effectDistance = new Vector2(0f, -2f);
-            }
-            else
-            {
-                txt = dot.transform.Find("Count")?.GetComponent<Text>();
-            }
-            bool hasText = !string.IsNullOrEmpty(countText);
-            Sprite pillSprite = UiKit.Skin != null ? UiKit.Skin.dressupSave : null;
-            Sprite dotSprite = UiKit.Skin != null ? UiKit.Skin.homeRedDot : null;
-            dot.rectTransform.anchoredPosition = pos;
-            if (hasText)
-            {
-                Vector2 sz = new Vector2(78f, 42f);
-                dot.rectTransform.sizeDelta = sz;
-                dot.preserveAspect = false;
-                if (pillSprite != null)
-                {
-                    dot.color = Color.white;
-                    UiKit.FitPill(dot, pillSprite, sz.y);
-                }
-                else
-                {
-                    dot.sprite = UiKit.Rounded;
-                    dot.type = Image.Type.Sliced;
-                    dot.color = new Color32(0xFF, 0x3B, 0x5C, 0xFF);
-                }
-            }
-            else
-            {
-                dot.rectTransform.sizeDelta = new Vector2(40f, 40f);
-                if (dotSprite != null)
-                {
-                    dot.sprite = dotSprite;
-                    dot.type = Image.Type.Simple;
-                    dot.preserveAspect = true;
-                    dot.color = Color.white;
-                }
-                else
-                {
-                    dot.sprite = UiKit.Circle;
-                    dot.type = Image.Type.Simple;
-                    dot.color = new Color32(0xFF, 0x3B, 0x5C, 0xFF);
-                }
-            }
-            if (txt != null)
-            {
-                txt.gameObject.SetActive(hasText);
-                if (hasText) txt.text = countText;
-            }
-            dot.gameObject.SetActive(true);
-            dot.transform.SetAsLastSibling();
-        }
-
-        public void ShowToast(string message)
-        {
-            if (toastLabel == null) return;
-            toastLabel.text = message;
-            toastLabel.gameObject.SetActive(!string.IsNullOrEmpty(message));
         }
     }
 

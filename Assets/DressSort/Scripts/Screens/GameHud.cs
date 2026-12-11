@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -5,8 +7,12 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 关卡页预制：底图、横杆、衣架、顶栏、底部花边托盘和三个道具按钮、暂停面板都在这里摆好。
-    /// 换关只换底图或衣架图。
+    /// Phase 0 全 3D 局内关卡 HUD：
+    /// - 极简通透顶栏（左 84px 暂停钮、第 N 关皇冠胶囊、步数宝石胶囊 + <=5 步琥珀脉动与滑出翡翠 +5步视频胶囊，严格避让微信右上胶囊）；
+    /// - 屏幕中景 100% 透明开放，让 3D 精品衣柜架、3D 挂裙与 3D 柔光展示圆台无遮挡呈现；
+    /// - 底部高光泽 3D 糖果道具坞（交换 / 撤回 / 随机），严格遵守「有库存深梅红计数章（0 视频标）vs 0 库存翡翠绿底座 + 白金播放标」二元状态；
+    /// - 右下 3D 黄铜临时挂钩立架下方配备清爽非遮挡 3D 标签胶囊（免费解锁 / 点此暂存 / 点此取回 / 点此互换）。
+    /// 完整保留 GamePanel / BoardView 所需的公开字段与方法签名。
     /// </summary>
     public class GameHud : MonoBehaviour
     {
@@ -16,13 +22,16 @@ namespace DressSort
         public const float HangerHeight = 104f;
         public const float RodClearance = 40f;
 
-        const float TrayTop = 330f;
-        const float ToolSize = 196f;
-        const float ToolY = 134f;
+        const float TopRowY = -62f;
+        const float DockY = 152f;
+        const float ToolSize = 184f;
+        const float ToolSpreadX = 258f;
 
-        static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        static readonly Color TextShade = new Color(0.29f, 0.08f, 0.14f, 0.7f);
+        static readonly Color Cocoa = Ui3DKits.Cocoa;
+        static readonly Color StepsWarnInk = Ui3DKits.AmberWarn;
+        static readonly Color StepsWarnPlateTint = new Color32(0xFF, 0xCC, 0x7A, 0xFF);
 
+        // ------------------------------------------------------------ 公开字段（向后兼容 GamePanel / BoardView）
         public Image backdrop;
         public Image rod;
         public RectTransform topBar;
@@ -68,14 +77,42 @@ namespace DressSort
         public Image hookHanger;
         public Image hookAdPill;
         public Text hookCaption;
+
+        // Phase 0 3D HUD 扩展引用
+        public bool Use3DBoardChrome = true;
+        public Image levelPill;
+        public Image toastPill;
+
+        Image swapFace;
+        Image shuffleFace;
+        Image undoFace;
+        Text swapCaption;
+        Text shuffleCaption;
+        Image swapBadgeBg;
+        Image shuffleBadgeBg;
         Image swapAdMark;
         Image shuffleAdMark;
+        Image hookAdIcon;
+        Image hookStandIcon;
+        Image stepsIcon;
+        Image levelCrownIcon;
+        Color stepsPlateRestColor = Color.white;
+        Text failTitle;
+        Text failBody;
+
+        bool swapArmed;
+        int lastSwapCount = 1;
+        int lastShuffleCount = 1;
+        int lastSteps = -1;
+        Coroutine stepsAdPulse;
+        Coroutine toastRoutine;
+        Coroutine stepsRoutine;
 
         public static GameHud Assemble(RectTransform parent, GameDatabase db)
         {
             var go = new GameObject("GameScreen", typeof(RectTransform), typeof(GameHud));
             go.transform.SetParent(parent, false);
-            Stretch((RectTransform)go.transform);
+            Ui3DKits.Stretch((RectTransform)go.transform);
             var hud = go.GetComponent<GameHud>();
             hud.BuildChildren(db);
             return hud;
@@ -83,15 +120,19 @@ namespace DressSort
 
         void BuildChildren(GameDatabase db)
         {
+            // 保留字段防止旧引用 NRE，但 3D 模式下默认关闭 2D 不透明幕布/横杆/2D 衣架，100% 透出 3D 精品衣柜
             backdrop = UiKit.Backdrop(transform, db != null ? db.BoardBgFor(1) : null);
             backdrop.preserveAspect = false;
             backdrop.raycastTarget = false;
+            backdrop.enabled = !Use3DBoardChrome;
+            backdrop.gameObject.SetActive(!Use3DBoardChrome);
 
             rod = UiKit.Icon(transform, "Rod", db != null ? db.gameRod : null, new Vector2(0.5f, 1f),
                 new Vector2(0f, -RodFromTop + 4f), new Vector2(1010f, 84f));
             rod.preserveAspect = false;
             rod.raycastTarget = false;
-            rod.enabled = rod.sprite != null;
+            rod.enabled = !Use3DBoardChrome && rod.sprite != null;
+            rod.gameObject.SetActive(!Use3DBoardChrome);
 
             boardRoot = UiKit.Stretch(transform, "Board");
 
@@ -102,31 +143,58 @@ namespace DressSort
                 hangers[i] = UiKit.Icon(boardRoot, "Hanger_" + i, hangerSprite,
                     new Vector2(0.5f, 1f), Vector2.zero, new Vector2(HangerWidth, HangerHeight));
                 hangers[i].rectTransform.pivot = new Vector2(0.5f, 1f);
+                hangers[i].gameObject.SetActive(false);
             }
-            LayoutHangers(5);
 
             laneSolved = db != null ? db.boardLaneSolved : null;
             checkSolved = db != null ? db.boardCheckSolved : null;
             sparkleSprite = db != null ? db.rewardSparkle : null;
-            parcelSprite = db != null ? db.gameParcel : null;
-            coverSprite = db != null ? db.gameDustCover : null;
-            tagSprite = db != null ? db.gameCoverTag : null;
             BindMechanics(db);
 
-            BuildTray(db);
+            BuildBoosterDock(db);
 
+            // 透明锚点：中下 3D 手持裙展示圆台 + 右下 3D 黄铜临时挂钩立架
             holdSlot = UiKit.Rect(boardRoot, "Hold", new Vector2(0.5f, 0f),
-                new Vector2(-42f, TrayTop + 176f), new Vector2(260f, 260f));
+                new Vector2(-48f, 376f), new Vector2(240f, 240f));
             EnsureHook(db);
 
-            toastLabel = UiKit.Label(transform, "Toast", "", new Vector2(0.5f, 0f),
-                new Vector2(0f, TrayTop + 356f), new Vector2(960f, 56f), 30, Cocoa);
-            var glow = toastLabel.gameObject.AddComponent<Outline>();
-            glow.effectColor = new Color(1f, 0.98f, 0.93f, 0.9f);
-            glow.effectDistance = new Vector2(2f, -2f);
-
             BuildTopBar(db);
+            BuildToast();
             BuildPause(db);
+            Set3DBoardChrome(Use3DBoardChrome);
+        }
+
+        /// <summary>切换 3D 透明前景（true）或兼容旧 2D 棋盘壳（false）。默认 true。</summary>
+        public void Set3DBoardChrome(bool on)
+        {
+            Use3DBoardChrome = on;
+            if (backdrop != null)
+            {
+                backdrop.enabled = !on;
+                backdrop.gameObject.SetActive(!on);
+            }
+            if (rod != null)
+            {
+                rod.enabled = !on && rod.sprite != null;
+                rod.gameObject.SetActive(!on);
+            }
+            if (on && hangers != null)
+            {
+                for (int i = 0; i < hangers.Length; i++)
+                {
+                    if (hangers[i] != null)
+                        hangers[i].gameObject.SetActive(false);
+                }
+            }
+            if (tray != null)
+            {
+                tray.enabled = !on;
+                tray.raycastTarget = !on;
+            }
+            if (hookFace != null)
+                hookFace.color = on ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            if (hookHanger != null)
+                hookHanger.gameObject.SetActive(!on);
         }
 
         public void BindMechanics(GameDatabase db)
@@ -141,85 +209,60 @@ namespace DressSort
             bubbleSprite = db.gameBubble;
         }
 
-        void BuildTray(GameDatabase db)
-        {
-            tray = UiKit.Icon(transform, "Tray", db != null ? db.dressupPanel : null, new Vector2(0.5f, 0f),
-                Vector2.zero, new Vector2(0f, 860f));
-            var rect = tray.rectTransform;
-            rect.anchorMin = new Vector2(0f, 0f);
-            rect.anchorMax = new Vector2(1f, 0f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, TrayTop);
-            rect.sizeDelta = new Vector2(0f, 860f);
-            tray.preserveAspect = false;
-            tray.raycastTarget = true;
-
-            swapButton = Tool("交换", db != null ? db.btnGameSwap : null, -330f, db, out swapCount);
-            undoButton = Tool("撤回", db != null ? db.btnGameUndo : null, 0f, db, out _);
-            shuffleButton = Tool("随机", db != null ? db.btnGameShuffle : null, 330f, db, out shuffleCount);
-        }
-
-        /// <summary>方形道具键：图标在上半，字压在底部可可色条上，右上角挂剩余次数。</summary>
-        Button Tool(string name, Sprite sprite, float x, GameDatabase db, out Text count)
-        {
-            Image face = UiKit.Icon(transform, "Btn_" + name, sprite, new Vector2(0.5f, 0f),
-                new Vector2(x, ToolY), new Vector2(ToolSize, ToolSize));
-            face.preserveAspect = true;
-            Text label = Label(face.transform, name, new Vector2(0f, -ToolSize * 0.355f),
-                new Vector2(ToolSize, 56f), 36, Color.white);
-            Shade(label);
-
-            count = null;
-            if (name != "撤回")
-            {
-                Image badge = UiKit.Icon(face.transform, "Badge", db != null ? db.gameBadge : null,
-                    new Vector2(0.5f, 0.5f), new Vector2(ToolSize * 0.42f, ToolSize * 0.42f), new Vector2(66f, 66f));
-                badge.preserveAspect = true;
-                badge.raycastTarget = false;
-                if (badge.sprite == null)
-                {
-                    badge.sprite = UiKit.Circle;
-                    badge.color = Cocoa;
-                }
-                count = Label(badge.transform, "0", new Vector2(0f, 1f), new Vector2(66f, 60f), 32, Color.white);
-            }
-            return MakeHit(face);
-        }
+        // ------------------------------------------------------------ 顶部极简通透栏（绝对避让微信胶囊）
 
         void BuildTopBar(GameDatabase db)
         {
             topBar = UiKit.Stretch(transform, "TopBar");
 
-            gear = UiKit.Icon(topBar, "Gear",
-                db != null && db.btnGameGear != null ? db.btnGameGear : db != null ? db.iconGear : null,
-                new Vector2(0f, 1f), new Vector2(36f + 48f, -24f - 50f), new Vector2(96f, 104f));
-            gear.preserveAspect = true;
+            // 全部顶栏主元件严格位于 x ∈ [24, 748]（右侧留白 332px = 30.8%，双分辨率 0 撞微信胶囊）
+            // 1. 左侧暂停按钮 84x84px（x ∈ [24, 108]）
+            RectTransform gearRect = UiKit.Rect(topBar, "Gear", new Vector2(0f, 1f),
+                new Vector2(66f, TopRowY), new Vector2(84f, 84f));
+            gear = gearRect.gameObject.AddComponent<Image>();
+            gear.raycastTarget = true;
+            Ui3DKits.ApplySprite(gear, Ui3DKits.Keys.BtnCocoa, new Vector2(84f, 84f),
+                db != null ? db.btnGameGear : null, preserveAspect: false);
+            Image pauseGlyph = UiKit.Icon(gearRect, "PauseIcon",
+                Ui3DKits.GetSprite(Ui3DKits.Keys.IcoPause, false),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(46f, 46f));
+            pauseGlyph.preserveAspect = true;
+            pauseGlyph.raycastTarget = false;
+            pauseGlyph.gameObject.SetActive(pauseGlyph.sprite != null);
             MakeHit(gear);
+            Ui3DPressSquish.Attach(gear, 0.90f);
 
-            levelLabel = UiKit.Label(topBar, "Level", "第1关", new Vector2(0f, 1f),
-                new Vector2(150f + 160f, -24f - 48f), new Vector2(320f, 80f), 48, Cocoa);
-            levelLabel.alignment = TextAnchor.MiddleLeft;
-            var rim = levelLabel.gameObject.AddComponent<Outline>();
-            rim.effectColor = new Color(1f, 0.98f, 0.93f, 1f);
-            rim.effectDistance = new Vector2(3f, -3f);
+            // 2. 中左关卡皇冠胶囊 288x74px（x ∈ [122, 410]）
+            Sprite legacyPill = db != null ? db.btnGameSteps : null;
+            levelPill = Ui3DKits.MakeHudPill(topBar, "LevelPill", new Vector2(0f, 1f),
+                new Vector2(266f, TopRowY), new Vector2(288f, 74f),
+                Ui3DKits.Keys.IcoCrown, "第 1 关", Ui3DKits.T2,
+                out levelLabel, out levelCrownIcon, Ui3DKits.CreamLight,
+                Ui3DKits.Keys.PillHud, legacyPill);
+            levelLabel.resizeTextForBestFit = true;
+            levelLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
+            levelLabel.resizeTextMaxSize = Ui3DKits.T2;
 
-            stepsPlate = Capsule(topBar, "Steps", db != null ? db.btnGameSteps : null, Vector2.zero,
-                new Vector2(300f, 88f));
-            var sr = stepsPlate.rectTransform;
-            sr.anchorMin = sr.anchorMax = new Vector2(1f, 1f);
-            sr.anchoredPosition = new Vector2(-36f - 150f, -24f - 48f);
-            stepsPlate.raycastTarget = false;
-            movesLabel = Label(stepsPlate.transform, "剩余 40 步", new Vector2(0f, 3f), new Vector2(280f, 70f),
-                36, Color.white);
-            clearButton = ClearButton(topBar, db);
+            // 3. 中右步数宝石胶囊 324x74px（x ∈ [424, 748]）
+            stepsPlate = Ui3DKits.MakeHudPill(topBar, "Steps", new Vector2(0f, 1f),
+                new Vector2(586f, TopRowY), new Vector2(324f, 74f),
+                Ui3DKits.Keys.IcoSteps, "剩余 40 步", Ui3DKits.T2,
+                out movesLabel, out stepsIcon, Ui3DKits.CreamLight,
+                Ui3DKits.Keys.PillHud, legacyPill);
+            stepsPlateRestColor = stepsPlate != null ? stepsPlate.color : Color.white;
+            movesLabel.resizeTextForBestFit = true;
+            movesLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
+            movesLabel.resizeTextMaxSize = Ui3DKits.T2;
+
+            clearButton = BuildClearButton(topBar, db);
             EnsureStepsAd(db);
         }
 
-        /// <summary>步数牌右下角。一键通关只给编辑器和开发者工具。</summary>
+        /// <summary>GM 一键通关按钮，摆在右上胶囊正下方（y=-158）且在开发态才亮。</summary>
         public void EnsureClear(GameDatabase db)
         {
             if (clearButton == null)
-                clearButton = ClearButton(topBar != null ? topBar : transform, db);
+                clearButton = BuildClearButton(topBar != null ? topBar : transform, db);
             RefreshGm();
         }
 
@@ -229,165 +272,523 @@ namespace DressSort
                 clearButton.gameObject.SetActive(WxBridge.AllowGm);
         }
 
-        Button ClearButton(Transform parent, GameDatabase db)
+        Button BuildClearButton(Transform parent, GameDatabase db)
         {
-            Image face = Capsule(parent, "ClearNow", db != null ? db.rewardBtn : null,
-                Vector2.zero, new Vector2(220f, 72f));
-            RectTransform rect = face.rectTransform;
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-36f, -132f);
-            Text label = Label(face.transform, "一键通关", new Vector2(0f, 2f), new Vector2(200f, 60f), 32, Color.white);
-            label.fontStyle = FontStyle.Bold;
-            Shade(label);
-            return MakeHit(face);
+            Button btn = Ui3DKits.MakeJellyButton(parent, "ClearNow", Ui3DKits.Keys.BtnGold, "一键通关",
+                new Vector2(1f, 1f), new Vector2(-118f, -158f), new Vector2(196f, 62f),
+                Ui3DKits.T3, Cocoa, outlineText: false, pressedScale: 0.92f,
+                legacyFallback: db != null ? db.rewardBtn : null);
+            return btn;
         }
 
-        /// <summary>步数牌正下方、一键通关左边。剩 5 步以内才亮。</summary>
+        /// <summary>步数胶囊正下方（x=586, y=-146）滑出翡翠绿 +5步视频胶囊，<=5 步才亮。</summary>
         public void EnsureStepsAd(GameDatabase db)
         {
-            if (stepsAdButton != null)
-            {
-                AdButton.Apply(stepsAdButton, db);
-                return;
-            }
+            if (stepsAdButton != null) return;
             Transform parent = topBar != null ? topBar : transform;
             Transform existing = parent.Find("StepsAd");
             if (existing != null)
-                stepsAdButton = existing.GetComponent<Button>();
-            if (stepsAdButton != null)
             {
-                AdButton.Apply(stepsAdButton, db);
-                return;
+                stepsAdButton = existing.GetComponent<Button>();
+                if (stepsAdButton != null) return;
             }
 
-            Image face = Capsule(parent, "StepsAd", AdButton.Face(db), Vector2.zero, new Vector2(292f, 80f));
-            if (face.sprite == null)
-            {
-                face.sprite = UiKit.Rounded;
-                face.type = Image.Type.Sliced;
-                face.color = new Color(1f, 0.72f, 0.18f, 1f);
-            }
-            RectTransform rect = face.rectTransform;
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-36f, -128f);
-            rect.sizeDelta = new Vector2(360f, 76f);
-            Text label = Label(face.transform, "看广告 +5步", new Vector2(0f, 2f), new Vector2(280f, 64f), 30, Color.white);
-            label.fontStyle = FontStyle.Bold;
-            stepsAdButton = MakeHit(face);
-            AdButton.Apply(stepsAdButton, db);
+            stepsAdButton = Ui3DKits.MakeJellyButton(parent, "StepsAd", Ui3DKits.Keys.BtnEmerald, "看视频 +5步",
+                new Vector2(0f, 1f), new Vector2(586f, -146f), new Vector2(324f, 68f),
+                Ui3DKits.T3, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 40f,
+                outlineText: true, pressedScale: 0.93f, legacyFallback: AdButton.Face(db));
             stepsAdButton.gameObject.SetActive(false);
         }
-
-        Coroutine stepsAdPulse;
 
         public void SetStepsAd(bool show)
         {
             if (stepsAdButton == null) return;
             if (stepsAdButton.gameObject.activeSelf == show) return;
             stepsAdButton.gameObject.SetActive(show);
-            if (clearButton != null)
-            {
-                RectTransform clearRect = clearButton.transform as RectTransform;
-                clearRect.anchoredPosition = new Vector2(-36f, show ? -216f : -132f);
-            }
+            UpdateToastY();
             if (stepsAdPulse != null)
                 StopCoroutine(stepsAdPulse);
             stepsAdPulse = null;
-            stepsAdButton.transform.localScale = Vector3.one;
-            stepsAdButton.transform.localRotation = Quaternion.identity;
+            RectTransform rect = stepsAdButton.transform as RectTransform;
+            if (rect != null)
+            {
+                rect.anchoredPosition = new Vector2(586f, -146f);
+                rect.localScale = Vector3.one;
+                rect.localRotation = Quaternion.identity;
+            }
             if (!show || !isActiveAndEnabled) return;
             stepsAdButton.transform.SetAsLastSibling();
-            stepsAdPulse = StartCoroutine(PulseStepsAd());
+            stepsAdPulse = StartCoroutine(SlideAndPulseStepsAd());
         }
 
-        System.Collections.IEnumerator PulseStepsAd()
+        IEnumerator SlideAndPulseStepsAd()
         {
             RectTransform rect = stepsAdButton.transform as RectTransform;
+            // 0.20s 平滑向下滑出
+            float slide = 0f;
+            const float slideDur = 0.20f;
+            while (slide < slideDur && stepsAdButton != null && stepsAdButton.gameObject.activeSelf)
+            {
+                slide += Time.deltaTime;
+                float k = Mathf.Clamp01(slide / slideDur);
+                float ease = 1f - Mathf.Pow(1f - k, 3f);
+                rect.anchoredPosition = new Vector2(586f, Mathf.Lerp(-108f, -146f, ease));
+                yield return null;
+            }
+            if (rect != null)
+                rect.anchoredPosition = new Vector2(586f, -146f);
+
             float t = 0f;
             while (stepsAdButton != null && stepsAdButton.gameObject.activeSelf)
             {
                 t += Time.deltaTime;
-                float beat = 0.5f + 0.5f * Mathf.Sin(t * 6.2f);
-                float s = 1f + beat * 0.1f;
+                float beat = 0.5f + 0.5f * Mathf.Sin(t * 5.8f);
+                float s = 1f + beat * 0.065f;
                 rect.localScale = new Vector3(s, s, 1f);
-                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 3.4f) * 2.4f);
+                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 3.2f) * 1.8f);
                 yield return null;
             }
             stepsAdPulse = null;
         }
 
+        // ------------------------------------------------------------ 底部高光泽 3D 糖果道具坞
+
+        void BuildBoosterDock(GameDatabase db)
+        {
+            // 保留 tray 字段但 3D 模式下透明化，不再用 860px 巨型 2D 底板挡住 3D 地板
+            tray = UiKit.Icon(transform, "Tray", null, new Vector2(0.5f, 0f),
+                new Vector2(0f, DockY), new Vector2(820f, 200f));
+            tray.color = new Color(1f, 1f, 1f, 0f);
+            tray.raycastTarget = false;
+            tray.enabled = false;
+
+            swapButton = BuildBooster("交换", Ui3DKits.Keys.IcoSwap, -ToolSpreadX, true, db,
+                out swapFace, out swapCaption, out swapBadgeBg, out swapCount, out swapAdMark);
+            undoButton = BuildBooster("撤回", Ui3DKits.Keys.IcoUndo, 0f, false, db,
+                out undoFace, out _, out _, out _, out _);
+            shuffleButton = BuildBooster("随机", Ui3DKits.Keys.IcoShuffle, ToolSpreadX, true, db,
+                out shuffleFace, out shuffleCaption, out shuffleBadgeBg, out shuffleCount, out shuffleAdMark);
+        }
+
+        Button BuildBooster(string caption, string iconKey, float x, bool hasStock, GameDatabase db,
+            out Image faceImg, out Text captionLbl, out Image badgeBg, out Text countLbl, out Image adMark)
+        {
+            RectTransform rect = UiKit.Rect(transform, "Btn_" + caption, new Vector2(0.5f, 0f),
+                new Vector2(x, DockY), new Vector2(ToolSize, ToolSize));
+
+            faceImg = rect.gameObject.AddComponent<Image>();
+            faceImg.raycastTarget = true;
+            Ui3DKits.ApplySprite(faceImg, Ui3DKits.Keys.CardSlot, new Vector2(ToolSize, ToolSize),
+                null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0f, -6f));
+
+            Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
+            Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 22f), new Vector2(104f, 104f));
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.gameObject.SetActive(icoSp != null);
+
+            captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -54f), new Vector2(ToolSize - 16f, 44f),
+                Ui3DKits.T3, Cocoa, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+
+            badgeBg = null;
+            countLbl = null;
+            adMark = null;
+            if (hasStock)
+            {
+                RectTransform badgeRect = UiKit.Rect(rect, "Badge", new Vector2(0.5f, 0.5f),
+                    new Vector2(ToolSize * 0.38f, ToolSize * 0.38f), new Vector2(62f, 62f));
+                badgeBg = badgeRect.gameObject.AddComponent<Image>();
+                badgeBg.sprite = UiKit.Circle;
+                badgeBg.color = Ui3DKits.PlumBadge;
+                badgeBg.raycastTarget = false;
+                var badgeOl = badgeBg.gameObject.AddComponent<Outline>();
+                badgeOl.effectColor = Ui3DKits.CreamOutline;
+                badgeOl.effectDistance = new Vector2(2.5f, -2.5f);
+
+                countLbl = Ui3DKits.MakeText(badgeRect, "Count", "2", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 2f), new Vector2(62f, 48f), Ui3DKits.T3, Color.white,
+                    TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+
+                Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
+                adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
+                    new Vector2(ToolSize * 0.36f, ToolSize * 0.36f), new Vector2(58f, 58f));
+                adMark.preserveAspect = true;
+                adMark.raycastTarget = false;
+                adMark.gameObject.SetActive(false);
+            }
+
+            Button btn = MakeHit(faceImg);
+            Ui3DPressSquish.Attach(btn, 0.92f);
+            return btn;
+        }
+
+        /// <summary>
+        /// 严格二元道具态：
+        /// - stock > 0：暖奶油 3D 卡座 + 深梅红计数圆章（0 视频标）；
+        /// - stock == 0：高饱和翡翠绿 3D 底托 + 白金 3D 视频播放徽章（0 数字）。
+        /// </summary>
+        public void SetCounts(int swaps, int shuffles)
+        {
+            lastSwapCount = swaps;
+            lastShuffleCount = shuffles;
+            PaintBoosterState(swapFace, swapCaption, swapBadgeBg, swapCount, swapAdMark, swaps, swapArmed);
+            PaintBoosterState(shuffleFace, shuffleCaption, shuffleBadgeBg, shuffleCount, shuffleAdMark, shuffles, false);
+        }
+
+        static void PaintBoosterState(Image face, Text caption, Image badgeBg, Text countLbl,
+            Image adMark, int count, bool armed)
+        {
+            bool hasStock = count > 0;
+            if (face != null)
+            {
+                string key = armed ? Ui3DKits.Keys.BtnGold
+                    : hasStock ? Ui3DKits.Keys.CardSlot
+                    : Ui3DKits.Keys.BtnEmerald;
+                Ui3DKits.ApplySprite(face, key, new Vector2(ToolSize, ToolSize), null, preserveAspect: false);
+            }
+            if (caption != null)
+            {
+                bool whiteText = !hasStock && !armed;
+                caption.color = whiteText ? Color.white : Cocoa;
+                var ol = caption.GetComponent<Outline>();
+                if (ol != null)
+                    ol.effectColor = whiteText ? Ui3DKits.CocoaOutline : Ui3DKits.CreamOutline;
+            }
+            if (badgeBg != null)
+                badgeBg.gameObject.SetActive(hasStock);
+            if (countLbl != null)
+            {
+                countLbl.gameObject.SetActive(hasStock);
+                if (hasStock) countLbl.text = count.ToString();
+            }
+            if (adMark != null)
+                adMark.gameObject.SetActive(!hasStock);
+        }
+
+        public void SetSwapArmed(bool armed)
+        {
+            swapArmed = armed;
+            if (swapButton == null) return;
+            float rest = armed ? 1.08f : 1f;
+            var squish = swapButton.GetComponent<Ui3DPressSquish>();
+            if (squish != null)
+                squish.RestScale = rest;
+            else
+                swapButton.transform.localScale = Vector3.one * rest;
+            PaintBoosterState(swapFace, swapCaption, swapBadgeBg, swapCount, swapAdMark, lastSwapCount, swapArmed);
+        }
+
+        public void EnsureToolAdBadges(GameDatabase db)
+        {
+            if (swapAdMark != null && swapAdMark.sprite == null)
+                swapAdMark.sprite = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
+            if (shuffleAdMark != null && shuffleAdMark.sprite == null)
+                shuffleAdMark.sprite = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
+        }
+
+        // ------------------------------------------------------------ 右下 3D 黄铜临时挂钩立架非遮挡胶囊
+
+        public void EnsureHook(GameDatabase db)
+        {
+            Transform host = boardRoot != null ? (Transform)boardRoot : transform;
+            if (holdSlot != null)
+                holdSlot.anchoredPosition = new Vector2(-48f, 376f);
+
+            if (hookSlot == null)
+            {
+                Transform existing = host.Find("HookSlot");
+                if (existing != null)
+                    hookSlot = existing as RectTransform;
+            }
+            if (hookSlot == null)
+            {
+                hookSlot = UiKit.Rect(host, "HookSlot", new Vector2(0.5f, 0f),
+                    new Vector2(292f, 364f), new Vector2(210f, 218f));
+            }
+            hookSlot.anchoredPosition = new Vector2(292f, 364f);
+            hookSlot.sizeDelta = new Vector2(210f, 218f);
+
+            if (hookFace == null)
+            {
+                Transform t = hookSlot.Find("Face");
+                hookFace = t != null ? t.GetComponent<Image>() : null;
+                if (hookFace == null)
+                {
+                    hookFace = UiKit.Icon(hookSlot, "Face", null, new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, 6f), new Vector2(204f, 206f));
+                    hookFace.preserveAspect = false;
+                }
+            }
+            hookFace.color = Use3DBoardChrome ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            hookFace.raycastTarget = true;
+
+            if (hookHanger == null)
+            {
+                Transform t = hookSlot.Find("HangerMark");
+                hookHanger = t != null ? t.GetComponent<Image>() : null;
+                if (hookHanger == null)
+                {
+                    Sprite h = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoHook,
+                        db != null ? db.iconHanger : null, out _);
+                    hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
+                        new Vector2(0f, -34f), new Vector2(84f, 64f));
+                    hookHanger.preserveAspect = true;
+                    hookHanger.raycastTarget = false;
+                }
+            }
+            hookHanger.gameObject.SetActive(!Use3DBoardChrome);
+
+            if (hookAdPill == null)
+            {
+                Transform t = hookSlot.Find("CaptionPill");
+                hookAdPill = t != null ? t.GetComponent<Image>() : null;
+                if (hookAdPill == null)
+                {
+                    RectTransform pr = UiKit.Rect(hookSlot, "CaptionPill", new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, -84f), new Vector2(204f, 54f));
+                    hookAdPill = pr.gameObject.AddComponent<Image>();
+                    hookAdPill.raycastTarget = false;
+                    Ui3DKits.ApplySprite(hookAdPill, Ui3DKits.Keys.BtnEmerald, new Vector2(204f, 54f),
+                        AdButton.Face(db), preserveAspect: false);
+
+                    Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
+                    hookAdIcon = UiKit.Icon(pr, "AdMark", playSp, new Vector2(1f, 0.5f),
+                        new Vector2(-26f, 2f), new Vector2(34f, 34f));
+                    hookAdIcon.preserveAspect = true;
+                    hookAdIcon.raycastTarget = false;
+
+                    Sprite hookSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoHook, false);
+                    hookStandIcon = UiKit.Icon(pr, "HookMark", hookSp, new Vector2(0f, 0.5f),
+                        new Vector2(26f, 2f), new Vector2(32f, 32f));
+                    hookStandIcon.preserveAspect = true;
+                    hookStandIcon.raycastTarget = false;
+                    hookStandIcon.gameObject.SetActive(false);
+
+                    hookCaption = Ui3DKits.MakeText(pr, "Text", "免费解锁", new Vector2(0.5f, 0.5f),
+                        new Vector2(-14f, 3f), new Vector2(150f, 44f), Ui3DKits.T4, Color.white,
+                        TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                }
+            }
+
+            if (hookButton == null)
+            {
+                hookButton = hookFace.GetComponent<Button>();
+                if (hookButton == null)
+                    hookButton = MakeHit(hookFace);
+                Ui3DPressSquish.Attach(hookSlot, 0.92f);
+            }
+
+            EnsureToolAdBadges(db);
+        }
+
+        /// <summary>允许 Board3DStage 按 3D 临时挂钩立架实时屏幕投影微调标签胶囊落位。</summary>
+        public void PositionHookLabelAtScreenPoint(Vector2 anchoredPos)
+        {
+            if (hookSlot != null)
+                hookSlot.anchoredPosition = anchoredPos;
+        }
+
+        public void PaintHook(GameDatabase db, bool unlocked, bool hasHookItem, bool handEmpty)
+        {
+            if (hookAdPill == null) return;
+
+            bool showAd = !unlocked;
+            if (hookAdIcon != null)
+                hookAdIcon.gameObject.SetActive(showAd && hookAdIcon.sprite != null);
+            if (hookStandIcon != null)
+                hookStandIcon.gameObject.SetActive(!showAd && hookStandIcon.sprite != null);
+
+            string pillKey = showAd
+                ? Ui3DKits.Keys.BtnEmerald
+                : hasHookItem ? Ui3DKits.Keys.BtnGold : Ui3DKits.Keys.PanelCream;
+            Ui3DKits.ApplySprite(hookAdPill, pillKey, hookAdPill.rectTransform.sizeDelta,
+                showAd ? AdButton.Face(db) : null, preserveAspect: false);
+
+            if (hookCaption != null)
+            {
+                float shiftX = showAd ? -14f : (hookStandIcon != null && hookStandIcon.gameObject.activeSelf ? 12f : 0f);
+                hookCaption.rectTransform.anchoredPosition = new Vector2(shiftX, 3f);
+                hookCaption.color = showAd ? Color.white : Cocoa;
+                var ol = hookCaption.GetComponent<Outline>();
+                if (ol != null)
+                    ol.effectColor = showAd ? Ui3DKits.CocoaOutline : Ui3DKits.CreamOutline;
+                hookCaption.text = !unlocked
+                    ? "免费解锁"
+                    : !hasHookItem
+                        ? "点此暂存"
+                        : handEmpty
+                            ? "点此取回"
+                            : "点此互换";
+            }
+            hookAdPill.transform.SetAsLastSibling();
+        }
+
+        // ------------------------------------------------------------ 顶置轻量提示条
+
+        void BuildToast()
+        {
+            Transform parent = topBar != null ? (Transform)topBar : transform;
+            toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 1f),
+                new Vector2(0f, -148f), new Vector2(820f, 60f), slotStyle: false);
+            toastPill.color = new Color(1f, 0.98f, 0.95f, 0.94f);
+            toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(776f, 48f), Ui3DKits.T3, Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+            toastLabel.resizeTextForBestFit = true;
+            toastLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
+            toastLabel.resizeTextMaxSize = Ui3DKits.T3;
+            toastPill.gameObject.SetActive(false);
+        }
+
+        void UpdateToastY()
+        {
+            if (toastPill == null) return;
+            bool adShown = stepsAdButton != null && stepsAdButton.gameObject.activeSelf;
+            toastPill.rectTransform.anchoredPosition = new Vector2(0f, adShown ? -220f : -148f);
+        }
+
+        /// <summary>轻量化顶置浮条，不压盖 3D 衣柜。</summary>
+        public void ShowToast(string message, bool sticky = false)
+        {
+            if (toastLabel == null) return;
+            if (toastRoutine != null)
+                StopCoroutine(toastRoutine);
+            toastRoutine = null;
+
+            bool hasMsg = !string.IsNullOrEmpty(message);
+            toastLabel.text = message ?? "";
+            if (toastPill != null)
+            {
+                toastPill.gameObject.SetActive(hasMsg);
+                UpdateToastY();
+                Color bg = toastPill.color;
+                bg.a = 0.94f;
+                toastPill.color = bg;
+                toastPill.rectTransform.localScale = Vector3.one;
+            }
+            Color c = toastLabel.color;
+            c.a = 1f;
+            toastLabel.color = c;
+            if (!hasMsg || !isActiveAndEnabled) return;
+            toastRoutine = StartCoroutine(ToastRoutine(sticky));
+        }
+
+        IEnumerator ToastRoutine(bool sticky)
+        {
+            RectTransform target = toastPill != null ? toastPill.rectTransform : toastLabel.rectTransform;
+            float t = 0f;
+            while (t < 0.20f)
+            {
+                t += Time.deltaTime;
+                target.localScale = Vector3.one * Mathf.Max(0.01f, Ease.OutBack(t / 0.20f, 2.2f));
+                yield return null;
+            }
+            target.localScale = Vector3.one;
+            if (sticky)
+            {
+                toastRoutine = null;
+                yield break;
+            }
+            yield return new WaitForSeconds(1.8f);
+            t = 0f;
+            Color tc = toastLabel.color;
+            Color bc = toastPill != null ? toastPill.color : Color.white;
+            while (t < 0.30f)
+            {
+                t += Time.deltaTime;
+                float k = 1f - t / 0.30f;
+                tc.a = k;
+                toastLabel.color = tc;
+                if (toastPill != null)
+                {
+                    bc.a = 0.94f * k;
+                    toastPill.color = bc;
+                }
+                yield return null;
+            }
+            toastLabel.text = "";
+            if (toastPill != null)
+                toastPill.gameObject.SetActive(false);
+            toastRoutine = null;
+        }
+
+        // ------------------------------------------------------------ 暂停与失败 3D 糖果弹窗
+
         void BuildPause(GameDatabase db)
         {
             pauseLayer = UiKit.Stretch(transform, "Pause");
             var dim = pauseLayer.gameObject.AddComponent<Image>();
-            dim.color = new Color(0.16f, 0.07f, 0.1f, 0.55f);
+            dim.color = Ui3DKits.ModalDim;
             dim.raycastTarget = true;
 
-            Image board = UiKit.Icon(pauseLayer, "Board", db != null ? db.gamePauseBoard : null,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(680f, 860f));
-            board.preserveAspect = true;
+            Image board = Ui3DKits.MakeCreamCard(pauseLayer, "Board", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 24f), new Vector2(720f, 760f), slotStyle: false,
+                legacyFallback: db != null ? db.gamePauseBoard : null);
             board.raycastTarget = true;
-            if (board.sprite == null)
-                board.sprite = UiKit.Rounded;
 
-            Text title = Label(board.transform, "暂停一下", new Vector2(0f, 312f), new Vector2(560f, 90f), 50,
-                Color.white);
-            Shade(title);
+            Image ribbon = UiKit.Icon(board.transform, "HeaderRibbon", null, new Vector2(0.5f, 1f),
+                new Vector2(0f, -12f), new Vector2(460f, 100f));
+            Ui3DKits.ApplySprite(ribbon, Ui3DKits.Keys.BtnGold, new Vector2(460f, 100f), null, preserveAspect: false);
+            Ui3DKits.MakeText(ribbon.transform, "Title", "暂停一下", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f), new Vector2(420f, 76f), Ui3DKits.T0, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
 
-            resumeButton = PauseButton(board.transform, "继续", db != null ? db.dressupSave : null, 120f,
-                Color.white);
-            restartButton = PauseButton(board.transform, "重新开始", db != null ? db.dressupTabOn : null, -35f,
-                Cocoa);
-            mapButton = PauseButton(board.transform, "返回首页", db != null ? db.dressupTabTrack : null, -190f,
-                Color.white);
+            resumeButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_继续", Ui3DKits.Keys.BtnMint, "继续",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 124f), new Vector2(460f, 108f),
+                40, Color.white, outlineText: true, pressedScale: 0.94f);
+            restartButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_重新开始", Ui3DKits.Keys.BtnRose, "重新开始",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -22f), new Vector2(460f, 108f),
+                38, Color.white, outlineText: true, pressedScale: 0.94f);
+            mapButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_返回首页", Ui3DKits.Keys.BtnCocoa, "返回首页",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -168f), new Vector2(460f, 104f),
+                36, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
 
             pauseLayer.gameObject.SetActive(false);
             EnsureFail(db);
         }
 
-        /// <summary>步数用完或闹钟响了。铺在棋盘上，不挡右上角的一键通关。</summary>
         public void EnsureFail(GameDatabase db)
         {
-            if (failLayer != null)
-            {
-                Transform oldUndo = failLayer.Find("Board/Btn_撤回一步");
-                if (oldUndo != null)
-                    oldUndo.gameObject.SetActive(false);
-                if (failAdButton != null)
-                    AdButton.Apply(failAdButton, db);
-                return;
-            }
+            if (failLayer != null) return;
+
             failLayer = UiKit.Stretch(transform, "Fail");
-            Image dim = failLayer.gameObject.AddComponent<Image>();
-            dim.color = new Color(0.16f, 0.07f, 0.1f, 0.55f);
+            var dim = failLayer.gameObject.AddComponent<Image>();
+            dim.color = Ui3DKits.ModalDim;
             dim.raycastTarget = true;
 
-            Image board = UiKit.Icon(failLayer, "Board", db != null ? db.gamePauseBoard : null,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(680f, 900f));
-            board.preserveAspect = true;
+            Image board = Ui3DKits.MakeCreamCard(failLayer, "Board", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 16f), new Vector2(740f, 840f), slotStyle: false,
+                legacyFallback: db != null ? db.gamePauseBoard : null);
             board.raycastTarget = true;
-            if (board.sprite == null)
-                board.sprite = UiKit.Rounded;
 
-            failTitle = Label(board.transform, "步数用完了", new Vector2(0f, 318f), new Vector2(520f, 80f), 48, Color.white);
-            failTitle.fontStyle = FontStyle.Bold;
-            Shade(failTitle);
-            failBody = Label(board.transform, "看广告，再加 5 步", new Vector2(0f, 210f), new Vector2(520f, 64f), 32, Cocoa);
-            failBody.fontStyle = FontStyle.Bold;
+            Image ribbon = UiKit.Icon(board.transform, "HeaderRibbon", null, new Vector2(0.5f, 1f),
+                new Vector2(0f, -12f), new Vector2(500f, 104f));
+            Ui3DKits.ApplySprite(ribbon, Ui3DKits.Keys.BtnRose, new Vector2(500f, 104f), null, preserveAspect: false);
+            failTitle = Ui3DKits.MakeText(ribbon.transform, "Title", "步数用完了", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
 
-            failAdButton = PauseButton(board.transform, "看广告 +5步", AdButton.Face(db), 80f, Cocoa);
-            AdButton.Apply(failAdButton, db);
-            failRestartButton = PauseButton(board.transform, "重新开始", db != null ? db.dressupSave : null, -160f, Color.white);
-            failHomeButton = PauseButton(board.transform, "回到首页", db != null ? db.dressupTabTrack : null, -280f, Color.white);
+            failBody = Ui3DKits.MakeText(board.transform, "Body", "看视频，再加 5 步", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 224f), new Vector2(620f, 68f), Ui3DKits.T2, Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+
+            failAdButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_FailAd", Ui3DKits.Keys.BtnEmerald, "看视频 +5步",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 92f), new Vector2(480f, 110f),
+                38, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 52f,
+                outlineText: true, pressedScale: 0.94f, legacyFallback: AdButton.Face(db));
+            failRestartButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_重新开始", Ui3DKits.Keys.BtnRose, "重新开始",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -52f), new Vector2(480f, 106f),
+                38, Color.white, outlineText: true, pressedScale: 0.94f);
+            failHomeButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_回到首页", Ui3DKits.Keys.BtnCocoa, "回到首页",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -192f), new Vector2(480f, 102f),
+                36, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
+
             failLayer.gameObject.SetActive(false);
         }
-
-        Text failTitle;
-        Text failBody;
 
         public void ShowFail(string title, string body, bool offerAd)
         {
@@ -414,28 +815,19 @@ namespace DressSort
 
         void LayoutFailButtons()
         {
-            var shown = new System.Collections.Generic.List<Button>();
+            var shown = new List<Button>(3);
             if (failAdButton != null && failAdButton.gameObject.activeSelf) shown.Add(failAdButton);
             if (failRestartButton != null) shown.Add(failRestartButton);
             if (failHomeButton != null) shown.Add(failHomeButton);
-            float height = shown.Count > 3 ? 96f : 116f;
-            float gap = shown.Count > 3 ? 108f : 150f;
-            float top = shown.Count > 3 ? 118f : 110f;
+
+            float top = shown.Count == 3 ? 88f : 42f;
+            float gap = 140f;
             for (int i = 0; i < shown.Count; i++)
             {
-                RectTransform rect = shown[i].transform as RectTransform;
-                rect.sizeDelta = new Vector2(440f, height);
+                var rect = shown[i].transform as RectTransform;
+                if (rect == null) continue;
                 rect.anchoredPosition = new Vector2(0f, top - i * gap);
             }
-        }
-
-        Button PauseButton(Transform parent, string text, Sprite sprite, float y, Color ink)
-        {
-            Image face = Capsule(parent, "Btn_" + text, sprite, new Vector2(0f, y), new Vector2(440f, 116f));
-            Text label = Label(face.transform, text, new Vector2(0f, 6f), new Vector2(420f, 80f), 42, ink);
-            if (ink == Color.white)
-                Shade(label);
-            return MakeHit(face);
         }
 
         public void ShowPause(bool on)
@@ -446,236 +838,49 @@ namespace DressSort
                 pauseLayer.SetAsLastSibling();
         }
 
-        /// <summary>底部手持位右侧的「临时挂钩」槽位，看广告解锁本局全程可用。</summary>
-        public void EnsureHook(GameDatabase db)
-        {
-            Transform host = boardRoot != null ? (Transform)boardRoot : transform;
-            if (holdSlot != null)
-                holdSlot.anchoredPosition = new Vector2(-56f, TrayTop + 176f);
-
-            if (hookSlot == null)
-            {
-                Transform existing = host.Find("HookSlot");
-                if (existing != null)
-                    hookSlot = existing as RectTransform;
-            }
-            if (hookSlot == null)
-            {
-                hookSlot = UiKit.Rect(host, "HookSlot", new Vector2(0.5f, 0f),
-                    new Vector2(288f, TrayTop + 166f), new Vector2(188f, 198f));
-            }
-            hookSlot.anchoredPosition = new Vector2(288f, TrayTop + 166f);
-            hookSlot.sizeDelta = new Vector2(188f, 198f);
-
-            if (hookFace == null)
-            {
-                Transform t = hookSlot.Find("Face");
-                hookFace = t != null ? t.GetComponent<Image>() : null;
-                if (hookFace == null)
-                {
-                    Sprite card = db != null && db.dressupCard != null ? db.dressupCard : UiKit.Octagon;
-                    hookFace = UiKit.Icon(hookSlot, "Face", card, new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 8f), new Vector2(174f, 182f));
-                    hookFace.preserveAspect = false;
-                }
-            }
-
-            if (hookHanger == null)
-            {
-                Transform t = hookSlot.Find("HangerMark");
-                hookHanger = t != null ? t.GetComponent<Image>() : null;
-                if (hookHanger == null)
-                {
-                    Sprite h = db != null && db.iconHanger != null ? db.iconHanger : UiKit.Circle;
-                    hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
-                        new Vector2(0f, -34f), new Vector2(88f, 60f));
-                    hookHanger.preserveAspect = true;
-                    hookHanger.color = new Color(1f, 1f, 1f, 0.78f);
-                }
-            }
-
-            if (hookAdPill == null)
-            {
-                Transform t = hookSlot.Find("CaptionPill");
-                hookAdPill = t != null ? t.GetComponent<Image>() : null;
-                if (hookAdPill == null)
-                {
-                    Sprite pill = AdButton.Face(db) ?? UiKit.Rounded;
-                    hookAdPill = Capsule(hookSlot, "CaptionPill", pill, new Vector2(0f, -72f),
-                        new Vector2(184f, 54f));
-                    hookAdPill.raycastTarget = false;
-                    Sprite mark = AdButton.Mark(db);
-                    Image adIcon = UiKit.Icon(hookAdPill.transform, "AdMark", mark, new Vector2(0f, 0.5f),
-                        new Vector2(26f, 1f), new Vector2(34f, 34f));
-                    adIcon.preserveAspect = true;
-                    adIcon.raycastTarget = false;
-                    adIcon.gameObject.SetActive(mark != null);
-                    hookCaption = Label(hookAdPill.transform, "临时挂钩", new Vector2(14f, 2f),
-                        new Vector2(138f, 44f), 24, Cocoa);
-                }
-            }
-            if (hookCaption == null && hookAdPill != null)
-            {
-                Transform t = hookAdPill.transform.Find("Text");
-                if (t != null) hookCaption = t.GetComponent<Text>();
-            }
-
-            if (hookButton == null)
-            {
-                hookButton = hookFace.GetComponent<Button>();
-                if (hookButton == null)
-                    hookButton = MakeHit(hookFace);
-                PressScale.Attach(hookButton, 0.90f);
-            }
-
-            EnsureToolAdBadges(db);
-        }
-
-        public void EnsureToolAdBadges(GameDatabase db)
-        {
-            swapAdMark = EnsureOneToolAdMark(swapCount, db);
-            shuffleAdMark = EnsureOneToolAdMark(shuffleCount, db);
-        }
-
-        static Image EnsureOneToolAdMark(Text countLabel, GameDatabase db)
-        {
-            Sprite mark = AdButton.Mark(db);
-            if (countLabel == null || mark == null) return null;
-            Transform badge = countLabel.transform.parent;
-            if (badge == null) return null;
-            Transform existing = badge.Find("VideoMark");
-            Image img = existing != null ? existing.GetComponent<Image>() : null;
-            if (img == null)
-            {
-                img = UiKit.Icon(badge, "VideoMark", mark, new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 1f), new Vector2(44f, 44f));
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-            }
-            img.sprite = mark;
-            img.gameObject.SetActive(false);
-            return img;
-        }
-
-        public void PaintHook(GameDatabase db, bool unlocked, bool hasHookItem, bool handEmpty)
-        {
-            if (hookFace == null) return;
-            if (db != null)
-            {
-                Sprite unlockedCard = db.dressupCard != null ? db.dressupCard : UiKit.Octagon;
-                Sprite lockedCard = db.dressupCardLock != null ? db.dressupCardLock : unlockedCard;
-                hookFace.sprite = unlocked ? unlockedCard : lockedCard;
-            }
-            if (hookHanger != null)
-                hookHanger.color = new Color(1f, 1f, 1f, hasHookItem ? 0.35f : (unlocked ? 0.92f : 0.68f));
-
-            if (hookAdPill == null) return;
-            Transform adMark = hookAdPill.transform.Find("AdMark");
-            bool showAd = !unlocked && adMark != null && AdButton.Mark(db) != null;
-            if (adMark != null)
-                adMark.gameObject.SetActive(showAd);
-
-            Sprite pill = !unlocked
-                ? (AdButton.Face(db) ?? UiKit.Rounded)
-                : (db != null && db.dressupBtnCream != null ? db.dressupBtnCream : UiKit.Rounded);
-            UiKit.FitPill(hookAdPill, pill, 54f);
-
-            if (hookCaption != null)
-            {
-                hookCaption.rectTransform.anchoredPosition = new Vector2(showAd ? 15f : 0f, 2f);
-                hookCaption.rectTransform.sizeDelta = new Vector2(showAd ? 136f : 168f, 44f);
-                hookCaption.text = !unlocked
-                    ? "临时挂钩"
-                    : !hasHookItem
-                        ? "点此暂存"
-                        : handEmpty
-                            ? "点此取回"
-                            : "点此互换";
-            }
-            hookAdPill.transform.SetAsLastSibling();
-        }
-
         public void SetFailAdCaption(string caption)
         {
             if (failAdButton == null) return;
             Text t = failAdButton.GetComponentInChildren<Text>();
-            if (t != null)
-                t.text = caption;
+            if (t != null) t.text = caption;
         }
 
         public void SetStepsAdCaption(string caption)
         {
             if (stepsAdButton == null) return;
             Text t = stepsAdButton.GetComponentInChildren<Text>();
-            if (t != null)
-                t.text = caption;
+            if (t != null) t.text = caption;
         }
 
-        public void SetCounts(int swaps, int shuffles)
-        {
-            UpdateToolBadge(swapCount, swapAdMark, swaps);
-            UpdateToolBadge(shuffleCount, shuffleAdMark, shuffles);
-            Dim(swapButton, true);
-            Dim(shuffleButton, true);
-        }
-
-        static void UpdateToolBadge(Text label, Image adMark, int count)
-        {
-            if (label == null) return;
-            bool has = count > 0;
-            if (adMark != null && adMark.sprite != null)
-            {
-                adMark.gameObject.SetActive(!has);
-                label.gameObject.SetActive(has);
-                if (has) label.text = count.ToString();
-                Image badgeBg = label.transform.parent != null ? label.transform.parent.GetComponent<Image>() : null;
-                if (badgeBg != null)
-                    badgeBg.color = has ? Color.white : new Color32(0x76, 0xDF, 0xA8, 0xFF);
-                return;
-            }
-            label.gameObject.SetActive(true);
-            label.text = has ? count.ToString() : "视频";
-            label.fontSize = has ? 32 : 20;
-        }
-
-        public void SetSwapArmed(bool armed)
-        {
-            if (swapButton == null) return;
-            float rest = armed ? 1.08f : 1f;
-            var press = swapButton.GetComponent<PressScale>();
-            if (press != null)
-                press.Rest = rest;
-            else
-                swapButton.transform.localScale = Vector3.one * rest;
-        }
-
-        static void Dim(Button button, bool ready)
-        {
-            if (button == null) return;
-            var face = button.targetGraphic as Image;
-            if (face != null)
-                face.color = ready ? Color.white : new Color(0.78f, 0.74f, 0.76f, 1f);
-        }
+        // ------------------------------------------------------------ 主题 / 旧兼容衣架布局 / 事件绑定
 
         public void ApplyTheme(Sprite background, Sprite hanger, Sprite rodSprite, int columns)
         {
-            if (backdrop != null && background != null)
-                backdrop.sprite = background;
-            if (rod != null && rodSprite != null)
-                rod.sprite = rodSprite;
-            if (hanger != null && hangers != null)
+            if (!Use3DBoardChrome)
             {
-                for (int i = 0; i < hangers.Length; i++)
+                if (backdrop != null && background != null)
+                    backdrop.sprite = background;
+                if (rod != null && rodSprite != null)
+                    rod.sprite = rodSprite;
+                if (hanger != null && hangers != null)
                 {
-                    if (hangers[i] != null)
-                        hangers[i].sprite = hanger;
+                    for (int i = 0; i < hangers.Length; i++)
+                    {
+                        if (hangers[i] != null)
+                            hangers[i].sprite = hanger;
+                    }
                 }
+                LayoutHangers(columns);
             }
-            LayoutHangers(columns);
+            else
+            {
+                Set3DBoardChrome(true);
+            }
         }
 
         public void LayoutHangers(int columns)
         {
+            if (Use3DBoardChrome) return;
             columns = Mathf.Clamp(columns, 1, MaxHangers);
             float pitch = 920f / columns;
             float width = Mathf.Min(HangerWidth, pitch * 0.88f);
@@ -710,83 +915,26 @@ namespace DressSort
             Sfx.BindSilent(undoButton, onUndo);
             Sfx.BindSilent(shuffleButton, onShuffle);
             Sfx.BindSilent(clearButton, onClear);
-            Bind(gear != null ? gear.GetComponent<Button>() : null, onGear);
-            Bind(resumeButton, onResume);
+            Sfx.BindClick(gear != null ? gear.GetComponent<Button>() : null, onGear);
+            Sfx.BindClick(resumeButton, onResume);
             Sfx.BindSilent(restartButton, onRestart);
-            Bind(mapButton, onMap);
-            PressScale.Attach(swapButton, 0.88f);
-            PressScale.Attach(undoButton, 0.88f);
-            PressScale.Attach(shuffleButton, 0.88f);
-            PressScale.Attach(gear, 0.86f);
-            PressScale.Attach(clearButton, 0.92f);
-            PressScale.Attach(resumeButton, 0.94f);
-            PressScale.Attach(restartButton, 0.94f);
-            PressScale.Attach(mapButton, 0.94f);
+            Sfx.BindClick(mapButton, onMap);
         }
 
-        Coroutine toastRoutine;
+        // ------------------------------------------------------------ 步数更新与 <=5 步琥珀脉动
 
-        /// <summary>提示弹出来，停一会儿自己淡掉；sticky 的一直留着，直到下一条把它顶掉。</summary>
-        public void ShowToast(string message, bool sticky = false)
-        {
-            if (toastLabel == null) return;
-            if (toastRoutine != null)
-                StopCoroutine(toastRoutine);
-            toastRoutine = null;
-            toastLabel.text = message;
-            Color c = toastLabel.color;
-            c.a = 1f;
-            toastLabel.color = c;
-            toastLabel.rectTransform.localScale = Vector3.one;
-            if (string.IsNullOrEmpty(message) || !isActiveAndEnabled) return;
-            toastRoutine = StartCoroutine(ToastRoutine(sticky));
-        }
-
-        System.Collections.IEnumerator ToastRoutine(bool sticky)
-        {
-            RectTransform rect = toastLabel.rectTransform;
-            float t = 0f;
-            while (t < 0.22f)
-            {
-                t += Time.deltaTime;
-                rect.localScale = Vector3.one * Mathf.Max(0.01f, Ease.OutBack(t / 0.22f, 2.4f));
-                yield return null;
-            }
-            rect.localScale = Vector3.one;
-            if (sticky)
-            {
-                toastRoutine = null;
-                yield break;
-            }
-            yield return new WaitForSeconds(2.2f);
-            t = 0f;
-            Color c = toastLabel.color;
-            while (t < 0.35f)
-            {
-                t += Time.deltaTime;
-                c.a = 1f - t / 0.35f;
-                toastLabel.color = c;
-                yield return null;
-            }
-            toastLabel.text = "";
-            c.a = 1f;
-            toastLabel.color = c;
-            toastRoutine = null;
-        }
-
-        static readonly Color StepsWarnInk = new Color32(0xFF, 0xE0, 0x3A, 0xFF);
-        int lastSteps = -1;
-        Coroutine stepsRoutine;
-
-        /// <summary>每走一步步数牌跳一下；剩 5 步以内字变黄、牌子一直轻轻跳，剩 5 步和最后 1 步各响一声提醒。</summary>
         public void SetSteps(int left, bool animate)
         {
             if (movesLabel == null) return;
             movesLabel.text = "剩余 " + left + " 步";
             bool low = left <= 5;
-            movesLabel.color = low ? StepsWarnInk : Color.white;
+            movesLabel.color = low ? StepsWarnInk : Ui3DKits.CreamLight;
+            if (stepsPlate != null)
+                stepsPlate.color = low ? StepsWarnPlateTint : stepsPlateRestColor;
+
             if (animate && lastSteps >= 0 && left < lastSteps && (left == 5 || left == 1))
                 Sfx.Play(SfxId.StepsWarn);
+
             bool changed = lastSteps != left;
             lastSteps = left;
             if (stepsPlate == null || !isActiveAndEnabled) return;
@@ -799,21 +947,21 @@ namespace DressSort
                 stepsRoutine = StartCoroutine(StepsRoutine(animate && changed, low));
         }
 
-        System.Collections.IEnumerator StepsRoutine(bool punch, bool low)
+        IEnumerator StepsRoutine(bool punch, bool low)
         {
             RectTransform rect = stepsPlate.rectTransform;
             float t = 0f;
             if (punch)
             {
-                const float duration = 0.32f;
+                const float duration = 0.28f;
                 while (t < duration)
                 {
                     t += Time.deltaTime;
                     float k = t / duration;
-                    float s = Ease.Spring(k, 1.6f, 4f) * (low ? 0.22f : 0.14f);
+                    float s = Ease.Spring(k, 1.5f, 4f) * (low ? 0.18f : 0.11f);
                     rect.localScale = new Vector3(1f + s, 1f + s, 1f);
                     if (low)
-                        rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI * 6f) * 6f * (1f - k));
+                        rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI * 5f) * 4.5f * (1f - k));
                     yield return null;
                 }
                 rect.localScale = Vector3.one;
@@ -825,40 +973,15 @@ namespace DressSort
                 yield break;
             }
             t = 0f;
-            while (true)
+            while (stepsPlate != null && isActiveAndEnabled)
             {
                 t += Time.deltaTime;
-                float beat = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 5.2f)), 6f);
-                rect.localScale = Vector3.one * (1f + beat * 0.08f);
+                float beat = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 4.8f)), 4f);
+                rect.localScale = Vector3.one * (1f + beat * 0.065f);
+                stepsPlate.color = Color.Lerp(stepsPlateRestColor, StepsWarnPlateTint, 0.35f + beat * 0.65f);
                 yield return null;
             }
-        }
-
-        static Image Capsule(Transform parent, string name, Sprite sprite, Vector2 offset, Vector2 size)
-        {
-            Image image = UiKit.Icon(parent, name, sprite, new Vector2(0.5f, 0.5f), offset, size);
-            image.preserveAspect = false;
-            if (sprite != null && sprite.border.sqrMagnitude > 0f)
-            {
-                image.type = Image.Type.Sliced;
-                image.pixelsPerUnitMultiplier = sprite.rect.height / size.y;
-            }
-            return image;
-        }
-
-        static Text Label(Transform parent, string text, Vector2 offset, Vector2 size, int fontSize, Color color)
-        {
-            Text label = UiKit.Label(parent, "Text", text, new Vector2(0.5f, 0.5f), offset, size, fontSize, color);
-            label.fontStyle = FontStyle.Normal;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        static void Shade(Text label)
-        {
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = TextShade;
-            shadow.effectDistance = new Vector2(0f, -3f);
+            stepsRoutine = null;
         }
 
         static Button MakeHit(Image image)
@@ -868,19 +991,6 @@ namespace DressSort
             button.targetGraphic = image;
             button.transition = Selectable.Transition.None;
             return button;
-        }
-
-        static void Bind(Button button, UnityAction action)
-        {
-            Sfx.BindClick(button, action);
-        }
-
-        static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
         }
     }
 }

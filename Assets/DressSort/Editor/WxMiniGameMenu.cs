@@ -19,6 +19,8 @@ namespace DressSort.EditorTools
         const string LegacyAppId = "wxad27f529c95e582c";
         const string CompanyName = "Luckygua";
         const string BundleId = "com.Luckygua.DressSort";
+        /// <summary>微信 readCompressedFile 单次 Native Buffer 硬上限 100 MiB (104,857,600 B)，保留 4 MiB 安全缓冲熔断线 96 MiB。</summary>
+        public const long MaxDataFileSizeBytes = 96L * 1024L * 1024L; // 100,663,296 B
 
         [MenuItem("一裙又一裙/微信小游戏/接入 SDK", priority = 20)]
         public static void InstallSdk()
@@ -47,8 +49,63 @@ namespace DressSort.EditorTools
             object result = InvokeWx("WeChatWASM.WXConvertCore", "DoExport", new object[] { true });
             bool ok = VerifyExportedAppId();
             PatchLoadingVideo();
+            bool sizeOk = VerifyDataFileSizeGate(out long dataBytes);
+            if (!sizeOk)
+            {
+                string msg = $"[一裙又一裙][FATAL 96MiB 门禁拦截] launch.data.fileSize = {dataBytes:N0} B ({dataBytes / (1024.0 * 1024.0):F2} MiB) >= 96 MiB ({MaxDataFileSizeBytes:N0} B)！\n"
+                    + "微信真机 readCompressedFile 硬上限 100 MiB，继续上传必炸！请先将新增头模/高定裙贴图/章节场景拆入 ArtPacks 走 CDN，再重新导出。";
+                Debug.LogError(msg);
+                throw new InvalidOperationException(msg);
+            }
             Debug.Log("[一裙又一裙] 转换结果：" + (result ?? "未找到转换接口，请用「打开转换面板」手动点生成并转换")
-                + (ok ? "，AppID 已核对为 " + DefaultAppId : "，AppID 核对失败，请看上面的警告"));
+                + (ok ? "，AppID 已核对为 " + DefaultAppId : "，AppID 核对失败，请看上面的警告")
+                + (dataBytes > 0 ? $"，data.bin 解压体积 {dataBytes / (1024.0 * 1024.0):F2} MiB / 96.00 MiB (PASS)" : ""));
+        }
+
+        [MenuItem("一裙又一裙/微信小游戏/校验首包 96MiB 体积红线", priority = 25)]
+        public static void VerifyDataFileSizeMenu()
+        {
+            bool ok = VerifyDataFileSizeGate(out long dataBytes);
+            if (dataBytes <= 0)
+            {
+                Debug.LogWarning("[一裙又一裙] 未找到 wechat-minigame/minigame/wx-game-kit/config.json 或 launch.data.fileSize，请先导出微信小游戏。");
+                return;
+            }
+            if (ok)
+                Debug.Log($"[一裙又一裙][PASS] launch.data.fileSize = {dataBytes:N0} B ({dataBytes / (1024.0 * 1024.0):F2} MiB) < 96.00 MiB（剩余 {(MaxDataFileSizeBytes - dataBytes) / (1024.0 * 1024.0):F2} MiB 安全缓冲）。");
+            else
+                Debug.LogError($"[一裙又一裙][FAIL] launch.data.fileSize = {dataBytes:N0} B ({dataBytes / (1024.0 * 1024.0):F2} MiB) >= 96.00 MiB ({MaxDataFileSizeBytes:N0} B)！禁止上传！");
+        }
+
+        public static bool VerifyDataFileSizeGate(out long fileSizeBytes)
+        {
+            fileSizeBytes = -1;
+            string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string kitConfig = Path.Combine(project, "wechat-minigame", "minigame", "wx-game-kit", "config.json");
+            if (!File.Exists(kitConfig))
+            {
+                // 若尚未生成 wx-game-kit/config.json，回退检查 webgl/Build/webgl.data 实体文件大小
+                string rawData = Path.Combine(project, "wechat-minigame", "webgl", "Build", "webgl.data");
+                if (File.Exists(rawData))
+                    fileSizeBytes = new FileInfo(rawData).Length;
+                return fileSizeBytes < MaxDataFileSizeBytes;
+            }
+
+            string json = File.ReadAllText(kitConfig);
+            var dataSection = System.Text.RegularExpressions.Regex.Match(
+                json, "\"data\"\\s*:\\s*\\{[\\s\\S]*?\"fileSize\"\\s*:\\s*(\\d+)");
+            if (!dataSection.Success)
+                dataSection = System.Text.RegularExpressions.Regex.Match(json, "\"fileSize\"\\s*:\\s*(\\d+)");
+            if (dataSection.Success && long.TryParse(dataSection.Groups[1].Value, out long parsed))
+                fileSizeBytes = parsed;
+
+            // Fail-closed：如果能读到数值且 >= 96 MiB 则熔断拦截；若 config.json 存在但无法解析 fileSize 也熔断！
+            if (fileSizeBytes < 0)
+            {
+                Debug.LogError("[一裙又一裙][FATAL] 无法解析 wx-game-kit/config.json 中的 launch.data.fileSize（fail-closed 阻断）。");
+                return false;
+            }
+            return fileSizeBytes < MaxDataFileSizeBytes;
         }
 
         [MenuItem("一裙又一裙/微信小游戏/核对导出 AppID", priority = 24)]
@@ -166,6 +223,8 @@ namespace DressSort.EditorTools
             Set(so, "ProjectConf.VideoUrl", "images/loading.mp4");
             Set(so, "ProjectConf.loadingBarWidth", 800);
             Set(so, "CompileOptions.Il2CppOptimizeSize", true);
+            Set(so, "CompileOptions.Webgl2", true);
+            Set(so, "ProjectConf.disableHighPerformanceFallback", false);
             Set(so, "CompileOptions.autoAdaptScreen", true);
             Set(so, "CompileOptions.CleanBuild", true);
             Set(so, "SDKOptions.PreloadWXFont", true);

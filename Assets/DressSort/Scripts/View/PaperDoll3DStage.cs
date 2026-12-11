@@ -23,6 +23,19 @@ namespace DressSort
             "macaron_sky", "mint_latte", "tennis_dress",
         };
 
+        static readonly HashSet<string> LolitaBellIds = new HashSet<string>
+        {
+            "lilac_lace", "peach_dance", "rose_velvet", "ruby_heart",
+            "wisteria_jewel", "lavender_star", "sakura_bloom", "camellia",
+            "festival_hydrangea", "rose_wine", "sapphire_star",
+        };
+
+        static readonly HashSet<string> PinaforeOverallIds = new HashSet<string>
+        {
+            "apple_denim", "hawthorn_jumper", "matcha_pinafore", "mint_apron",
+            "cream_cat", "cream_cloud", "cream_collar", "honey_bow",
+        };
+
         static readonly HashSet<string> SleevelessIds = new HashSet<string>
         {
             "ivory_lace", "orange_slice", "strawberry", "berry_buns", "candy_berry",
@@ -107,6 +120,9 @@ namespace DressSort
 
         int studioSlot;
         RawImage display;
+        GameObject shadowGo;
+        GameObject contactGo;
+        bool directWorldMode;
         RenderTexture rt;
         RenderTexture maskRt;
         GameObject studioRoot;
@@ -230,8 +246,102 @@ namespace DressSort
             var stage = go.AddComponent<PaperDoll3DStage>();
             stage.display = go.GetComponent<RawImage>();
             stage.display.raycastTarget = true;
+            stage.shadowGo = shadowGo;
+            stage.contactGo = contactGo;
             stage.BuildStudio();
             return stage;
+        }
+
+        /// <summary>在全局唯一 HeroStageSingleton 模式下，将同一张 1024² RT 显示层与阴影无缝迁移到新界面宿主。</summary>
+        public void ReparentDisplay(RectTransform newParent, Transform fallbackParent = null)
+        {
+            Transform target = newParent != null ? (Transform)newParent : fallbackParent;
+            if (target == null) return;
+            if (shadowGo != null) shadowGo.transform.SetParent(target, false);
+            if (contactGo != null) contactGo.transform.SetParent(target, false);
+            transform.SetParent(target, false);
+
+            if (newParent != null)
+            {
+                var rect = (RectTransform)transform;
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+                gameObject.SetActive(true);
+                if (shadowGo != null) shadowGo.SetActive(!directWorldMode);
+                if (contactGo != null) contactGo.SetActive(!directWorldMode);
+            }
+            else
+            {
+                if (shadowGo != null) shadowGo.SetActive(false);
+                if (contactGo != null) contactGo.SetActive(false);
+                gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>控制离屏 3D 摄影棚开关（切到局内 3D 衣柜页时自动休眠省电）。</summary>
+        public void SetStudioActive(bool active)
+        {
+            if (studioRoot != null)
+                studioRoot.SetActive(active);
+            if (rigCam != null)
+                rigCam.enabled = active && !directWorldMode;
+            if (maskCam != null)
+                maskCam.enabled = active && !directWorldMode;
+        }
+
+        /// <summary>
+        /// Phase 0 Mode A vs Mode B 一键同框切换：
+        /// - Mode A (directWorld=false)：Option B 同步透视 1024² RT + PartMask 双色精细漫画描边（默认）；
+        /// - Mode B (directWorld=true)：人偶直接进 3D 精品屋世界 + 切线空间平滑 Inverted-Hull 描边（0 RT 显存）。
+        /// </summary>
+        public void SetDirectWorldMode(bool directWorld, Transform worldAnchor)
+        {
+            directWorldMode = directWorld;
+            if (turntabRoot != null)
+            {
+                Transform targetParent = (directWorld && worldAnchor != null)
+                    ? worldAnchor
+                    : (studioRoot != null ? studioRoot.transform : null);
+                if (targetParent != null && turntabRoot.parent != targetParent)
+                {
+                    turntabRoot.SetParent(targetParent, false);
+                    turntabRoot.localPosition = Vector3.zero;
+                    turntabRoot.localScale = Vector3.one;
+                }
+            }
+
+            if (rigCam != null) rigCam.enabled = !directWorld;
+            if (maskCam != null) maskCam.enabled = !directWorld;
+            if (shadowGo != null) shadowGo.SetActive(!directWorld && gameObject.activeSelf);
+            if (contactGo != null) contactGo.SetActive(!directWorld && gameObject.activeSelf);
+
+            if (display != null)
+            {
+                // Mode B 下保留透明 raycastTarget，让手指 360° 拖动旋转人偶照常生效！
+                display.color = directWorld ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            }
+
+            float clothOutline = directWorld ? 0.0038f : 0.0f;
+            float faceOutline = directWorld ? 0.0028f : 0.0f;
+            if (dressMat != null) dressMat.SetFloat("_OutlineWidth", clothOutline);
+            if (bodyMat != null) bodyMat.SetFloat("_OutlineWidth", clothOutline);
+            if (wingMat != null) wingMat.SetFloat("_OutlineWidth", clothOutline);
+            if (faceMat != null) faceMat.SetFloat("_OutlineWidth", faceOutline);
+            if (hairMat != null) hairMat.SetFloat("_OutlineWidth", faceOutline);
+        }
+
+        /// <summary>同步主相机俯仰角（Mode A 透视对齐 3D 精品屋圆台）。</summary>
+        public void SyncCameraPitch(float pitchDeg)
+        {
+            if (rigCam == null) return;
+            float p = Mathf.Clamp(pitchDeg, 3.5f, 11.5f);
+            float rad = p * Mathf.Deg2Rad;
+            const float dist = 4.15f;
+            const float targetY = 0.713f;
+            rigCam.transform.localPosition = new Vector3(0f, targetY + dist * Mathf.Sin(rad), -dist * Mathf.Cos(rad));
+            rigCam.transform.localRotation = Quaternion.Euler(p, 0f, 0f);
         }
 
         void BuildStudio()
@@ -476,21 +586,104 @@ namespace DressSort
             EquipWings(wingItem);
         }
 
-        void EquipDress(ItemDef dress)
+        /// <summary>
+        /// 统一解析 100% 一致的连衣裙 3D 廓形母版、贴图与 3 区染色方案（供纸娃娃 LOD0 与 3D 棋盘挂裙 LOD1 共享！）。
+        /// 自动支持 Phase 0 6 套廓形（含新增 lolita_bell / pinafore_overall）与 4 张程序纹，资产未落盘时优雅回退。
+        /// </summary>
+        public static void ResolveDressStyle(
+            ItemDef dress,
+            out string archetypeKey,
+            out bool sleeveless,
+            out string textureResPath,
+            out bool useMaskTint,
+            out Color fabricCol,
+            out Color trimCol,
+            out Color accentCol)
         {
             string id = dress != null && !string.IsNullOrEmpty(dress.id) ? dress.id : "teal_sailor";
-            bool sleeveless = SleevelessIds.Contains(id);
+            sleeveless = SleevelessIds.Contains(id);
 
-            // 路线二：全衣柜 66 款连衣裙统一路由至 4 套光滑四边面精修母版（零碎边、零穿帮、统一洁净 6 槽 UV！）
-            string archetype;
             if (SailorDressIds.Contains(id))
-                archetype = "tpl_sailor_puff";
+                archetypeKey = "sailor_puff";
+            else if (PinaforeOverallIds.Contains(id))
+            {
+                archetypeKey = "pinafore_overall";
+                sleeveless = true; // 背带裙母版为无袖造型，保留素体光滑裸上臂 0 穿模
+            }
             else if (sleeveless)
-                archetype = "tpl_sleeveless_a";
+                archetypeKey = "sleeveless_a";
+            else if (LolitaBellIds.Contains(id))
+                archetypeKey = "lolita_bell";
             else if (TieredCakeIds.Contains(id))
-                archetype = "tpl_tiered_cake";
+                archetypeKey = "tiered_cake";
             else
-                archetype = "tpl_peterpan_puff";
+                archetypeKey = "peterpan_puff";
+
+            // 优先匹配专属手绘 1024px 母版贴图（草莓系共享 tpl_strawberry；新母版可配 tpl_p0_lolita / tpl_p0_pinafore）
+            string bespokeKey = (id == "berry_buns" || id == "candy_berry") ? "strawberry" : id;
+            string bespokePath = ResBase + "Textures/tpl_" + bespokeKey;
+            if (Resources.Load<Texture2D>(bespokePath) != null)
+            {
+                textureResPath = bespokePath;
+                useMaskTint = false;
+                fabricCol = Color.white;
+                trimCol = new Color(1.0f, 0.992f, 0.978f, 1f);
+                accentCol = new Color(0.98f, 0.68f, 0.76f, 1f);
+                return;
+            }
+
+            string baseTexName = "tpl_base_solid";
+            if (id.Contains("stripe") || id.Contains("sailor") || id.Contains("navy") || id.Contains("tennis"))
+                baseTexName = "tpl_base_stripe";
+            else if (id.Contains("plaid") || id.Contains("check") || id.Contains("gingham") || id.Contains("school"))
+                baseTexName = id.Contains("plaid") ? "tpl_base_plaid" : "tpl_base_gingham";
+            else if (id.Contains("heart") || id.Contains("ruby") || id.Contains("rose") || id.Contains("peach") || id.Contains("cherry"))
+                baseTexName = "tpl_base_heart";
+            else if (id.Contains("lace") || id.Contains("lilac") || id.Contains("wisteria") || id.Contains("ivory") || id.Contains("pearl"))
+                baseTexName = "tpl_base_lace";
+            else if (id.Contains("dot") || id.Contains("star") || id.Contains("candy") || id.Contains("berry")
+                  || id.Contains("sakura") || id.Contains("cat") || id.Contains("cloud") || id.Contains("jewel")
+                  || id.Contains("fruit"))
+                baseTexName = "tpl_base_polka";
+
+            string candidatePath = ResBase + "Textures/" + baseTexName;
+            if (Resources.Load<Texture2D>(candidatePath) == null)
+            {
+                // 新纹未落盘时优雅回退至既有格纹/波点/纯色基底
+                if (baseTexName == "tpl_base_plaid" || baseTexName == "tpl_base_stripe")
+                    candidatePath = ResBase + "Textures/tpl_base_gingham";
+                else if (baseTexName == "tpl_base_heart" || baseTexName == "tpl_base_lace")
+                    candidatePath = ResBase + "Textures/tpl_base_polka";
+                if (Resources.Load<Texture2D>(candidatePath) == null)
+                    candidatePath = ResBase + "Textures/tpl_base_solid";
+            }
+
+            textureResPath = candidatePath;
+            useMaskTint = true;
+
+            Color acc = dress != null ? dress.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
+            float lum = acc.r * 0.299f + acc.g * 0.587f + acc.b * 0.114f;
+            fabricCol = lum < 0.30f
+                ? Color.Lerp(acc, new Color(0.24f, 0.22f, 0.30f, 1f), 0.18f)
+                : Color.Lerp(acc, Color.white, 0.10f);
+            trimCol = new Color(1.0f, 0.992f, 0.976f, 1f);
+            accentCol = lum < 0.35f
+                ? new Color(1.0f, 0.92f, 0.72f, 1f)
+                : Color.Lerp(acc, new Color(0.94f, 0.42f, 0.56f, 1f), 0.42f);
+        }
+
+        void EquipDress(ItemDef dress)
+        {
+            ResolveDressStyle(dress, out string archetypeKey, out bool sleeveless,
+                out string texPath, out bool useMaskTint, out Color fabricCol, out Color trimCol, out Color accentCol);
+
+            string archetype = "tpl_" + archetypeKey;
+            if (Resources.Load<GameObject>(ResBase + "Models/" + archetype) == null)
+            {
+                // 新母版未落盘前无缝回退至同廓形家族已有母版，0 空模风险
+                if (archetypeKey == "lolita_bell") archetype = "tpl_tiered_cake";
+                else if (archetypeKey == "pinafore_overall") { archetype = "tpl_sleeveless_a"; sleeveless = true; }
+            }
 
             if (loadedDressArchetype != archetype || activeDressGo == null)
             {
@@ -505,46 +698,12 @@ namespace DressSort
             if (upperArmsGo != null)
                 upperArmsGo.SetActive(activeDressGo == null || sleeveless);
 
-            // 优先匹配专属手绘 1024px 母版贴图（草莓系共享 tpl_strawberry），其余款走 3 区精准染色保雪白领口+撞色结！
-            string bespokeKey = (id == "berry_buns" || id == "candy_berry") ? "strawberry" : id;
-            Texture2D bespoke = Resources.Load<Texture2D>(ResBase + "Textures/tpl_" + bespokeKey);
-            if (bespoke != null)
-            {
-                dressMat.mainTexture = bespoke;
-                dressMat.SetFloat("_UseMaskTint", 0.0f);
-                dressMat.SetColor("_Color", Color.white);
-            }
-            else
-            {
-                string baseTexName = "tpl_base_solid";
-                if (id.Contains("check") || id.Contains("gingham") || id.Contains("school") || id.Contains("plaid"))
-                    baseTexName = "tpl_base_gingham";
-                else if (id.Contains("dot") || id.Contains("star") || id.Contains("candy") || id.Contains("berry")
-                      || id.Contains("sakura") || id.Contains("cat") || id.Contains("cloud") || id.Contains("jewel")
-                      || id.Contains("pearl") || id.Contains("fruit"))
-                    baseTexName = "tpl_base_polka";
-
-                Texture2D baseTex = Resources.Load<Texture2D>(ResBase + "Textures/" + baseTexName)
-                    ?? Resources.Load<Texture2D>(ResBase + "Textures/tpl_base_solid");
-                dressMat.mainTexture = baseTex != null ? baseTex : Texture2D.whiteTexture;
-                dressMat.SetFloat("_UseMaskTint", 1.0f);
-
-                Color acc = dress != null ? dress.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
-                float lum = acc.r * 0.299f + acc.g * 0.587f + acc.b * 0.114f;
-                // 主布料保持清爽马卡龙糖果色（深色礼裙保浓郁质感，亮色裙不过曝）
-                Color fabricCol = lum < 0.30f
-                    ? Color.Lerp(acc, new Color(0.24f, 0.22f, 0.30f, 1f), 0.18f)
-                    : Color.Lerp(acc, Color.white, 0.12f);
-                Color trimCol = new Color(1.0f, 0.992f, 0.976f, 1f);
-                // 蝴蝶结与腰带自动配高颜值撞色（深裙配奶油金/浅粉结，浅裙配鲜明饱和糖果结）
-                Color bowCol = lum < 0.35f
-                    ? new Color(1.0f, 0.92f, 0.72f, 1f)
-                    : Color.Lerp(acc, new Color(0.94f, 0.42f, 0.56f, 1f), 0.42f);
-
-                dressMat.SetColor("_Color", fabricCol);
-                dressMat.SetColor("_TrimColor", trimCol);
-                dressMat.SetColor("_AccentColor", bowCol);
-            }
+            Texture2D tex = Resources.Load<Texture2D>(texPath);
+            dressMat.mainTexture = tex != null ? tex : Texture2D.whiteTexture;
+            dressMat.SetFloat("_UseMaskTint", useMaskTint ? 1.0f : 0.0f);
+            dressMat.SetColor("_Color", fabricCol);
+            dressMat.SetColor("_TrimColor", trimCol);
+            dressMat.SetColor("_AccentColor", accentCol);
         }
 
         void EquipHair(ItemDef hair)
@@ -746,13 +905,15 @@ namespace DressSort
 
         public void RenderNow()
         {
-            if (studioRoot == null || !studioRoot.activeSelf) return;
-            // EditMode/离屏单帧截图下强制刷新所有 SkinnedMeshRenderer 骨骼矩阵，确保动作姿态 100% 实时生效！
+            if (!Application.isPlaying && !debugPoseLocked && IsReady)
+                EvaluatePose(0.016f, 0f);
             if (heroInstance != null)
             {
                 foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     smr.forceMatrixRecalculationPerRender = true;
             }
+            if (directWorldMode) return;
+            if (studioRoot == null || !studioRoot.activeSelf) return;
             if (maskCam != null && maskRt != null)
                 maskCam.Render();
             if (rigCam != null && rt != null)
@@ -1132,17 +1293,24 @@ namespace DressSort
         void OnEnable()
         {
             if (studioRoot != null) studioRoot.SetActive(true);
+            if (rigCam != null) rigCam.enabled = !directWorldMode;
+            if (maskCam != null) maskCam.enabled = !directWorldMode;
         }
 
         void OnDisable()
         {
-            if (studioRoot != null) studioRoot.SetActive(false);
+            if (!directWorldMode && studioRoot != null)
+                studioRoot.SetActive(false);
         }
 
         void OnDestroy()
         {
+            if (shadowGo != null) SafeDestroy(shadowGo);
+            if (contactGo != null) SafeDestroy(contactGo);
             if (rigCam != null) rigCam.targetTexture = null;
             if (maskCam != null) maskCam.targetTexture = null;
+            if (turntabRoot != null && studioRoot != null && turntabRoot.parent != studioRoot.transform)
+                SafeDestroy(turntabRoot.gameObject);
             if (studioRoot != null) SafeDestroy(studioRoot);
             if (rt != null)
             {

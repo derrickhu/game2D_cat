@@ -1,22 +1,36 @@
+using System;
+using System.IO;
 using UnityEditor;
+using UnityEditor.U2D;
 using UnityEngine;
+using UnityEngine.U2D;
 
 namespace DressSort.EditorTools
 {
     /// <summary>
-    /// Art 目录下的图一律按 UI 精灵导入。管线导出的已经是裁好的透明 PNG，
-    /// 所以这里只关心贴图类型、mipmap 和压缩，不做二次裁切。
+    /// UI 精灵自动导入管线：
+    /// 1. 保留旧 Art/、Resources/HomeUi/、Resources/Pack/ 精灵与九宫格配置；
+    /// 2. 对 Phase 0 新建的 AtlasSources/Ui3D/（严格位于 Resources 之外！）强制执行
+    ///    WeixinMiniGame ASTC_4x4 Q100、mipmap=false、安全九宫格默认边距；
+    /// 3. 自动维护 Resources/Atlases/Ui3DCore.spriteatlas（绑定 AtlasSources/Ui3D 目录 +
+    ///    WeixinMiniGame ASTC_4x4 Q100），杜绝散图与图集双份打进 data.bin！
     /// </summary>
     public class SpriteImportSettings : AssetPostprocessor
     {
         const string ArtRoot = "Assets/DressSort/Art/";
         const string HomeRes = "Assets/DressSort/Resources/HomeUi/";
         const string PackRes = "Assets/DressSort/Resources/Pack/";
+        public const string Ui3DSourcesRoot = "Assets/DressSort/AtlasSources/Ui3D/";
+        public const string Ui3DSourcesDir = "Assets/DressSort/AtlasSources/Ui3D";
+        public const string Ui3DAtlasPath = "Assets/DressSort/Resources/Atlases/Ui3DCore.spriteatlas";
 
         void OnPreprocessTexture()
         {
-            bool packRes = assetPath.StartsWith(PackRes);
-            if (!assetPath.StartsWith(ArtRoot) && !assetPath.StartsWith(HomeRes) && !packRes) return;
+            bool isUi3D = assetPath.StartsWith(Ui3DSourcesRoot, StringComparison.Ordinal);
+            bool packRes = assetPath.StartsWith(PackRes, StringComparison.Ordinal);
+            if (!isUi3D && !assetPath.StartsWith(ArtRoot, StringComparison.Ordinal)
+                && !assetPath.StartsWith(HomeRes, StringComparison.Ordinal) && !packRes)
+                return;
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Sprite;
@@ -31,18 +45,25 @@ namespace DressSort.EditorTools
             texSettings.spriteMeshType = SpriteMeshType.FullRect;
             importer.SetTextureSettings(texSettings);
 
+            if (isUi3D)
+            {
+                importer.maxTextureSize = 1024;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                ApplyUi3DDefaultSliceBorder(importer, assetPath);
+                ApplyWeixinAstc4x4(importer, 1024);
+                return;
+            }
+
             bool portrait = assetPath.Contains("/Portraits/");
             bool chrome = assetPath.Contains("/Art/Ui/") || packRes;
             bool sceneBg = assetPath.Contains("/Art/Ui/Bgs/")
-                || (packRes && assetPath.EndsWith(".jpg"))
+                || (packRes && assetPath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
                 || assetPath.Contains("/Art/Ui/Workshop/bg_")
                 || assetPath.Contains("/Art/Ui/Reward/bg_")
                 || assetPath.Contains("/Art/Loading/")
-                || assetPath.EndsWith("/bg.png");
+                || assetPath.EndsWith("/bg.png", StringComparison.OrdinalIgnoreCase);
             // 立绘高清在云上。包里只留一档小图，免得没网时人偶是空的；
-            // 下到高清后按同一比例换上，尺寸变化不会把脖子错开。
-            // 背景是整屏图。源 JPEG 再压小不会改变进包大小，Unity 会按像素重编码；
-            // 长边收到 1024，贴图体积大约变成原来的四分之一。
+            // 背景长边收到 1024，贴图体积大约变成原来的四分之一。
             importer.maxTextureSize = sceneBg ? 1024
                 : portrait ? 256
                 : chrome ? 1024
@@ -89,6 +110,191 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(165f, 150f, 165f, 150f);
             else if (assetPath.EndsWith("/DressUp/star_chip.png"))
                 importer.spriteBorder = new Vector4(140f, 72f, 72f, 72f);
+        }
+
+        static void ApplyUi3DDefaultSliceBorder(TextureImporter importer, string path)
+        {
+            string file = Path.GetFileNameWithoutExtension(path);
+            if (file.StartsWith("btn_", StringComparison.Ordinal))
+            {
+                // 448x192 3D candy jelly pills (exact borders synced with ui-3d-artist #24)
+                importer.spriteBorder = new Vector4(108f, 60f, 108f, 56f);
+                return;
+            }
+            if (file == "pill_hud")
+            {
+                // 448x160 HUD status capsule
+                importer.spriteBorder = new Vector4(96f, 48f, 96f, 48f);
+                return;
+            }
+            if (file == "panel_cream" || file == "card_slot")
+            {
+                // 384x384 3D cream frame & booster cushion slot
+                importer.spriteBorder = new Vector4(96f, 104f, 96f, 96f);
+                return;
+            }
+            // All ico_*.png icons stay Simple (no 9-slice)
+            if (file.StartsWith("ico_", StringComparison.Ordinal))
+                importer.spriteBorder = Vector4.zero;
+        }
+
+        static void ApplyWeixinAstc4x4(TextureImporter importer, int maxSize)
+        {
+            var wx = importer.GetPlatformTextureSettings("WeixinMiniGame");
+            wx.overridden = true;
+            wx.maxTextureSize = maxSize;
+            wx.format = TextureImporterFormat.ASTC_4x4;
+            wx.compressionQuality = 100;
+            importer.SetPlatformTextureSettings(wx);
+        }
+
+        static void OnPostprocessAllAssets(
+            string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
+        {
+            bool touchedUi3D = false;
+            foreach (string p in importedAssets)
+            {
+                if (p.StartsWith(Ui3DSourcesRoot, StringComparison.Ordinal) || p == Ui3DAtlasPath)
+                {
+                    touchedUi3D = true;
+                    break;
+                }
+            }
+            if (touchedUi3D)
+                EditorApplication.delayCall += EnsureUi3DCoreAtlas;
+        }
+
+        [InitializeOnLoadMethod]
+        static void AutoEnsureUi3DAtlas()
+        {
+            EditorApplication.delayCall += EnsureUi3DCoreAtlas;
+        }
+
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/重建并校验 Ui3DCore 图集 (ASTC 4x4)", priority = 45)]
+        public static void EnsureUi3DCoreAtlas()
+        {
+            string atlasDir = Path.GetDirectoryName(Ui3DAtlasPath);
+            if (!string.IsNullOrEmpty(atlasDir) && !Directory.Exists(atlasDir))
+                Directory.CreateDirectory(atlasDir);
+
+            // 硬校验：严禁把任何源 PNG 放入 Resources/Atlases/（防 data.bin 双份未压缩泄露）
+            if (!string.IsNullOrEmpty(atlasDir) && Directory.Exists(atlasDir))
+            {
+                string[] leakedPngs = Directory.GetFiles(atlasDir, "*.png", SearchOption.AllDirectories);
+                if (leakedPngs.Length > 0)
+                {
+                    Debug.LogError($"[Ui3DCore] 检测到 {leakedPngs.Length} 张源 PNG 误放进 Resources/Atlases/！请迁移至 {Ui3DSourcesDir} 以防 data.bin 暴涨！");
+                }
+            }
+
+            SpriteAtlas atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(Ui3DAtlasPath);
+            bool created = false;
+            if (atlas == null)
+            {
+                atlas = new SpriteAtlas();
+                AssetDatabase.CreateAsset(atlas, Ui3DAtlasPath);
+                created = true;
+            }
+
+            var packing = new SpriteAtlasPackingSettings
+            {
+                blockOffset = 1,
+                enableRotation = false,
+                enableTightPacking = false,
+                enableAlphaDilation = true,
+                padding = 4,
+            };
+            atlas.SetPackingSettings(packing);
+
+            var tex = new SpriteAtlasTextureSettings
+            {
+                readable = false,
+                generateMipMaps = false,
+                sRGB = true,
+                filterMode = FilterMode.Bilinear,
+                anisoLevel = 1,
+            };
+            atlas.SetTextureSettings(tex);
+
+            var wx = new TextureImporterPlatformSettings
+            {
+                name = "WeixinMiniGame",
+                overridden = true,
+                maxTextureSize = 2048,
+                format = TextureImporterFormat.ASTC_4x4,
+                textureCompression = TextureImporterCompression.CompressedHQ,
+                compressionQuality = 100,
+                crunchedCompression = false,
+                allowsAlphaSplitting = false,
+            };
+            atlas.SetPlatformSettings(wx);
+
+            var def = new TextureImporterPlatformSettings
+            {
+                name = "DefaultTexturePlatform",
+                overridden = false,
+                maxTextureSize = 2048,
+                textureCompression = TextureImporterCompression.CompressedHQ,
+                compressionQuality = 100,
+            };
+            atlas.SetPlatformSettings(def);
+            atlas.SetIncludeInBuild(true);
+
+            bool dirty = created;
+            if (AssetDatabase.IsValidFolder(Ui3DSourcesDir))
+            {
+                UnityEngine.Object folderObj = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(Ui3DSourcesDir);
+                if (folderObj != null)
+                {
+                    UnityEngine.Object[] packables = atlas.GetPackables();
+                    bool found = false;
+                    if (packables != null)
+                    {
+                        for (int i = 0; i < packables.Length; i++)
+                        {
+                            if (packables[i] == folderObj)
+                            {
+                                found = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!found)
+                    {
+                        atlas.Add(new[] { folderObj });
+                        dirty = true;
+                    }
+                }
+            }
+
+            if (dirty || !created)
+            {
+                EditorUtility.SetDirty(atlas);
+                AssetDatabase.SaveAssets();
+            }
+
+            // 强制确保 AtlasSources/Ui3D 下所有 PNG 都是 mipmap=false + WeixinMiniGame ASTC_4x4 Q100
+            if (AssetDatabase.IsValidFolder(Ui3DSourcesDir))
+            {
+                string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { Ui3DSourcesDir });
+                int reimported = 0;
+                foreach (string g in guids)
+                {
+                    string p = AssetDatabase.GUIDToAssetPath(g);
+                    var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                    if (ti == null) continue;
+                    var wxSet = ti.GetPlatformTextureSettings("WeixinMiniGame");
+                    if (ti.mipmapEnabled || !wxSet.overridden || wxSet.format != TextureImporterFormat.ASTC_4x4 || wxSet.compressionQuality != 100)
+                    {
+                        ti.mipmapEnabled = false;
+                        ApplyWeixinAstc4x4(ti, 1024);
+                        ti.SaveAndReimport();
+                        reimported++;
+                    }
+                }
+                if (reimported > 0)
+                    Debug.Log($"[Ui3DCore] 已校准 {reimported} 张 Ui3D 源精灵为 mip=false + WeixinMiniGame ASTC_4x4 Q100");
+            }
         }
     }
 }

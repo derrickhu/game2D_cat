@@ -74,8 +74,15 @@ namespace DressSort
         readonly Dictionary<ScreenId, RectTransform> safeRoots = new Dictionary<ScreenId, RectTransform>();
         ScreenId current = ScreenId.Home;
         Canvas canvas;
+        Camera activeCamera;
+        CameraDirector3D cameraDirector;
+        HeroStageSingleton heroStage;
         Image pageCover;
         bool firstShow = true;
+
+        public Camera ActiveCamera => activeCamera != null ? activeCamera : Camera.main;
+        public CameraDirector3D CameraDirector => cameraDirector;
+        public HeroStageSingleton HeroStage => heroStage;
 
         bool booted;
 
@@ -405,9 +412,10 @@ namespace DressSort
                 else
                     DestroyImmediate(child.gameObject);
             }
+            if (canvas != null)
+                canvas = null;
             panels.Clear();
             safeRoots.Clear();
-            canvas = null;
         }
 
         void BuildCanvas(Camera captureCamera)
@@ -415,19 +423,25 @@ namespace DressSort
             var go = new GameObject("UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.transform.SetParent(transform, false);
 
+            activeCamera = captureCamera != null ? captureCamera : Camera.main;
+            cameraDirector = CameraDirector3D.Attach(activeCamera);
+            activeCamera = cameraDirector != null ? cameraDirector.Camera : activeCamera;
+            heroStage = HeroStageSingleton.Ensure(transform);
+
             canvas = go.GetComponent<Canvas>();
             if (captureCamera != null)
             {
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = captureCamera;
-                canvas.planeDistance = 10f;
+                // planeDistance 紧贴近裁剪面（0.6m），保证 3D 精品屋与 3D 棋盘（均 > 2m）稳稳在 UI 之下，0 穿插裁切！
+                canvas.planeDistance = 0.6f;
             }
             else
             {
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             }
 
-            ScreenFit.Apply(captureCamera != null ? captureCamera : Camera.main, canvas);
+            ScreenFit.Apply(activeCamera, canvas);
 
             var es = FindObjectOfType<UnityEngine.EventSystems.EventSystem>();
             if (es == null)
@@ -437,6 +451,8 @@ namespace DressSort
                     typeof(UnityEngine.EventSystems.StandaloneInputModule));
                 es = esGo.GetComponent<UnityEngine.EventSystems.EventSystem>();
             }
+            // 按屏宽 3.2% 自适应 pixelDragThreshold，防止 3x Retina 真机轻点误判为拖拽
+            es.pixelDragThreshold = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.032f), 12, 48);
             WxBridge.OverrideTouch(es.gameObject);
             if (WxBridge.IsMiniGame)
                 WxBridge.ShowShareMenu();
@@ -445,10 +461,27 @@ namespace DressSort
         void LateUpdate()
         {
             if (!booted || canvas == null) return;
-            ScreenFit.Apply(Camera.main, canvas);
+            ScreenFit.Apply(ActiveCamera, canvas);
             foreach (var pair in safeRoots)
                 ScreenFit.ApplySafeArea(pair.Value);
         }
+
+        /// <summary>同步 3D 相机、精品屋/人偶、3D 棋盘与 UI 安全区，供编辑器双分辨率截图一键冲刷帧状态。</summary>
+        public void FlushRender3D()
+        {
+            if (canvas == null) return;
+            ScreenFit.Apply(ActiveCamera, canvas);
+            foreach (var pair in safeRoots)
+                ScreenFit.ApplySafeArea(pair.Value);
+            Canvas.ForceUpdateCanvases();
+            cameraDirector?.ApplyNow();
+            heroStage?.RenderNow();
+            Board3DStage.Active?.RenderNow();
+            Canvas.ForceUpdateCanvases();
+        }
+
+        static bool Is3DScreen(ScreenId id) =>
+            id == ScreenId.Home || id == ScreenId.DressUp || id == ScreenId.Game;
 
         void BuildPanels()
         {
@@ -464,7 +497,9 @@ namespace DressSort
         {
             RectTransform frame = UiKit.Stretch(canvas.transform, id.ToString());
 
-            UiKit.Backdrop(frame, database.ActiveBg);
+            // 3D 页面（Home / DressUp / Game）不铺不透明 2D Backdrop，让真 3D 精品屋与 3D 衣柜直通透显！
+            if (!Is3DScreen(id))
+                UiKit.Backdrop(frame, database.ActiveBg);
 
             RectTransform safe = UiKit.Stretch(frame, "Safe");
             ScreenFit.ApplySafeArea(safe);
@@ -537,7 +572,11 @@ namespace DressSort
 
         public void Show(ScreenId id)
         {
-            if (firstShow || pageCover == null || !Application.isPlaying)
+            // 首页 ↔ 换装间共享同一座 3D 精品屋平滑推镜（0.35s Cubic Ease-Out），绝不闪黄幕/黑屏！
+            bool smoothBoutiqueSwap = (current == ScreenId.Home && id == ScreenId.DressUp)
+                || (current == ScreenId.DressUp && id == ScreenId.Home);
+
+            if (firstShow || smoothBoutiqueSwap || pageCover == null || !Application.isPlaying)
             {
                 firstShow = false;
                 ApplyShow(id);
@@ -570,6 +609,12 @@ namespace DressSort
             }
 
             current = id;
+            bool instantCam = !Application.isPlaying;
+            cameraDirector?.SetTarget(id, instantCam);
+            heroStage?.SetScreen(id, instantCam);
+            if (Wardrobe != null)
+                heroStage?.SetRoomSkin(Wardrobe.EquippedBg);
+
             BgmId bgm = BgmId.Lobby;
             if (id == ScreenId.Game)
                 bgm = BgmId.Play;
@@ -583,6 +628,8 @@ namespace DressSort
                 next.gameObject.SetActive(true);
                 next.OnShow();
             }
+            if (!Application.isPlaying)
+                FlushRender3D();
         }
 
         /// <summary>材料结算点「下一关」。体力不够或全部通关就回首页。</summary>
@@ -636,10 +683,11 @@ namespace DressSort
         /// <summary>每关只玩一次，永远接着打下一关。全部通关返回 null。</summary>
         public LevelDef NextLevel => LevelAt(Wardrobe.LevelsCleared + 1);
 
-        /// <summary>切换全页背景。后面做换装背景页时直接调这个。</summary>
+        /// <summary>切换全页背景（同时驱动 3D 精品屋舞台主题配色）。</summary>
         public void SetBackground(int index)
         {
             database.SelectBg(index);
+            heroStage?.SetRoomSkin(index);
             Sprite bg = database.ActiveBg;
             foreach (var pair in panels)
             {

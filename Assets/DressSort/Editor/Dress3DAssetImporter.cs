@@ -1,28 +1,69 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
 namespace DressSort.EditorTools
 {
     /// <summary>
-    /// 3D 纸娃娃与 2.5D 棋盘裙资产自动导入管线：
-    /// 1. 自动对 Resources/Dress3D/Models & BoardModels 下的 FBX 开启 isReadable、关闭外部材质导入，
-    ///    并在导入期将「位置焊接平滑平均法线」烘焙至 mesh.tangents.xyz（w=1），
-    ///    使 SkinnedMeshRenderer 与静态网格在微信 WebGL 真机上实现 0 CPU 开销水密 Inverted-Hull 漫画描边！
-    /// 2. 自动为 Board25D/*.png 配置清晰 Sprite，为 Textures/*.png 配置高质量贴图；
-    /// 3. 自动将 DressComicToon / DressPremulUI 注册进 AlwaysIncludedShaders 防小游戏打包裁剪。
+    /// 3D 纸娃娃、全 3D 棋盘（BoardLod1）、雕塑道具（Props）、3D 舞台（Stages）与 CDN ArtPacks 自动导入管线：
+    /// 1. Models/（含 ArtPacks 下角色/头/翅）→ Generic 骨架 + isReadable + 切线空间平滑描边法线；
+    /// 2. BoardModels/、BoardLod1/、Props/、Stages/ → animationType=None + isReadable + 切线空间平滑描边法线；
+    /// 3. 所有 3D 贴图强制 WeixinMiniGame ASTC_4x4 Q100（/hair_ 严禁 alphaIsTransparency + 2048px，
+    ///    /expr_ alphaIsTransparency=true + 1024px，Board25D 512px Sprite，Props/Stages/Textures 512–1024px Kaiser Mipmap）；
+    /// 4. 自动将 DressComicToon / DressPartMask / DressPremulUI / DressBubble3D 注册进 AlwaysIncludedShaders；
+    /// 5. 提供 Phase 0 全 3D 竖切双分辨率（720×1280 & 1170×2532）实机验收截图入口。
     /// </summary>
     public class Dress3DAssetImporter : AssetPostprocessor
     {
         const string Root3D = "Assets/DressSort/Resources/Dress3D/";
+        const string ArtPacksRoot = "Assets/DressSort/ArtPacks/";
         const string ModelsRoot = Root3D + "Models/";
         const string BoardModelsRoot = Root3D + "BoardModels/";
+        const string BoardLod1Root = Root3D + "BoardLod1/";
+        const string PropsRoot = Root3D + "Props/";
+        const string StagesRoot = Root3D + "Stages/";
         const string Board25DRoot = Root3D + "Board25D/";
         const string TexturesRoot = Root3D + "Textures/";
 
+        static bool IsRiggedModelPath(string path)
+        {
+            if (path.StartsWith(ModelsRoot, StringComparison.Ordinal))
+                return true;
+            if (path.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
+            {
+                return path.Contains("/Models/") || path.Contains("/Heads/") || path.Contains("/Wings/");
+            }
+            return false;
+        }
+
+        static bool IsStaticModelPath(string path)
+        {
+            if (path.StartsWith(BoardModelsRoot, StringComparison.Ordinal)
+                || path.StartsWith(BoardLod1Root, StringComparison.Ordinal)
+                || path.StartsWith(PropsRoot, StringComparison.Ordinal)
+                || path.StartsWith(StagesRoot, StringComparison.Ordinal))
+                return true;
+            if (path.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
+            {
+                return !IsRiggedModelPath(path);
+            }
+            return false;
+        }
+
+        static bool IsManaged3DTexturePath(string path)
+        {
+            return path.StartsWith(Root3D, StringComparison.Ordinal)
+                || path.StartsWith(ArtPacksRoot, StringComparison.Ordinal);
+        }
+
         void OnPreprocessModel()
         {
-            if (!assetPath.StartsWith(ModelsRoot) && !assetPath.StartsWith(BoardModelsRoot))
+            bool rigged = IsRiggedModelPath(assetPath);
+            bool stat = !rigged && IsStaticModelPath(assetPath);
+            if (!rigged && !stat)
                 return;
 
             var mi = (ModelImporter)assetImporter;
@@ -39,16 +80,16 @@ namespace DressSort.EditorTools
             // 保留来自 Blender 的头部自定义球面法线（消除卡通脸部硬阴影）
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.None;
-            // 角色素体与换装部件必须保留 Generic 骨架与蒙皮（None 会剥离 SkinnedMeshRenderer！），
-            // 棋盘静态迷你裙则保持 None 以省去多余骨骼节点。
-            mi.animationType = assetPath.StartsWith(ModelsRoot)
+            // 角色素体/母版裙/头模/翅膀必须保留 Generic 骨架与蒙皮；
+            // 棋盘 LOD1 挂裙、3D 道具与 3D 舞台建筑为静态网，保持 None 省骨骼节点并利好 GPU Instancing。
+            mi.animationType = rigged
                 ? ModelImporterAnimationType.Generic
                 : ModelImporterAnimationType.None;
         }
 
         void OnPostprocessModel(GameObject root)
         {
-            if (!assetPath.StartsWith(ModelsRoot) && !assetPath.StartsWith(BoardModelsRoot))
+            if (!IsRiggedModelPath(assetPath) && !IsStaticModelPath(assetPath))
                 return;
 
             var processed = new HashSet<Mesh>();
@@ -64,21 +105,42 @@ namespace DressSort.EditorTools
             }
         }
 
+        static void Compute3DTextureSpec(string path, out bool isHairMask, out int expectedMaxSize, out TextureWrapMode expectedWrap)
+        {
+            isHairMask = path.Contains("/hair_") && !path.Contains("/expr_");
+            bool isStageOrTrim = path.StartsWith(StagesRoot, StringComparison.Ordinal)
+                || path.Contains("/room_")
+                || path.Contains("/rack_");
+            bool isPropTex = path.StartsWith(PropsRoot, StringComparison.Ordinal)
+                || path.Contains("/prop_");
+            bool hiRes = isStageOrTrim
+                || isPropTex
+                || path.EndsWith("body_skin.png", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("face_atlas.png", StringComparison.OrdinalIgnoreCase)
+                || path.Contains("/face_")
+                || path.Contains("/expr_")
+                || path.Contains("/tpl_")
+                || path.Contains("/wing_");
+            // Unity 绝不会把 512px 源图放大到 1024px，因此 max=1024 可原生保真 512px 与 1024px 道具/场景贴图
+            expectedMaxSize = isHairMask ? 2048 : (hiRes ? 1024 : 512);
+            expectedWrap = isStageOrTrim ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+        }
+
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Root3D)) return;
+            if (!IsManaged3DTexturePath(assetPath)) return;
 
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = false;
+            Compute3DTextureSpec(assetPath, out bool isHairMaskTex, out int expectedMaxSize, out TextureWrapMode expectedWrap);
             // hair_*.png 的 Alpha 通道存储「纯头发换色遮罩 (HairMask)」，严禁开启 alphaIsTransparency，
             // 否则 Unity 导入器会对 alpha=0 的脸部像素执行 RGB 颜色膨胀导致发色渗脸！
-            bool isHairMaskTex = assetPath.StartsWith(TexturesRoot) && assetPath.Contains("/hair_");
             ti.alphaIsTransparency = !isHairMaskTex;
             ti.filterMode = FilterMode.Bilinear;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
 
-            if (assetPath.StartsWith(Board25DRoot))
+            if (assetPath.StartsWith(Board25DRoot, StringComparison.Ordinal))
             {
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
@@ -89,26 +151,21 @@ namespace DressSort.EditorTools
                 ts.spriteMeshType = SpriteMeshType.FullRect;
                 ti.SetTextureSettings(ts);
             }
-            else if (assetPath.StartsWith(TexturesRoot))
+            else if (assetPath.StartsWith(TexturesRoot, StringComparison.Ordinal)
+                || assetPath.StartsWith(PropsRoot, StringComparison.Ordinal)
+                || assetPath.StartsWith(StagesRoot, StringComparison.Ordinal)
+                || assetPath.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
                 // 3D 模型贴图启用 Kaiser 三线性 Mipmap + 4x 各向异性过滤：
-                // 彻底消除缩放到手机屏幕后水手双杠/眼睛睫毛/波点的跳采样断线与发糊！
+                // 彻底消除缩放到手机屏幕后水手双杠/眼睛睫毛/波点/衣柜线脚的跳采样断线与发糊！
                 ti.mipmapEnabled = true;
                 ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
                 ti.filterMode = FilterMode.Trilinear;
                 ti.anisoLevel = 4;
-                bool ultraRes = assetPath.Contains("/hair_");
-                bool hiRes = assetPath.EndsWith("body_skin.png")
-                    || assetPath.EndsWith("face_atlas.png")
-                    || assetPath.Contains("/face_")
-                    || assetPath.Contains("/expr_")
-                    || assetPath.Contains("/dress_")
-                    || assetPath.Contains("/tpl_")
-                    || assetPath.Contains("/wing_");
-                ti.maxTextureSize = ultraRes ? 2048 : (hiRes ? 1024 : 512);
-                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = expectedMaxSize;
+                ti.wrapMode = expectedWrap;
             }
 
             // 微信小游戏强制 ASTC 4x4 质量 100（绝不掉到 ASTC 6x6/8x8 导致真机五官和衣裙发糊！）
@@ -173,6 +230,8 @@ namespace DressSort.EditorTools
                 Root3D + "Shaders/DressComicToon.shader",
                 Root3D + "Shaders/DressPartMask.shader",
                 Root3D + "Shaders/DressPremulUI.shader",
+                Root3D + "Shaders/DressBubble3D.shader",
+                Root3D + "Shaders/DressComicToonWorld3D.shader",
             };
             var graphicsObj = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if (graphicsObj == null || graphicsObj.Length == 0) return;
@@ -214,7 +273,14 @@ namespace DressSort.EditorTools
 
         static void EnsureHairMaskImportSettings()
         {
-            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { TexturesRoot.TrimEnd('/') });
+            var searchDirs = new List<string>();
+            AddIfValidFolder(searchDirs, TexturesRoot.TrimEnd('/'));
+            AddIfValidFolder(searchDirs, PropsRoot.TrimEnd('/'));
+            AddIfValidFolder(searchDirs, StagesRoot.TrimEnd('/'));
+            AddIfValidFolder(searchDirs, ArtPacksRoot.TrimEnd('/'));
+            if (searchDirs.Count == 0) return;
+
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", searchDirs.ToArray());
             int reimported = 0;
             foreach (string guid in guids)
             {
@@ -222,49 +288,325 @@ namespace DressSort.EditorTools
                 var ti = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (ti == null) continue;
 
-                if (path.Contains("/hair_"))
-                {
-                    if (ti.alphaIsTransparency || ti.maxTextureSize < 2048)
-                    {
-                        ti.alphaIsTransparency = false;
-                        ti.maxTextureSize = 2048;
-                        ti.SaveAndReimport();
-                        reimported++;
-                    }
-                }
-                else if (path.Contains("/expr_"))
-                {
-                    if (!ti.alphaIsTransparency || ti.maxTextureSize != 1024)
-                    {
-                        ti.alphaIsTransparency = true;
-                        ti.maxTextureSize = 1024;
-                        ti.SaveAndReimport();
-                        reimported++;
-                    }
-                }
+                Compute3DTextureSpec(path, out bool isHairMask, out int expectedMaxSize, out TextureWrapMode expectedWrap);
+                bool expectedAlphaTrans = !isHairMask;
+                var wx = ti.GetPlatformTextureSettings("WeixinMiniGame");
+                bool mismatch = ti.textureType != TextureImporterType.Default
+                    || !ti.sRGBTexture
+                    || ti.alphaIsTransparency != expectedAlphaTrans
+                    || !ti.mipmapEnabled
+                    || ti.mipmapFilter != TextureImporterMipFilter.KaiserFilter
+                    || ti.filterMode != FilterMode.Trilinear
+                    || ti.anisoLevel != 4
+                    || ti.maxTextureSize != expectedMaxSize
+                    || ti.wrapMode != expectedWrap
+                    || !wx.overridden
+                    || wx.format != TextureImporterFormat.ASTC_4x4
+                    || wx.compressionQuality != 100
+                    || wx.maxTextureSize != expectedMaxSize;
+
+                if (!mismatch) continue;
+
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = expectedAlphaTrans;
+                ti.mipmapEnabled = true;
+                ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 4;
+                ti.maxTextureSize = expectedMaxSize;
+                ti.wrapMode = expectedWrap;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                wx.overridden = true;
+                wx.maxTextureSize = expectedMaxSize;
+                wx.format = TextureImporterFormat.ASTC_4x4;
+                wx.compressionQuality = 100;
+                ti.SetPlatformTextureSettings(wx);
+                ti.SaveAndReimport();
+                reimported++;
             }
             if (reimported > 0)
-                Debug.Log($"[3D HairMask] 已自动校准 {reimported} 张头发遮罩/表情图集导入参数");
+                Debug.Log($"[3D Importer] 已自动校准 {reimported} 张 3D 贴图（Default/KaiserMip/Wrap/MaxSize/ASTC_4x4 Q100）");
         }
 
         static void EnsureModelsImportedWithRig()
         {
-            string[] guids = AssetDatabase.FindAssets("t:Model", new[] { ModelsRoot.TrimEnd('/') });
             int reimported = 0;
-            foreach (string guid in guids)
+            if (AssetDatabase.IsValidFolder(ModelsRoot.TrimEnd('/')))
             {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                var mi = AssetImporter.GetAtPath(path) as ModelImporter;
-                if (mi != null && mi.animationType != ModelImporterAnimationType.Generic)
+                string[] guids = AssetDatabase.FindAssets("t:Model", new[] { ModelsRoot.TrimEnd('/') });
+                foreach (string guid in guids)
                 {
-                    mi.animationType = ModelImporterAnimationType.Generic;
-                    mi.SaveAndReimport();
-                    reimported++;
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+                    if (mi != null && (mi.animationType != ModelImporterAnimationType.Generic || !mi.isReadable))
+                    {
+                        mi.animationType = ModelImporterAnimationType.Generic;
+                        mi.isReadable = true;
+                        mi.SaveAndReimport();
+                        reimported++;
+                    }
                 }
             }
+
+            var staticDirs = new List<string>();
+            AddIfValidFolder(staticDirs, BoardLod1Root.TrimEnd('/'));
+            AddIfValidFolder(staticDirs, PropsRoot.TrimEnd('/'));
+            AddIfValidFolder(staticDirs, StagesRoot.TrimEnd('/'));
+            if (staticDirs.Count > 0)
+            {
+                string[] guids = AssetDatabase.FindAssets("t:Model", staticDirs.ToArray());
+                foreach (string guid in guids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+                    if (mi != null && (mi.animationType != ModelImporterAnimationType.None || !mi.isReadable
+                        || mi.materialImportMode != ModelImporterMaterialImportMode.None))
+                    {
+                        mi.animationType = ModelImporterAnimationType.None;
+                        mi.isReadable = true;
+                        mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                        mi.SaveAndReimport();
+                        reimported++;
+                    }
+                }
+            }
+
             if (reimported > 0)
-                Debug.Log($"[3D PoC] 已自动将 {reimported} 个纸娃娃 FBX 重导为 Generic 共享蒙皮骨架");
+                Debug.Log($"[3D Importer] 已自动校准 {reimported} 个 3D FBX 模型导入配置");
         }
+
+        static void AddIfValidFolder(List<string> list, string folder)
+        {
+            if (AssetDatabase.IsValidFolder(folder))
+                list.Add(folder);
+        }
+
+        // ============================================================ Phase 0 全 3D 竖切双分辨率验收截图
+
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/生成 Phase 0 全 3D 竖切双分辨率验收截图", priority = 44)]
+        public static void CapturePhase0VerticalSliceScreenshots()
+        {
+            RegisterShadersInGraphicsSettings();
+            SpriteImportSettings.EnsureUi3DCoreAtlas();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "phase0_shots");
+            Directory.CreateDirectory(outDir);
+
+            CapturePhase0Set(outDir, 720, 1280, "720x1280");
+            CapturePhase0Set(outDir, 1170, 2532, "1170x2532");
+            Debug.Log("[Phase 0 QA] 全部双分辨率全 3D 竖切验收截图已保存至 " + outDir);
+        }
+
+        static void CapturePhase0Set(string outDir, int w, int h, string tag)
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
+                UnityEditor.SceneManagement.NewSceneMode.Single);
+
+            // 必须在 NewScene(EmptyScene, Single) 之后加载 GameDatabase，防止切换空场景将其卸载置空！
+            var db = AssetDatabase.LoadAssetAtPath<GameDatabase>("Assets/DressSort/Data/GameDatabase.asset");
+            if (db == null)
+            {
+                Debug.LogError($"[Phase 0 QA] ({tag}) 未找到 Assets/DressSort/Data/GameDatabase.asset");
+                return;
+            }
+
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            rt.Create();
+
+            var camGo = new GameObject("Phase0CaptureCam", typeof(Camera));
+            camGo.tag = "MainCamera";
+            var cam = camGo.GetComponent<Camera>();
+            cam.orthographic = false;
+            cam.fieldOfView = 27f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 120f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.97f, 0.94f, 0.92f, 1f);
+            cam.targetTexture = rt;
+            cam.allowMSAA = true;
+            cam.allowHDR = false;
+
+            var appGo = new GameObject("App");
+            var app = appGo.AddComponent<App>();
+            app.Boot(cam, db);
+            app.Wardrobe.Wipe();
+            foreach (ItemDef item in db.items)
+                app.Wardrobe.Unlock(item);
+
+            // 默认穿戴招牌套（泳池水手裙 + 杏橙短发 + 水蓝仙翼）
+            app.Wardrobe.Equip(db.Find("teal_sailor"));
+            app.Wardrobe.Equip(db.Find("hair_apricot"));
+            app.Wardrobe.Equip(db.Find("wing_aqua"));
+
+            // 1) Home 3D 精品屋 — Mode A（Option B 同步透视 RT，零损双色描边）
+            app.Show(ScreenId.Home);
+            InvokeHeroRenderMode(false);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_01_home_modeA_optionB.png"));
+
+            // 2) Home 3D 精品屋 — Mode B（直入 3D 世界 + 平滑切线 Inverted-Hull，供 A/B 对比！）
+            InvokeHeroRenderMode(true);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_02_home_modeB_direct3d.png"));
+
+            // 切回默认 Mode A
+            InvokeHeroRenderMode(false);
+
+            // 3) DressUp 3D 精品屋平滑推镜视角
+            app.Show(ScreenId.DressUp);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_03_dressup_boutique.png"));
+
+            // 4) Level 1 全 3D 精品衣柜：待机态 / 拖拽悬停态 / 清列连击特效态
+            EnterGameLevelForCapture(app, 1);
+            InvokeBoardDragPreview(app, -1);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_04_game_lv01_idle.png"));
+
+            InvokeBoardDragPreview(app, 1);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_05_game_lv01_drag_hover.png"));
+
+            InvokeBoardDragPreview(app, -1);
+            InvokeBoardClearFx(app, 0);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_06_game_lv01_combo_fx.png"));
+
+            // 5) 5 大核心 3D 机制验收（Lv 6 包裹 / Lv 11 防尘罩 / Lv 14 专属气泡 / Lv 19 金锁+翼钥 / Lv 23 闹钟）
+            int[] mechLevels = { 6, 11, 14, 19, 23 };
+            string[] mechTags = { "07_game_lv06_parcels", "08_game_lv11_dustcover", "09_game_lv14_bubble", "10_game_lv19_lock_key", "11_game_lv23_alarm" };
+            for (int i = 0; i < mechLevels.Length; i++)
+            {
+                EnterGameLevelForCapture(app, mechLevels[i]);
+                FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_{mechTags[i]}.png"));
+            }
+
+            // 清理全部临时对象与离屏舞台，避免分辨率间残留
+            cam.targetTexture = null;
+            UnityEngine.Object.DestroyImmediate(appGo);
+            UnityEngine.Object.DestroyImmediate(camGo);
+            rt.Release();
+            UnityEngine.Object.DestroyImmediate(rt);
+            CleanupTempStudios();
+        }
+
+        static void EnterGameLevelForCapture(App app, int levelIndex)
+        {
+            LevelDef lv = app.LevelAt(levelIndex);
+            if (lv == null)
+            {
+                Debug.LogWarning($"[Phase 0 QA] 无法加载第 {levelIndex} 关 LevelDef");
+                return;
+            }
+            app.CurrentLevel = lv;
+            app.Show(ScreenId.Game);
+        }
+
+        static void FlushAndSnap(App app, Camera cam, RenderTexture rt, string path)
+        {
+            Canvas.ForceUpdateCanvases();
+            InvokeAppFlushRender3D(app);
+            RenderAll3DStages();
+            SaveRt(cam, rt, path);
+        }
+
+        static void InvokeAppFlushRender3D(App app)
+        {
+            if (app == null) return;
+            MethodInfo m = typeof(App).GetMethod("FlushRender3D", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (m != null)
+                m.Invoke(app, null);
+        }
+
+        static void InvokeHeroRenderMode(bool directWorld)
+        {
+            Type heroType = FindRuntimeType("DressSort.HeroStageSingleton");
+            if (heroType == null) return;
+
+            PropertyInfo staticProp = heroType.GetProperty("UseDirectWorldMode", BindingFlags.Public | BindingFlags.Static);
+            if (staticProp != null && staticProp.CanWrite)
+                staticProp.SetValue(null, directWorld);
+            else
+            {
+                FieldInfo staticField = heroType.GetField("UseDirectWorldMode", BindingFlags.Public | BindingFlags.Static);
+                if (staticField != null) staticField.SetValue(null, directWorld);
+            }
+
+            MethodInfo staticSet = heroType.GetMethod("SetRenderMode", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(bool) }, null);
+            if (staticSet != null)
+            {
+                staticSet.Invoke(null, new object[] { directWorld });
+                return;
+            }
+
+            PropertyInfo instProp = heroType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
+            object inst = instProp != null ? instProp.GetValue(null) : UnityEngine.Object.FindObjectOfType(heroType, true);
+            if (inst != null)
+            {
+                MethodInfo dbg = heroType.GetMethod("DebugSetHeroRenderMode", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(bool) }, null);
+                if (dbg != null) dbg.Invoke(inst, new object[] { directWorld });
+            }
+        }
+
+        static object FindBoard3DStage(App app)
+        {
+            Type boardType = FindRuntimeType("DressSort.Board3DStage");
+            if (boardType == null) return null;
+
+            GamePanel gp = app != null ? app.PanelOf<GamePanel>(ScreenId.Game) : null;
+            if (gp != null)
+            {
+                PropertyInfo stageProp = typeof(GamePanel).GetProperty("Stage3D", BindingFlags.Public | BindingFlags.Instance);
+                object fromPanel = stageProp != null ? stageProp.GetValue(gp) : null;
+                if (fromPanel != null) return fromPanel;
+            }
+
+            PropertyInfo activeProp = boardType.GetProperty("Active", BindingFlags.Public | BindingFlags.Static);
+            object active = activeProp != null ? activeProp.GetValue(null) : null;
+            return active ?? UnityEngine.Object.FindObjectOfType(boardType, true);
+        }
+
+        static void InvokeBoardDragPreview(App app, int colIndex)
+        {
+            object stage = FindBoard3DStage(app);
+            if (stage == null) return;
+            MethodInfo m = stage.GetType().GetMethod("DebugSetDragPreview", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
+            if (m != null) m.Invoke(stage, new object[] { colIndex });
+        }
+
+        static void InvokeBoardClearFx(App app, int colIndex)
+        {
+            object stage = FindBoard3DStage(app);
+            if (stage == null) return;
+            MethodInfo m = stage.GetType().GetMethod("DebugTriggerColumnClearFx", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
+            if (m != null) m.Invoke(stage, new object[] { colIndex });
+        }
+
+        static Type FindRuntimeType(string fullName)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType(fullName, false);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        static void CleanupTempStudios()
+        {
+            foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>(true))
+            {
+                if (t == null || t.parent != null) continue;
+                string n = t.name;
+                if (n.StartsWith("PaperDoll3DStudio_", StringComparison.Ordinal)
+                    || n.StartsWith("FlyingDress3DStudio", StringComparison.Ordinal)
+                    || n.StartsWith("HeroStageSingleton", StringComparison.Ordinal)
+                    || n.StartsWith("Board3DStage", StringComparison.Ordinal)
+                    || n.StartsWith("CameraDirector3D", StringComparison.Ordinal))
+                {
+                    UnityEngine.Object.DestroyImmediate(t.gameObject);
+                }
+            }
+        }
+
+        // ============================================================ 既有 PoC / 表情 / 换色验收截图
 
         /// <summary>
         /// 离线/UnityMCP 双分辨率 PoC 实机截图验收入口（同时验证 3D 纸娃娃换装、360° 旋转与 2.5D 棋盘+3D 手持裙）。
@@ -275,10 +617,10 @@ namespace DressSort.EditorTools
             RegisterShadersInGraphicsSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "poc3d_shots");
-            System.IO.Directory.CreateDirectory(outDir);
+            string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "poc3d_shots");
+            Directory.CreateDirectory(outDir);
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(
                 UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
                 UnityEditor.SceneManagement.NewSceneMode.Single);
             var db = AssetDatabase.LoadAssetAtPath<GameDatabase>("Assets/DressSort/Data/GameDatabase.asset");
@@ -299,8 +641,8 @@ namespace DressSort.EditorTools
             RegisterShadersInGraphicsSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "anim_expr_shots");
-            System.IO.Directory.CreateDirectory(outDir);
+            string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "anim_expr_shots");
+            Directory.CreateDirectory(outDir);
 
             UnityEditor.SceneManagement.EditorSceneManager.NewScene(
                 UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
@@ -335,9 +677,9 @@ namespace DressSort.EditorTools
                 if (!string.IsNullOrEmpty(wingId)) app.Wardrobe.Equip(db.Find(wingId));
                 else app.Wardrobe.Unequip(ItemSlot.Wings);
                 app.Show(scr);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.DebugSetPoseAndExpression(expr, fl, prog, clk, yaw);
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, file));
+                SaveRt(cam, rt, Path.Combine(outDir, file));
             }
 
             // 短发杏橙头：5 态表情 + 自然站姿 / 歪头 / 摆裙 / 招手 / 无袖裸臂 / 3/4 视角
@@ -356,9 +698,10 @@ namespace DressSort.EditorTools
             Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp,  2, 3, 0.25f, 1.10f,  0f, "anim_11_milktea_happy_sway.png");
 
             cam.targetTexture = null;
-            Object.DestroyImmediate(appGo);
-            Object.DestroyImmediate(camGo);
-            Object.DestroyImmediate(rt);
+            UnityEngine.Object.DestroyImmediate(appGo);
+            UnityEngine.Object.DestroyImmediate(camGo);
+            UnityEngine.Object.DestroyImmediate(rt);
+            CleanupTempStudios();
             Debug.Log("[3D Anim/Expr] 全部 11 张自然微动作与动态表情验收图已保存至 " + outDir);
         }
 
@@ -368,8 +711,8 @@ namespace DressSort.EditorTools
             RegisterShadersInGraphicsSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "hair_recolor_shots");
-            System.IO.Directory.CreateDirectory(outDir);
+            string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "hair_recolor_shots");
+            Directory.CreateDirectory(outDir);
 
             UnityEditor.SceneManagement.EditorSceneManager.NewScene(
                 UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
@@ -404,9 +747,9 @@ namespace DressSort.EditorTools
                 if (!string.IsNullOrEmpty(wingId)) app.Wardrobe.Equip(db.Find(wingId));
                 else app.Wardrobe.Unequip(ItemSlot.Wings);
                 app.Show(scr);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.DebugSetPoseAndExpression(expr, fl, prog, 0.50f, yaw);
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, file));
+                SaveRt(cam, rt, Path.Combine(outDir, file));
             }
 
             // 原版高颜值混元 3D 双头 + 全套精准纯头发染色 + 眨眼/微表情/自然动作 + 背面质检！
@@ -425,11 +768,10 @@ namespace DressSort.EditorTools
             Snap("teal_sailor",  "hair_ice_wave",     "",          ScreenId.DressUp, -1, 0, 0.0f, 160f, "hr_12_milktea_back_ice.png");
 
             cam.targetTexture = null;
-            Object.DestroyImmediate(appGo);
-            Object.DestroyImmediate(camGo);
-            Object.DestroyImmediate(rt);
-            foreach (var t in Object.FindObjectsOfType<Transform>(true))
-                if (t.name.StartsWith("PaperDoll3DStudio_")) Object.DestroyImmediate(t.gameObject);
+            UnityEngine.Object.DestroyImmediate(appGo);
+            UnityEngine.Object.DestroyImmediate(camGo);
+            UnityEngine.Object.DestroyImmediate(rt);
+            CleanupTempStudios();
             Debug.Log("[Option B HairRecolor] 全部 12 张原版混元3D头+精准纯发换色与表情验收截图已输出至 " + outDir);
         }
 
@@ -457,83 +799,80 @@ namespace DressSort.EditorTools
             app.Wardrobe.Equip(db.Find("wing_aqua"));
             app.Show(ScreenId.Home);
             RenderAll3DStages();
-            foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+            foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                 Debug.Log($"[3D PoC] {tag} Home stage: {st.DebugSummary()}");
-            SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_01_home_3d.png"));
+            SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_01_home_3d.png"));
 
             if (tag == "720x1280")
             {
-                // 2) 装扮页：草莓无袖裙正面（复现用户图 2，验收单根 C2 光滑流畅手臂！）
                 app.Wardrobe.Equip(db.Find("strawberry"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_02_dressup_strawberry.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_02_dressup_strawberry.png"));
 
-                // 3) 装扮页：橙子背心无袖裙正面（验收无袖裸臂流畅线条！）
                 app.Wardrobe.Equip(db.Find("orange_slice"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_03_dressup_orange.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_03_dressup_orange.png"));
 
-                // 4) 装扮页：水手裙正侧 90° + 粉格长发 + 蛋糕黑裙背面
                 app.Wardrobe.Equip(db.Find("teal_sailor"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(92f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_04_dressup_side_sailor.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_04_dressup_side_sailor.png"));
 
                 app.Wardrobe.Equip(db.Find("pink_gingham"));
                 app.Wardrobe.Equip(db.Find("hair_milktea_long"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.DressUp);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_05_dressup_gingham.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_05_dressup_gingham.png"));
 
                 app.Wardrobe.Equip(db.Find("black_ribbon"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Unequip(ItemSlot.Wings);
                 app.Show(ScreenId.DressUp);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(150f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_06_dressup_cake_back.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_06_dressup_cake_back.png"));
 
-                // 7) 1:1 复现用户实机黄柠檬裙截图，验收娃娃领-肩线 0 台阶顺滑过渡与盲盒手办质感！
                 app.Wardrobe.Equip(db.Find("lemon_print"));
                 app.Wardrobe.Equip(db.Find("hair_apricot"));
                 app.Wardrobe.Equip(db.Find("wing_rose"));
                 app.Show(ScreenId.Home);
-                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                     st.SetYaw(0f);
                 RenderAll3DStages();
-                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_07_home_lemon.png"));
+                SaveRt(cam, rt, Path.Combine(outDir, $"poc_{tag}_07_home_lemon.png"));
             }
 
             cam.targetTexture = null;
-            Object.DestroyImmediate(appGo);
-            Object.DestroyImmediate(camGo);
-            Object.DestroyImmediate(rt);
+            UnityEngine.Object.DestroyImmediate(appGo);
+            UnityEngine.Object.DestroyImmediate(camGo);
+            UnityEngine.Object.DestroyImmediate(rt);
+            CleanupTempStudios();
         }
 
         static void RenderAll3DStages()
         {
             Canvas.ForceUpdateCanvases();
-            foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+            foreach (var st in UnityEngine.Object.FindObjectsOfType<PaperDoll3DStage>(true))
                 st.RenderNow();
-            foreach (var rig in Object.FindObjectsOfType<FlyingDress3DRig>(true))
+            foreach (var rig in UnityEngine.Object.FindObjectsOfType<FlyingDress3DRig>(true))
                 rig.RenderNow();
         }
 
@@ -547,8 +886,8 @@ namespace DressSort.EditorTools
             tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
-            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(tex);
         }
     }
 }
