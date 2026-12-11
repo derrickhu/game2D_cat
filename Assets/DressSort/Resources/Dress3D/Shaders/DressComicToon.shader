@@ -20,6 +20,9 @@ Shader "DressSort/ComicToon3D"
         _SpecStrength ("Vinyl Satin Specular", Range(0, 1)) = 0.0
         _SpecPower ("Specular Tightness", Float) = 20.0
         _BounceStrength ("Stage Floor Bounce", Range(0, 1)) = 0.0
+        _FaceExprTex ("Face Expression 2x2 Atlas", 2D) = "black" {}
+        _FaceExprST ("Expression Cell Scale(xy) Offset(zw)", Vector) = (0.5, 0.5, 0.0, 0.5)
+        _FaceExprWeight ("Face Expression Blend", Range(0, 1)) = 0.0
     }
     SubShader
     {
@@ -56,12 +59,16 @@ Shader "DressSort/ComicToon3D"
             float _SpecStrength;
             float _SpecPower;
             float _BounceStrength;
+            sampler2D _FaceExprTex;
+            float4 _FaceExprST;
+            float _FaceExprWeight;
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
+                float2 uv2 : TEXCOORD1;
                 fixed4 color : COLOR;
             };
 
@@ -71,6 +78,7 @@ Shader "DressSort/ComicToon3D"
                 float2 uv : TEXCOORD0;
                 float3 worldN : TEXCOORD1;
                 float3 viewDir : TEXCOORD2;
+                float2 uv2 : TEXCOORD3;
                 fixed4 vcol : COLOR;
             };
 
@@ -82,6 +90,7 @@ Shader "DressSort/ComicToon3D"
                 float3 worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.worldN = UnityObjectToWorldNormal(v.normal);
                 o.viewDir = normalize(_WorldSpaceCameraPos - worldPos);
+                o.uv2 = v.uv2;
                 o.vcol = v.color;
                 return o;
             }
@@ -101,6 +110,15 @@ Shader "DressSort/ComicToon3D"
                         tint = _Color.rgb;
                 }
                 float3 baseCol = tex.rgb * tint;
+
+                // 面部动态表情 UV2 无缝叠加（零额外网格、零外描边伪影、默认态 Weight=0 与原模 100% 像素一致！）
+                if (_FaceExprWeight > 0.001 && i.uv2.x > 0.002 && i.uv2.x < 0.998 && i.uv2.y > 0.002 && i.uv2.y < 0.998)
+                {
+                    float2 safeUV = clamp(i.uv2, 0.004, 0.996);
+                    float2 exprUV = safeUV * _FaceExprST.xy + _FaceExprST.zw;
+                    fixed4 expr = tex2D(_FaceExprTex, exprUV);
+                    baseCol = lerp(baseCol, expr.rgb, saturate(expr.a * _FaceExprWeight));
+                }
 
                 float3 N = normalize(i.worldN);
                 float3 L = normalize(_LightDir.xyz);

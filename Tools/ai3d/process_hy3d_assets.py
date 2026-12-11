@@ -258,6 +258,34 @@ def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int
     return dup
 
 
+def add_face_expr_uv2(obj: bpy.types.Object) -> None:
+    """为头模写入第二套 UV 通道 UVFaceExpr (Unity TEXCOORD1)，将正面人脸精准正交映射到 [0,1]^2：
+    - 仅正面脸颊/五官朝向面片 (centroid.y < -0.02 且 normal.y < -0.15) 映射正交 (X∈[-0.25,0.25], Z∈[0.85,1.35])；
+    - 后脑勺与顶底面一律置 (0, 0)，彻底杜绝表情穿透到后脑头发，且与原 UV0 零冲突！
+    """
+    mesh = obj.data
+    uv2 = mesh.uv_layers.get("UVFaceExpr") or mesh.uv_layers.new(name="UVFaceExpr")
+    verts = mesh.vertices
+    x_min, x_span = -0.25, 0.50
+    z_min, z_span = 0.85, 0.50
+    mapped_faces = 0
+    for poly in mesh.polygons:
+        c = poly.center
+        n = poly.normal
+        is_front = (c.y < -0.02) and (n.y < -0.15)
+        if is_front:
+            mapped_faces += 1
+        for li in poly.loop_indices:
+            if is_front:
+                co = verts[mesh.loops[li].vertex_index].co
+                u = (co.x - x_min) / x_span
+                v = (co.z - z_min) / z_span
+                uv2.data[li].uv = (u, v)
+            else:
+                uv2.data[li].uv = (0.0, 0.0)
+    print(f"🎭 [{obj.name}] 已写入面部动态表情 UV2 (UVFaceExpr): {mapped_faces}/{len(mesh.polygons)} 正面面片")
+
+
 def bake_figurine_vertex_ao(obj: bpy.types.Object, mode: str) -> None:
     """将手办级 3D 接触环境光遮蔽 (AO) 写入顶点色 Alpha 通道 (0.62..1.00)，大幅提升黏土人立体实体感：
     - limbs : 下巴下方脖颈投影、裙摆下方袜腿暗影、手臂下弧柔和体影；
@@ -992,8 +1020,9 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     t_uarm = len(upper_arms_obj.data.loop_triangles)
     t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=1.0)
 
-    # 烘焙盲盒手办级 3D 接触环境光遮蔽 (AO) 至顶点色 Alpha 通道
+    # 烘焙盲盒手办级 3D 接触环境光遮蔽 (AO) 至顶点色 Alpha 通道 + 头部写入动态表情 UV2
     bake_figurine_vertex_ao(head_obj, "head")
+    add_face_expr_uv2(head_obj)
     bake_figurine_vertex_ao(limbs_obj, "limbs")
     bake_figurine_vertex_ao(upper_arms_obj, "limbs")
 
@@ -1021,21 +1050,48 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
                 vg_neck.add([vi], 1.0 - t, "REPLACE")
                 vg_head.add([vi], t, "REPLACE")
 
-    # 水密一体手臂统一平滑肩臂权重（接缝处 100% 一致，呼吸抬臂如一体柔滑绝无断折！）
+    # 水密一体手臂统一平滑肩-肘-腕三级权重：
+    # - |x| <= 0.246（涵盖全部袖口接缝 0.236）：100% Chest->UpperArm 平滑过渡，与所有裙子袖口 0 错位！
+    # - |x| ∈ [0.246, 0.308]：柔顺过渡至 LowerArm（自然手肘微曲、告别僵硬 A-Pose！）
+    # - |x| ∈ [0.322, 0.358]：柔顺过渡至 Hand（可爱小手自然轻摆与招手互动！）
     for target_arm_obj in (upper_arms_obj, limbs_obj):
         ag_chest = target_arm_obj.vertex_groups.get("Chest") or target_arm_obj.vertex_groups.new(name="Chest")
         ag_ul = target_arm_obj.vertex_groups.get("UpperArm.L") or target_arm_obj.vertex_groups.new(name="UpperArm.L")
         ag_ur = target_arm_obj.vertex_groups.get("UpperArm.R") or target_arm_obj.vertex_groups.new(name="UpperArm.R")
+        ag_ll = target_arm_obj.vertex_groups.get("LowerArm.L") or target_arm_obj.vertex_groups.new(name="LowerArm.L")
+        ag_lr = target_arm_obj.vertex_groups.get("LowerArm.R") or target_arm_obj.vertex_groups.new(name="LowerArm.R")
+        ag_hl = target_arm_obj.vertex_groups.get("Hand.L") or target_arm_obj.vertex_groups.new(name="Hand.L")
+        ag_hr = target_arm_obj.vertex_groups.get("Hand.R") or target_arm_obj.vertex_groups.new(name="Hand.R")
         for vi, v in enumerate(target_arm_obj.data.vertices):
             ax = abs(v.co.x)
             if v.co.z >= 0.40 and ax >= 0.085 and (target_arm_obj is upper_arms_obj or ax >= 0.210):
                 for vg in target_arm_obj.vertex_groups:
                     vg.remove([vi])
-                t = float(np.clip((ax - 0.105) / 0.075, 0.0, 1.0))
-                if t < 0.999:
-                    ag_chest.add([vi], 1.0 - t, "REPLACE")
-                if t > 0.001:
-                    (ag_ul if v.co.x >= 0 else ag_ur).add([vi], t, "REPLACE")
+                is_l = (v.co.x >= 0)
+                vg_u = ag_ul if is_l else ag_ur
+                vg_lo = ag_ll if is_l else ag_lr
+                vg_ha = ag_hl if is_l else ag_hr
+                if ax <= 0.254:
+                    t = float(np.clip((ax - 0.105) / 0.075, 0.0, 1.0))
+                    if t < 0.999:
+                        ag_chest.add([vi], 1.0 - t, "REPLACE")
+                    if t > 0.001:
+                        vg_u.add([vi], t, "REPLACE")
+                elif ax <= 0.314:
+                    # 柔和 S 曲线手肘弯折权重（严格位于袖口接缝 0.236 外侧，无袖裸臂 0 缝隙！）
+                    tl = float(np.clip((ax - 0.254) / 0.060, 0.0, 1.0))
+                    tl = tl * tl * (3.0 - 2.0 * tl)
+                    if tl < 0.999:
+                        vg_u.add([vi], 1.0 - tl, "REPLACE")
+                    if tl > 0.001:
+                        vg_lo.add([vi], tl, "REPLACE")
+                else:
+                    th = float(np.clip((ax - 0.324) / 0.036, 0.0, 1.0))
+                    th = th * th * (3.0 - 2.0 * th)
+                    if th < 0.999:
+                        vg_lo.add([vi], 1.0 - th, "REPLACE")
+                    if th > 0.001:
+                        vg_ha.add([vi], th, "REPLACE")
 
     # 头部绑定 Head 骨
     head_obj.vertex_groups.clear()
@@ -1077,6 +1133,7 @@ def process_standalone_head(head_id: str, glb_path: Path, yaw_deg: float, lm: Di
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
     tris = decimate_smooth_and_vcol(obj, 6800, outline_alpha=1.0)
     bake_figurine_vertex_ao(obj, "head")
+    add_face_expr_uv2(obj)
 
     arm_obj = create_standard_hero_armature(lm)
     obj.vertex_groups.clear()

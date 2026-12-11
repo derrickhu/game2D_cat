@@ -99,6 +99,7 @@ namespace DressSort.EditorTools
                 bool ultraRes = assetPath.Contains("/hair_");
                 bool hiRes = assetPath.EndsWith("body_skin.png")
                     || assetPath.EndsWith("face_atlas.png")
+                    || assetPath.Contains("/expr_")
                     || assetPath.Contains("/dress_")
                     || assetPath.Contains("/tpl_")
                     || assetPath.Contains("/wing_");
@@ -250,6 +251,75 @@ namespace DressSort.EditorTools
             CaptureSet(db, outDir, 720, 1280, "720x1280");
             CaptureSet(db, outDir, 1170, 2532, "1170x2532");
             Debug.Log("[3D PoC] 验收截图全部输出至 " + outDir);
+        }
+
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/生成自然动作与眨眼表情验收截图", priority = 42)]
+        public static void CaptureExpressionAndAnimScreenshots()
+        {
+            RegisterShadersInGraphicsSettings();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "anim_expr_shots");
+            System.IO.Directory.CreateDirectory(outDir);
+
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
+                UnityEditor.SceneManagement.NewSceneMode.Single);
+            var db = AssetDatabase.LoadAssetAtPath<GameDatabase>("Assets/DressSort/Data/GameDatabase.asset");
+            if (db == null)
+            {
+                Debug.LogError("[3D Anim/Expr] 未找到 GameDatabase.asset");
+                return;
+            }
+
+            var rt = new RenderTexture(720, 1280, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            var camGo = new GameObject("AnimCaptureCam", typeof(Camera));
+            var cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Palette.Sky;
+            cam.targetTexture = rt;
+            camGo.transform.position = new Vector3(0f, 0f, -100f);
+
+            var appGo = new GameObject("App");
+            var app = appGo.AddComponent<App>();
+            app.Boot(cam, db);
+            app.Wardrobe.Wipe();
+            foreach (ItemDef item in db.items)
+                app.Wardrobe.Unlock(item);
+
+            void Snap(string dressId, string hairId, string wingId, ScreenId scr, int expr, int fl, float prog, float clk, float yaw, string file)
+            {
+                app.Wardrobe.Equip(db.Find(dressId));
+                app.Wardrobe.Equip(db.Find(hairId));
+                if (!string.IsNullOrEmpty(wingId)) app.Wardrobe.Equip(db.Find(wingId));
+                else app.Wardrobe.Unequip(ItemSlot.Wings);
+                app.Show(scr);
+                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                    st.DebugSetPoseAndExpression(expr, fl, prog, clk, yaw);
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, file));
+            }
+
+            // 短发杏橙头：5 态表情 + 自然站姿 / 歪头 / 摆裙 / 招手 / 无袖裸臂 / 3/4 视角
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,    -1, 0, 0.0f, 0.50f,   0f, "anim_01_apricot_idle_relaxed.png");
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,     0, 0, 0.0f, 0.50f,   0f, "anim_02_apricot_halfblink.png");
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,     1, 1, 0.50f, 0.80f,  0f, "anim_03_apricot_fullblink_tilt.png");
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,     2, 3, 0.25f, 1.10f,  0f, "anim_04_apricot_happy_sway.png");
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,     3, 2, 0.48f, 0.90f,  0f, "anim_05_apricot_wink_wave.png");
+            Snap("strawberry",   "hair_apricot",      "wing_rose", ScreenId.Home,     3, 2, 0.48f, 0.90f,  0f, "anim_06_apricot_sleeveless_wave.png");
+            Snap("lemon_print",  "hair_apricot",      "wing_rose", ScreenId.Home,     2, 0, 0.0f, 0.50f, -26f, "anim_07_apricot_34angle_happy.png");
+
+            // 奶茶长发头：默认 / 闭眼歪头 / 招手 Wink / 开心笑眼
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp, -1, 0, 0.0f, 0.50f,   0f, "anim_08_milktea_idle_default.png");
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp,  1, 1, 0.50f, 0.80f,  0f, "anim_09_milktea_fullblink_tilt.png");
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp,  3, 2, 0.48f, 0.90f,  0f, "anim_10_milktea_wink_wave.png");
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp,  2, 3, 0.25f, 1.10f,  0f, "anim_11_milktea_happy_sway.png");
+
+            cam.targetTexture = null;
+            Object.DestroyImmediate(appGo);
+            Object.DestroyImmediate(camGo);
+            Object.DestroyImmediate(rt);
+            Debug.Log("[3D Anim/Expr] 全部 11 张自然微动作与动态表情验收图已保存至 " + outDir);
         }
 
         static void CaptureSet(GameDatabase db, string outDir, int w, int h, string tag)

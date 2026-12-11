@@ -55,9 +55,10 @@ namespace DressSort
         GameObject heroInstance;
         readonly Dictionary<string, Transform> boneMap = new Dictionary<string, Transform>();
 
-        // 缓存初始姿态用于增量程序化动画（呼吸/转圈/弹簧跟动）
+        // 缓存初始姿态用于增量程序化动画（呼吸/转圈/角色空间骨骼微动作/弹簧跟动）
         readonly Dictionary<string, Quaternion> restLocalRot = new Dictionary<string, Quaternion>();
         readonly Dictionary<string, Vector3> restLocalPos = new Dictionary<string, Vector3>();
+        readonly Dictionary<string, Quaternion> restHeroRot = new Dictionary<string, Quaternion>();
 
         Shader toonShader;
         Shader partMaskShader;
@@ -78,19 +79,41 @@ namespace DressSort
         string loadedHairArchetype;
         string loadedWingArchetype;
 
-        // 互动旋转与动效状态
+        // 互动旋转与灵动待机状态机
+        enum IdleFlourish { None = 0, HeadTilt = 1, CuteWave = 2, SkirtSway = 3, HappyBounce = 4 }
+
         float yawDeg;
         float yawVel;
         bool dragging;
         bool draggedMoved;
         float animClock;
-        float blinkTimer = 3.1f;
-        float blinkRemain;
+
+        // 3 帧丝滑自动眨眼（睁眼 → 半闭 → 全闭 → 半闭 → 睁眼，偶发俏皮双眨眼）+ 互动表情
+        float blinkTimer = 2.4f;
+        float blinkElapsed = -1f;
+        const float BlinkTotalDur = 0.165f;
+        bool pendingDoubleBlink;
         float reactTimer;
-        int reactFaceCell; // 0=Smug, 1=Blink, 2=Happy, 3=Surprised
+        int reactFaceCell = -1; // -1=Default, 0=HalfBlink, 1=FullBlink, 2=Happy^^, 3=SparkleWink
+        int activeFaceCell = -1;
+        int tapCycle;
+
+        // 自主可爱待机微动作（歪头 / 招手 Wink / 摆裙欣赏 / 开心小踮步）
+        IdleFlourish curFlourish = IdleFlourish.None;
+        float flourishTimer = 3.8f;
+        float flourishElapsed;
+        float flourishDuration = 2.1f;
+        float flourishSign = 1f;
+        int lastFlourishIdx;
+
+        // 换装转圈与点击弹性跳动
         float twirlRemain;
-        float twirlDuration = 0.62f;
+        float twirlDuration = 0.68f;
         float hopPhase;
+        float tapWaveRemain;
+
+        // 确定性预览锁定（仅用于 Unity 自动化截图验收，正常游戏恒为 false）
+        bool debugPoseLocked;
 
         // 二阶弹簧状态（裙摆/长发/翅膀）
         float skirtFlare;
@@ -367,6 +390,8 @@ namespace DressSort
             boneMap.Clear();
             restLocalRot.Clear();
             restLocalPos.Clear();
+            restHeroRot.Clear();
+            Quaternion invHero = Quaternion.Inverse(root.rotation);
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
             {
                 if (!boneMap.ContainsKey(t.name))
@@ -374,6 +399,7 @@ namespace DressSort
                     boneMap[t.name] = t;
                     restLocalRot[t.name] = t.localRotation;
                     restLocalPos[t.name] = t.localPosition;
+                    restHeroRot[t.name] = invHero * t.rotation;
                 }
             }
         }
@@ -473,8 +499,11 @@ namespace DressSort
 
             Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (hTex != null) hairMat.mainTexture = hTex;
+            Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + archetype);
+            if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
             // 重要：黏土人完整头模同时包含脸部肤色与发饰，严禁再乘深色 FallbackHairTints 把脸染成泥褐色！
             hairMat.SetColor("_Color", Color.white);
+            ApplyFaceCell(activeFaceCell);
         }
 
         void EquipWings(ItemDef wingItem)
@@ -596,14 +625,16 @@ namespace DressSort
             mesh.tangents = tangents;
         }
 
-        /// <summary>换装仪式感：360° 轻盈转圈 + 开心微笑 + 裙摆飞扬！</summary>
+        /// <summary>换装仪式感：360° 轻盈转圈 + 开心弯弯笑眼 + 裙摆飞扬！</summary>
         public void PlayTwirlAndSmile()
         {
+            debugPoseLocked = false;
+            curFlourish = IdleFlourish.None;
             twirlRemain = twirlDuration;
             hopPhase = 1f;
-            TriggerReaction(2, 0.95f); // Happy ^ ^
-            skirtFlareVel += 120f;
-            hairLagVel += 95f;
+            TriggerReaction(2, 1.35f); // Happy ^ ^
+            skirtFlareVel += 130f;
+            hairLagVel += 105f;
         }
 
         public void SetYaw(float degrees)
@@ -614,9 +645,42 @@ namespace DressSort
                 turntabRoot.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
         }
 
+        /// <summary>确定性测试入口：直接定格任意姿态 + 表情 + 朝向，便于全量截图质检。</summary>
+        public void DebugSetPoseAndExpression(int exprCell, int flourishId, float flourishProgress, float clockSec, float yaw)
+        {
+            debugPoseLocked = true;
+            animClock = clockSec;
+            yawDeg = yaw;
+            yawVel = 0f;
+            twirlRemain = 0f;
+            hopPhase = 0f;
+            tapWaveRemain = 0f;
+            curFlourish = (IdleFlourish)Mathf.Clamp(flourishId, 0, 4);
+            flourishDuration = 2.2f;
+            flourishElapsed = Mathf.Clamp01(flourishProgress) * flourishDuration;
+            flourishSign = 1f;
+            skirtFlare = flourishId == (int)IdleFlourish.SkirtSway ? 7.5f : 1.5f;
+            hairLag = flourishId == (int)IdleFlourish.SkirtSway ? 8.0f : 0f;
+            ApplyFaceCell(exprCell);
+            EvaluatePose(0.016f, 0f);
+            RenderNow();
+        }
+
+        public void DebugUnlockPose()
+        {
+            debugPoseLocked = false;
+            ApplyFaceCell(-1);
+        }
+
         public void RenderNow()
         {
             if (studioRoot == null || !studioRoot.activeSelf) return;
+            // EditMode/离屏单帧截图下强制刷新所有 SkinnedMeshRenderer 骨骼矩阵，确保动作姿态 100% 实时生效！
+            if (heroInstance != null)
+            {
+                foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    smr.forceMatrixRecalculationPerRender = true;
+            }
             if (maskCam != null && maskRt != null)
                 maskCam.Render();
             if (rigCam != null && rt != null)
@@ -627,30 +691,63 @@ namespace DressSort
         {
             reactFaceCell = cell;
             reactTimer = duration;
+            blinkElapsed = -1f;
             ApplyFaceCell(cell);
         }
 
         void ApplyFaceCell(int cell)
         {
-            if (faceMat == null) return;
-            // ChibiHead UV 基准落在左上格 [0..0.5, 0.5..1.0]（Smug）：
-            // 0=Smug(0, 0) | 1=Blink(+0.5, 0) | 2=Happy(0, -0.5) | 3=Surprised(+0.5, -0.5)
-            switch (cell)
+            activeFaceCell = cell;
+            if (hairMat != null)
             {
-                case 1: faceMat.mainTextureOffset = new Vector2(0.5f, 0.0f); break;
-                case 2: faceMat.mainTextureOffset = new Vector2(0.0f, -0.5f); break;
-                case 3: faceMat.mainTextureOffset = new Vector2(0.5f, -0.5f); break;
-                default: faceMat.mainTextureOffset = Vector2.zero; break;
+                if (cell < 0)
+                {
+                    hairMat.SetFloat("_FaceExprWeight", 0.0f);
+                }
+                else
+                {
+                    // 2x2 表情贴图集 UV 布局（UV2 已按正交正面脸部精确对齐，0 遮挡刘海！）：
+                    // 0=HalfBlink(TL: 0, 0.5) | 1=FullBlink(TR: 0.5, 0.5) | 2=Happy^^(BL: 0, 0) | 3=SparkleWink(BR: 0.5, 0)
+                    Vector4 st;
+                    switch (cell)
+                    {
+                        case 0: st = new Vector4(0.5f, 0.5f, 0.0f, 0.5f); break;
+                        case 1: st = new Vector4(0.5f, 0.5f, 0.5f, 0.5f); break;
+                        case 2: st = new Vector4(0.5f, 0.5f, 0.0f, 0.0f); break;
+                        case 3: st = new Vector4(0.5f, 0.5f, 0.5f, 0.0f); break;
+                        default: st = new Vector4(0.5f, 0.5f, 0.0f, 0.5f); break;
+                    }
+                    hairMat.SetVector("_FaceExprST", st);
+                    hairMat.SetFloat("_FaceExprWeight", 1.0f);
+                }
             }
+            if (faceMat != null)
+            {
+                switch (cell)
+                {
+                    case 1: faceMat.mainTextureOffset = new Vector2(0.5f, 0.0f); break;
+                    case 2: faceMat.mainTextureOffset = new Vector2(0.0f, -0.5f); break;
+                    case 3: faceMat.mainTextureOffset = new Vector2(0.5f, -0.5f); break;
+                    default: faceMat.mainTextureOffset = Vector2.zero; break;
+                }
+            }
+        }
+
+        static float SmoothEnvelope(float u, float rampIn = 0.22f, float rampOut = 0.28f)
+        {
+            if (u <= 0f || u >= 1f) return 0f;
+            float a = u < rampIn ? u / rampIn : (u > 1f - rampOut ? (1f - u) / rampOut : 1f);
+            a = Mathf.Clamp01(a);
+            return a * a * (3f - 2f * a);
         }
 
         void Update()
         {
-            if (!IsReady) return;
+            if (!IsReady || debugPoseLocked) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             animClock += dt;
 
-            // 1. 旋转台（支持换装转圈 + 手指拖动惯性旋转 + 轻微回正舒适角）
+            // 1. 旋转台（换装转圈 + 手指 360° 惯性拖动）
             float frameSpinSpeed = 0f;
             if (twirlRemain > 0f)
             {
@@ -674,69 +771,255 @@ namespace DressSort
                 frameSpinSpeed = yawVel;
             }
 
-            float hopY = 0f;
             if (hopPhase > 0f)
+                hopPhase = Mathf.Max(0f, hopPhase - dt * 2.45f);
+            if (tapWaveRemain > 0f)
+                tapWaveRemain = Mathf.Max(0f, tapWaveRemain - dt);
+
+            // 2. 自主可爱待机微动作调度（每 4.5~8.0 秒自然触发一次，平滑淡入淡出）
+            if (dragging || twirlRemain > 0.01f)
             {
-                hopPhase = Mathf.Max(0f, hopPhase - dt * 2.6f);
-                hopY = Mathf.Sin(hopPhase * Mathf.PI) * 0.09f;
+                curFlourish = IdleFlourish.None;
+            }
+            else if (curFlourish != IdleFlourish.None)
+            {
+                flourishElapsed += dt;
+                if (flourishElapsed >= flourishDuration)
+                {
+                    curFlourish = IdleFlourish.None;
+                    flourishTimer = Random.Range(4.4f, 7.8f);
+                }
+            }
+            else
+            {
+                flourishTimer -= dt;
+                if (flourishTimer <= 0f)
+                {
+                    // 轮换不重复：歪头卖萌 / 招手 Wink / 摆裙欣赏 / 轻快小踮步
+                    int next = (lastFlourishIdx + Random.Range(1, 4)) % 4;
+                    lastFlourishIdx = next;
+                    curFlourish = (IdleFlourish)(next + 1);
+                    flourishElapsed = 0f;
+                    flourishSign = Random.value < 0.5f ? 1f : -1f;
+                    switch (curFlourish)
+                    {
+                        case IdleFlourish.HeadTilt:
+                            flourishDuration = 2.35f;
+                            break;
+                        case IdleFlourish.CuteWave:
+                            flourishDuration = 2.25f;
+                            TriggerReaction(3, 1.45f); // 招手同步俏皮 Wink！
+                            break;
+                        case IdleFlourish.SkirtSway:
+                            flourishDuration = 2.55f;
+                            TriggerReaction(2, 1.55f); // 摆裙同步弯弯笑眼！
+                            skirtFlareVel += 38f;
+                            break;
+                        case IdleFlourish.HappyBounce:
+                            flourishDuration = 1.50f;
+                            TriggerReaction(2, 1.15f);
+                            skirtFlareVel += 45f;
+                            break;
+                    }
+                }
             }
 
-            turntabRoot.localPosition = new Vector3(0f, hopY, 0f);
-            turntabRoot.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
+            EvaluatePose(dt, frameSpinSpeed);
 
-            // 2. 呼吸、歪头、手臂轻摆（零 GC 程序化骨骼动画）
-            float breathe = Mathf.Sin(animClock * 2.2f);
-            float sway = Mathf.Sin(animClock * 1.15f);
-            ApplyBoneOffset("Spine", Quaternion.Euler(breathe * 1.6f, 0f, sway * 1.8f));
-            ApplyBoneOffset("Chest", Quaternion.Euler(breathe * 1.4f, 0f, -sway * 1.0f));
-            ApplyBoneOffset("Head", Quaternion.Euler(Mathf.Sin(animClock * 1.6f) * 2.2f, sway * 4.5f, sway * 2.4f));
-            ApplyBoneOffset("UpperArm.L", Quaternion.Euler(0f, 0f, 3.5f + breathe * 2.8f + hopY * 90f));
-            ApplyBoneOffset("UpperArm.R", Quaternion.Euler(0f, 0f, -3.5f - breathe * 2.8f - hopY * 90f));
-
-            // 3. 4 骨裙摆 & 2 骨长发二阶弹簧跟动（旋转越大裙摆越飘扬！）
-            float targetFlare = Mathf.Clamp(Mathf.Abs(frameSpinSpeed) * 0.032f + hopY * 95f, 0f, 22f);
-            skirtFlareVel += ((targetFlare - skirtFlare) * 48f - skirtFlareVel * 7.5f) * dt;
-            skirtFlare = Mathf.Clamp(skirtFlare + skirtFlareVel * dt, -4f, 26f);
-
-            float targetLag = Mathf.Clamp(-frameSpinSpeed * 0.045f, -24f, 24f);
-            hairLagVel += ((targetLag - hairLag) * 36f - hairLagVel * 6.5f) * dt;
-            hairLag = Mathf.Clamp(hairLag + hairLagVel * dt, -28f, 28f);
-
-            float waveS = Mathf.Sin(animClock * 2.8f) * 1.8f;
-            ApplyBoneOffset("Skirt.F", Quaternion.Euler(-(skirtFlare + waveS), 0f, hairLag * 0.35f));
-            ApplyBoneOffset("Skirt.B", Quaternion.Euler( (skirtFlare + waveS), 0f, hairLag * 0.35f));
-            ApplyBoneOffset("Skirt.L", Quaternion.Euler(0f, 0f, -(skirtFlare + waveS)));
-            ApplyBoneOffset("Skirt.R", Quaternion.Euler(0f, 0f,  (skirtFlare + waveS)));
-
-            ApplyBoneOffset("HairBack.1", Quaternion.Euler(skirtFlare * 0.65f + 2f, hairLag * 0.7f, 0f));
-            ApplyBoneOffset("HairBack.2", Quaternion.Euler(skirtFlare * 0.95f + waveS, hairLag * 1.1f, 0f));
-
-            // 4. 蝴蝶翅膀柔和扇动
-            float wingFlap = Mathf.Sin(animClock * 3.4f) * 9.5f + hopY * 140f;
-            ApplyBoneOffset("Wing.L", Quaternion.Euler(0f,  wingFlap, 0f));
-            ApplyBoneOffset("Wing.R", Quaternion.Euler(0f, -wingFlap, 0f));
-
-            // 5. 自动自然眨眼 & 互动表情计时
+            // 3. 丝滑 3 帧自然眨眼（睁 → 半闭 → 全闭 → 半闭 → 睁，25% 几率偶发可爱双眨眼）+ 互动表情
             if (reactTimer > 0f)
             {
                 reactTimer -= dt;
-                if (reactTimer <= 0f) ApplyFaceCell(0);
+                if (reactTimer <= 0f)
+                    ApplyFaceCell(-1);
+                else if (reactTimer < 0.042f && reactFaceCell >= 2)
+                    ApplyFaceCell(0); // 表情回落前轻过半闭帧，眼神丝滑自然！
             }
-            else if (blinkRemain > 0f)
+            else if (blinkElapsed >= 0f)
             {
-                blinkRemain -= dt;
-                if (blinkRemain <= 0f) ApplyFaceCell(0);
+                blinkElapsed += dt;
+                if (blinkElapsed < 0.038f)
+                    ApplyFaceCell(0);      // 下降半闭
+                else if (blinkElapsed < 0.118f)
+                    ApplyFaceCell(1);      // 温柔全闭
+                else if (blinkElapsed < BlinkTotalDur)
+                    ApplyFaceCell(0);      // 抬起半闭
+                else
+                {
+                    blinkElapsed = -1f;
+                    ApplyFaceCell(-1);
+                    if (pendingDoubleBlink)
+                    {
+                        pendingDoubleBlink = false;
+                        blinkTimer = 0.13f;
+                    }
+                    else
+                    {
+                        blinkTimer = Random.Range(2.6f, 4.7f);
+                    }
+                }
             }
             else
             {
                 blinkTimer -= dt;
                 if (blinkTimer <= 0f)
                 {
-                    blinkTimer = Random.Range(2.8f, 4.8f);
-                    blinkRemain = 0.11f;
-                    ApplyFaceCell(1);
+                    blinkElapsed = 0f;
+                    pendingDoubleBlink = Random.value < 0.24f;
+                    ApplyFaceCell(0);
                 }
             }
+        }
+
+        void EvaluatePose(float dt, float frameSpinSpeed)
+        {
+            float hopY = hopPhase > 0f ? Mathf.Sin(hopPhase * Mathf.PI) * 0.085f : 0f;
+
+            // 计算当前待机小动作的平滑包络 [0..1]
+            float fProg = (curFlourish != IdleFlourish.None && flourishDuration > 0.01f)
+                ? Mathf.Clamp01(flourishElapsed / flourishDuration) : 0f;
+            float fEnv = SmoothEnvelope(fProg, 0.22f, 0.26f);
+
+            float tiltEnv = curFlourish == IdleFlourish.HeadTilt ? fEnv : 0f;
+            float waveEnv = curFlourish == IdleFlourish.CuteWave ? fEnv : 0f;
+            float swayEnv = curFlourish == IdleFlourish.SkirtSway ? fEnv : 0f;
+            float bounceEnv = curFlourish == IdleFlourish.HappyBounce ? fEnv : 0f;
+
+            // 开心小踮步自带双轻弹跳跃
+            float bounceHop = bounceEnv > 0.001f
+                ? Mathf.Abs(Mathf.Sin(fProg * Mathf.PI * 2f)) * 0.042f * bounceEnv
+                : 0f;
+            float totalHop = hopY + bounceHop;
+
+            // 轻柔多频有机呼吸 + 重心微移（打破单一正弦机械感）
+            float breathe = Mathf.Sin(animClock * 1.95f) + 0.18f * Mathf.Sin(animClock * 3.90f + 0.4f);
+            float sway = Mathf.Sin(animClock * 0.92f) + 0.22f * Mathf.Sin(animClock * 0.43f + 1.1f);
+            float headLagSway = Mathf.Sin(animClock * 0.92f - 0.36f) + 0.22f * Mathf.Sin(animClock * 0.43f + 0.78f);
+            float headNod = Mathf.Sin(animClock * 1.95f - 0.45f);
+
+            // 摆裙欣赏左右优雅转体
+            float dressSwayYaw = swayEnv * Mathf.Sin(fProg * Mathf.PI * 2f) * 15.5f * flourishSign;
+            float dressSwayRoll = swayEnv * Mathf.Sin(fProg * Mathf.PI * 2f) * 3.2f * flourishSign;
+
+            // 旋转台高度与水平轻摆（鞋底稳定接地不悬空）
+            turntabRoot.localPosition = new Vector3(sway * 0.004f, totalHop, 0f);
+            turntabRoot.localRotation = Quaternion.Euler(0f, yawDeg + dressSwayYaw * 0.35f, 0f);
+
+            // 1. 骨盆 / 腰腹 / 胸腔：轻柔重心微倾 + 自然胸廓呼吸
+            ApplyCharBoneOffset("Pelvis",
+                pitchX: breathe * 0.6f,
+                yawY: sway * 1.6f + dressSwayYaw * 0.42f,
+                rollZ: sway * 1.3f + dressSwayRoll * 0.45f);
+
+            ApplyCharBoneOffset("Spine",
+                pitchX: breathe * 1.35f - totalHop * 30f,
+                yawY: sway * 1.2f + dressSwayYaw * 0.35f,
+                rollZ: -sway * 1.55f - dressSwayRoll * 0.25f);
+
+            ApplyCharBoneOffset("Chest",
+                pitchX: breathe * 1.25f + tiltEnv * 2.2f,
+                yawY: -sway * 0.8f + dressSwayYaw * 0.25f + waveEnv * 4.5f,
+                rollZ: -sway * 0.9f + tiltEnv * 2.4f * flourishSign - waveEnv * 3.2f);
+
+            // 2. 脖颈 + 头部：带 0.36s 延迟跟随（Disney 重叠动作原理）+ 好奇小歪头
+            ApplyCharBoneOffset("Neck",
+                pitchX: headNod * 0.9f + tiltEnv * 1.8f,
+                yawY: headLagSway * 1.6f - dressSwayYaw * 0.25f,
+                rollZ: headLagSway * 1.1f + tiltEnv * 3.2f * flourishSign + waveEnv * 2.6f);
+
+            ApplyCharBoneOffset("Head",
+                pitchX: headNod * 1.9f + tiltEnv * 3.5f - totalHop * 25f - waveEnv * 2.0f,
+                yawY: headLagSway * 3.8f - dressSwayYaw * 0.45f + tiltEnv * 5.0f * flourishSign - waveEnv * 4.5f,
+                rollZ: headLagSway * 2.2f + tiltEnv * 9.5f * flourishSign + waveEnv * 5.8f);
+
+            // 3. 双肩 & 双臂 & 小臂 & 手掌：
+            //    告别僵硬对称 A-Pose！改为柔和微垂前收 + 手肘自然微曲 + 轻微不对称 + 招手俏皮互动，
+            //    且严格避开蓬蓬裙摆，保证有袖/无袖裙全部 0% 穿模！
+            float cheerLift = totalHop * 140f + (twirlRemain > 0f ? Mathf.Sin((twirlRemain / twirlDuration) * Mathf.PI) * 14f : 0f);
+            float tapCheer = tapWaveRemain > 0f ? Mathf.Sin(Mathf.Clamp01(tapWaveRemain / 0.55f) * Mathf.PI) : 0f;
+            float armBreathL = Mathf.Sin(animClock * 1.95f - 0.25f);
+            float armBreathR = Mathf.Sin(animClock * 1.95f - 0.65f);
+
+            ApplyCharBoneOffset("Shoulder.L",
+                pitchX: 0f,
+                yawY: 1.5f,
+                rollZ: -1.6f - armBreathL * 1.2f - cheerLift * 0.16f);
+            ApplyCharBoneOffset("Shoulder.R",
+                pitchX: 0f,
+                yawY: -1.5f,
+                rollZ: 1.6f + armBreathR * 1.2f + cheerLift * 0.16f + waveEnv * 4.5f);
+
+            // 左臂（角色左手 = 画面右侧）：柔和微垂(-7°) + 微前收(+9°) + 肘部自然微曲
+            float uaL_roll = 6.5f - armBreathL * 2.2f - cheerLift - tapCheer * 14f - swayEnv * 6f;
+            float uaL_yaw  = 9.5f + sway * 2.0f + dressSwayYaw * 0.25f;
+            ApplyCharBoneOffset("UpperArm.L",
+                pitchX: 1.5f + armBreathL * 1.2f,
+                yawY: uaL_yaw,
+                rollZ: uaL_roll);
+
+            ApplyCharBoneOffset("LowerArm.L",
+                pitchX: -4.5f - armBreathL * 1.5f,
+                yawY: 14.5f + armBreathL * 2.4f + tapCheer * 8f,
+                rollZ: -9.5f - armBreathL * 1.8f - cheerLift * 0.35f);
+
+            ApplyCharBoneOffset("Hand.L",
+                pitchX: -3.0f,
+                yawY: 5.0f + Mathf.Sin(animClock * 1.95f - 0.9f) * 3.5f,
+                rollZ: 5.5f + armBreathL * 2.8f);
+
+            // 右臂（角色右手 = 画面左侧）：略带可爱不对称 + 招手微动作时轻抬并微前探（自然避开长发发梢！）
+            float waveOsc = waveEnv > 0.001f ? Mathf.Sin(fProg * Mathf.PI * 5.0f) * waveEnv : 0f;
+            float uaR_roll = -5.5f + armBreathR * 2.2f + cheerLift + tapCheer * 18f + waveEnv * 26.0f + swayEnv * 6f;
+            float uaR_yaw  = -8.0f + sway * 2.0f - waveEnv * 21.0f + dressSwayYaw * 0.25f;
+            ApplyCharBoneOffset("UpperArm.R",
+                pitchX: 1.2f + armBreathR * 1.2f - waveEnv * 6.0f,
+                yawY: uaR_yaw,
+                rollZ: uaR_roll);
+
+            ApplyCharBoneOffset("LowerArm.R",
+                pitchX: -4.0f - armBreathR * 1.5f - waveEnv * 9.0f,
+                yawY: -12.5f - armBreathR * 2.4f - waveEnv * 18.0f,
+                rollZ: 8.5f + armBreathR * 1.8f + cheerLift * 0.35f + waveEnv * 38.0f + waveOsc * 9.0f);
+
+            ApplyCharBoneOffset("Hand.R",
+                pitchX: -2.5f,
+                yawY: -4.5f - Mathf.Sin(animClock * 1.95f - 1.1f) * 3.5f,
+                rollZ: -5.0f - armBreathR * 2.8f + waveOsc * 16.0f);
+
+            // 4. 4 骨裙摆 & 2 骨长发二阶弹簧物理跟动（旋转、摆裙、轻跳都有丝滑飘动！）
+            float effectiveSpin = frameSpinSpeed + dressSwayYaw * 4.5f;
+            float targetFlare = Mathf.Clamp(Mathf.Abs(effectiveSpin) * 0.032f + totalHop * 110f + swayEnv * 4.5f, 0f, 24f);
+            skirtFlareVel += ((targetFlare - skirtFlare) * 46f - skirtFlareVel * 7.2f) * dt;
+            skirtFlare = Mathf.Clamp(skirtFlare + skirtFlareVel * dt, -4f, 26f);
+
+            float targetLag = Mathf.Clamp(-effectiveSpin * 0.045f + sway * 2.5f, -24f, 24f);
+            hairLagVel += ((targetLag - hairLag) * 36f - hairLagVel * 6.5f) * dt;
+            hairLag = Mathf.Clamp(hairLag + hairLagVel * dt, -28f, 28f);
+
+            float waveS = Mathf.Sin(animClock * 2.35f) * 1.6f;
+            ApplyBoneOffset("Skirt.F", Quaternion.Euler(-(skirtFlare + waveS), 0f, hairLag * 0.35f));
+            ApplyBoneOffset("Skirt.B", Quaternion.Euler( (skirtFlare + waveS), 0f, hairLag * 0.35f));
+            ApplyBoneOffset("Skirt.L", Quaternion.Euler(0f, 0f, -(skirtFlare + waveS * 0.85f)));
+            ApplyBoneOffset("Skirt.R", Quaternion.Euler(0f, 0f,  (skirtFlare + waveS * 0.85f)));
+
+            ApplyBoneOffset("HairBack.1", Quaternion.Euler(skirtFlare * 0.65f + 2f, hairLag * 0.72f, 0f));
+            ApplyBoneOffset("HairBack.2", Quaternion.Euler(skirtFlare * 0.95f + waveS, hairLag * 1.12f, 0f));
+
+            // 5. 蝴蝶翅膀轻柔双谐波自然扇动（呼吸、招手、小跳时欢快加速！）
+            float wingAmp = 8.5f + bounceEnv * 6.0f + waveEnv * 3.5f + tapCheer * 7.0f;
+            float wingFlap = Mathf.Sin(animClock * 3.1f) * wingAmp + Mathf.Sin(animClock * 6.2f) * 1.6f + totalHop * 155f;
+            ApplyBoneOffset("Wing.L", Quaternion.Euler(0f,  wingFlap, 0f));
+            ApplyBoneOffset("Wing.R", Quaternion.Euler(0f, -wingFlap, 0f));
+        }
+
+        void ApplyCharBoneOffset(string boneName, float pitchX, float yawY, float rollZ)
+        {
+            if (!boneMap.TryGetValue(boneName, out Transform t)) return;
+            if (!restLocalRot.TryGetValue(boneName, out Quaternion rest)) return;
+            if (!restHeroRot.TryGetValue(boneName, out Quaternion rHero)) return;
+            Quaternion qHero = Quaternion.Euler(pitchX, yawY, rollZ);
+            Quaternion qLocal = Quaternion.Inverse(rHero) * qHero * rHero;
+            t.localRotation = rest * qLocal;
         }
 
         void ApplyBoneOffset(string boneName, Quaternion delta)
@@ -749,6 +1032,7 @@ namespace DressSort
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            debugPoseLocked = false;
             dragging = true;
             draggedMoved = false;
             yawVel = 0f;
@@ -771,10 +1055,15 @@ namespace DressSort
         public void OnPointerClick(PointerEventData eventData)
         {
             if (draggedMoved) return;
+            debugPoseLocked = false;
             Sfx.Play(SfxId.Tap);
-            hopPhase = 0.85f;
-            TriggerReaction(Random.value < 0.5f ? 2 : 3, 0.72f);
-            skirtFlareVel += 65f;
+            hopPhase = 0.88f;
+            tapWaveRemain = 0.55f;
+            // 交替展示开心弯弯笑眼 ^ ^ 与俏皮闪亮 Wink ✦_⌒
+            int expr = (tapCycle++ % 2 == 0) ? 2 : 3;
+            TriggerReaction(expr, 1.15f);
+            skirtFlareVel += 72f;
+            hairLagVel += 42f;
         }
 
         void OnEnable()
