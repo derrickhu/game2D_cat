@@ -51,3 +51,7 @@ npm-debug.log*
 /Tools/ai3d/p0_concepts/cutout_qa.png
 /Tools/ui3d/raw_sheets/
 /Tools/ui3d/qa_contact_*.png
+/Tools/ai3d/full_batch/sheets/
+/Tools/ai3d/full_batch/raw/
+/Tools/ai3d/full_batch/inputs/
+/Tools/ai3d/full_batch/cutout_qa_*.png
