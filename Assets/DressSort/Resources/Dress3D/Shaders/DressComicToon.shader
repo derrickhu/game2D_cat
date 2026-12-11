@@ -15,14 +15,19 @@ Shader "DressSort/ComicToon3D"
         _RimStrength ("Rim Catchlight", Range(0, 1)) = 0.18
         _LightDir ("Key Light Dir", Vector) = (-0.32, 0.68, -0.66, 0)
         _IsFace ("Face Soft Mode", Range(0, 1)) = 0.0
+        _UseVertexAO ("Use Baked Vertex Alpha AO", Float) = 0.0
+        _SoftWrap ("Figurine Matte-PVC Wrap", Range(0, 1)) = 0.0
+        _SpecStrength ("Vinyl Satin Specular", Range(0, 1)) = 0.0
+        _SpecPower ("Specular Tightness", Float) = 20.0
+        _BounceStrength ("Stage Floor Bounce", Range(0, 1)) = 0.0
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
 
-        // 单 Pass 纯净盲盒手办赛璐璐着色：
-        // 支持 3 区精准染色（全衣柜 66 款连衣裙保持纯白领口/蕾丝 + 专属主色布料 + 撞色蝴蝶结），
-        // 外轮廓与全部位交界描边交由双 RT DressPartMask + DressPremulUI 在屏幕空间丝滑绘制！
+        // 单 Pass 盲盒黏土人哑光 PVC 手办 PBR-Toon 着色（同时 100% 向后兼容 2.5D 棋盘迷你裙）：
+        // - _SoftWrap > 0 时启用：柔和球体漫反射 + 暖桃次表面散射 (SSS) + 哑光 PVC 柔光高光 + 烘焙 3D AO + 舞台底面暖反光！
+        // - 支持 3 区精准染色（全衣柜 66 款连衣裙保持纯白领口/蕾丝 + 专属主色布料 + 撞色蝴蝶结）。
         Pass
         {
             Name "CEL_LIT"
@@ -46,6 +51,11 @@ Shader "DressSort/ComicToon3D"
             float _RimStrength;
             float4 _LightDir;
             float _IsFace;
+            float _UseVertexAO;
+            float _SoftWrap;
+            float _SpecStrength;
+            float _SpecPower;
+            float _BounceStrength;
 
             struct appdata
             {
@@ -96,10 +106,64 @@ Shader "DressSort/ComicToon3D"
                 float3 L = normalize(_LightDir.xyz);
                 float3 V = normalize(i.viewDir);
                 float ndl = dot(N, L);
+                float ndv = max(0.0, dot(N, V));
+                float ao = lerp(1.0, saturate(i.vcol.a), step(0.5, _UseVertexAO));
 
-                // 清透日系动漫赛璐璐二阶平涂光影（彻底告别灰蒙蒙宽过渡与发雾泛白 Fresnel 边！）：
-                // - 衣服采用利落清晰的色相偏紫罗兰赛璐璐阴影，填色通透饱满；
-                // - 头部/脸部 0 泛白雾化，保留 100% 锐利深邃眉眼与粉嫩蜜桃肌，仅在极暗侧给柔和暖粉影！
+                if (_SoftWrap > 0.01)
+                {
+                    // === 盲盒黏土人哑光 PVC 手办 PBR-Toon 渲染 ===
+                    // 1. 柔和球体奶油漫反射（Half-Lambert 融合柔阶过渡，给圆脸/刘海/泡泡袖/百褶裙真实 3D 体积感！）
+                    float hl = ndl * 0.5 + 0.5;
+                    float litFactor = lerp(
+                        smoothstep(0.16, 0.74, hl),
+                        smoothstep(0.08, 0.66, hl),
+                        _IsFace
+                    );
+                    // 烘焙 3D AO 压暗下巴底/领口下/蝴蝶结下/腰带下/裙褶谷
+                    float occLit = litFactor * lerp(0.52, 1.0, ao);
+
+                    // 温润色相偏移阴影（衣服偏柔和熏衣草紫红，皮肤/头发偏暖蜜桃粉，绝不发灰脏！）
+                    float3 clothShadow = float3(0.75, 0.69, 0.84);
+                    float3 faceShadow  = float3(0.92, 0.80, 0.82);
+                    float3 shadowTint  = lerp(clothShadow, faceShadow, _IsFace);
+
+                    float3 clothLit = float3(1.05, 1.04, 1.02);
+                    float3 faceLit  = float3(1.10, 1.05, 1.02);
+                    float3 litTint  = lerp(clothLit, faceLit, _IsFace);
+
+                    float3 lit = baseCol * lerp(shadowTint, litTint, occLit);
+
+                    // 2. 暖蜜桃次表面散射 (SSS) 终结带：赋予 PVC 黏土人肌肤与糖果裙可触摸的温润透光质感！
+                    float sss = exp(-pow((ndl + 0.06) * 2.8, 2.0)) * ao;
+                    lit += baseCol * float3(0.11, 0.045, 0.032) * (sss * (0.45 + 0.55 * _IsFace));
+
+                    // 3. 哑光 PVC 柔光箱高光（头发柔美丝绒高光 + 褶裙/蝴蝶结丝缎光泽 + 玛丽珍皮鞋漆皮高光！）
+                    float3 H = normalize(L + V);
+                    float ndh = max(0.0, dot(N, H));
+                    float luma = dot(baseCol, float3(0.299, 0.587, 0.114));
+                    float sat = max(baseCol.r, max(baseCol.g, baseCol.b)) - min(baseCol.r, min(baseCol.g, baseCol.b));
+                    float isGlossShoe = step(0.5, _IsFace) * step(luma, 0.42) * step(baseCol.b * 1.20, baseCol.r);
+                    // 脸部瓷肌保持丝绒哑光（绝不在鼻梁/脸颊出油光白点！），同时完整保留头发丝缎光泽与玛丽珍漆皮高光！
+                    float isMatteSkin = step(0.5, _IsFace) * smoothstep(0.70, 0.82, luma) * (1.0 - smoothstep(0.16, 0.28, sat));
+                    float specPow = lerp(_SpecPower, 44.0, isGlossShoe);
+                    float specMul = lerp(_SpecStrength, max(_SpecStrength * 2.5, 0.42), isGlossShoe);
+                    specMul *= lerp(1.0, 0.14, isMatteSkin);
+                    // 脸部高光略轻以免油脸，头顶/发丝/衣裙/皮鞋保留鲜活盲盒高光
+                    float specMask = smoothstep(-0.05, 0.40, ndl) * ao;
+                    float spec = pow(ndh, specPow) * specMask * specMul;
+                    lit += float3(1.0, 0.985, 0.965) * spec;
+
+                    // 4. 暖粉秀台圆盘底面反光 + 柔和舞台暖金轮廓光（让手办自然融入暖调秀台环境！）
+                    float floorBounce = saturate(-N.y * 0.75 + 0.15) * _BounceStrength * ao;
+                    lit += baseCol * float3(0.14, 0.10, 0.08) * floorBounce;
+
+                    float rim = pow(saturate(1.0 - ndv), 2.8) * saturate(N.y * 0.45 + 0.65) * ao;
+                    lit += float3(1.0, 0.94, 0.89) * (rim * _RimStrength * lerp(1.0, 0.48, _IsFace));
+
+                    return fixed4(saturate(lit), 1.0);
+                }
+
+                // 棋盘 2.5D 飞行迷你裙保留原清透赛璐璐二阶着色（不受手办模式影响）
                 float shadowEdge = lerp(-0.14, -0.52, _IsFace);
                 float bandW = lerp(0.055, 0.095, _IsFace);
                 float shadowStep = smoothstep(shadowEdge - bandW, shadowEdge + bandW, ndl);
@@ -108,7 +172,6 @@ Shader "DressSort/ComicToon3D"
                 float3 clothShadow = float3(0.84, 0.79, 0.90);
                 float3 faceShadow  = float3(0.99, 0.91, 0.92);
                 float3 shadowCol = baseCol * lerp(clothShadow, faceShadow, _IsFace);
-                // 乘法暖粉提亮（绝不加白雾！深棕瞳孔与睫毛保持 100% 浓郁锐利，同时肤色粉嫩通透如瓷肌！）
                 float3 clothLit  = float3(1.05, 1.04, 1.03);
                 float3 faceLit   = float3(1.12, 1.07, 1.04);
                 float3 midCol    = baseCol * lerp(clothLit, faceLit, _IsFace);
@@ -117,8 +180,6 @@ Shader "DressSort/ComicToon3D"
                 float3 lit = lerp(shadowCol, midCol, shadowStep);
                 lit = lerp(lit, hiCol, hiStep);
 
-                // 仅在衣服受光侧给一缕极窄清透赛璐璐边缘反光（头脸 0 雾边，彻底消除“糊糊的”边缘泛白感！）
-                float ndv = max(0.0, dot(N, V));
                 float tightRim = smoothstep(0.66, 0.84, 1.0 - ndv) * saturate(ndl + 0.35);
                 lit += float3(1.0, 0.98, 0.96) * (tightRim * _RimStrength * 0.55 * (1.0 - _IsFace));
 

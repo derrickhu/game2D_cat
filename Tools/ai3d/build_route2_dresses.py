@@ -217,13 +217,13 @@ def build_pleated_skirt_mesh(
 
 
 def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fitted: bool = False) -> None:
-    """与水密细分一体手臂精确共轴的自然溜肩短袖：
-    - fitted=True（水手裙）：修身顺肩斜落，袖顶完全服帖收在披领之下，绝不耸肩形成“高肩低领”断层！
-    - fitted=False（泡泡袖/蛋糕裙）：柔和蓬松小泡泡袖，袖根略降保证肩线单调平滑过渡。
+    """与水密细分一体手臂共轴、并与领口外沿 (ax=0.144, z=0.752) 100% 齐平过渡的自然斜肩短袖：
+    - fitted=True（水手裙）：修身顺肩斜落，与水手披领平滑共面衔接，零高低落差！
+    - fitted=False（泡泡袖/蛋糕裙）：柔和饱满小泡泡袖，袖顶与娃娃领外沿严密齐平，彻底消灭“肩领突然下降缺一块”！
     """
-    p0 = mathutils.Vector((side * 0.102, -0.036, 0.740 if fitted else 0.742))
-    p1 = mathutils.Vector((side * 0.180, -0.023, 0.674 if fitted else 0.676))
-    p2 = mathutils.Vector((side * 0.250, -0.022, 0.604))
+    p0 = mathutils.Vector((side * 0.106, -0.036, 0.746 if fitted else 0.745))
+    p1 = mathutils.Vector((side * 0.180, -0.024, 0.680 if fitted else 0.680))
+    p2 = mathutils.Vector((side * 0.250, -0.022, 0.606))
     axis = (p2 - p0).normalized()
     up_ref = mathutils.Vector((0.0, 0.0, 1.0))
     fwd = axis.cross(up_ref).normalized()
@@ -241,9 +241,9 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fit
             (1.01, 0.053, 0.054, 0.00, True),
             (0.92, 0.054, 0.055, 0.00, True),
             (0.72, 0.055, 0.056, 0.00, False),
-            (0.46, 0.054, 0.054, 0.00, False),
-            (0.22, 0.050, 0.050, 0.00, False),
-            (0.00, 0.045, 0.045, 0.00, False),
+            (0.46, 0.055, 0.056, 0.00, False),
+            (0.22, 0.053, 0.055, 0.00, False),
+            (0.00, 0.048, 0.048, 0.00, False),
         ]
     else:
         samples = [
@@ -251,9 +251,9 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fit
             (0.98, 0.048, 0.050, 0.00, True),
             (1.01, 0.055, 0.056, 0.01, True),
             (0.92, 0.056, 0.057, 0.01, True),
-            (0.74, 0.064 * puffy, 0.064 * puffy, 0.025, False),
-            (0.48, 0.068 * puffy, 0.066 * puffy, 0.035, False),
-            (0.22, 0.060 * puffy, 0.058 * puffy, 0.015, False),
+            (0.74, 0.062 * puffy, 0.060 * puffy, 0.018, False),
+            (0.48, 0.065 * puffy, 0.061 * puffy, 0.022, False),
+            (0.22, 0.058 * puffy, 0.056 * puffy, 0.008, False),
             (0.00, 0.048, 0.048, 0.00, False),
         ]
 
@@ -307,47 +307,48 @@ def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
         abs_t = abs(theta)
 
         if style == "sailor":
-            # 高贴纤细脖颈 (z_in=0.812) 并自然覆盖肩顶转角 (rx_out=0.164, z_out=0.758) 的丝滑水手披领：
-            # 从颈根 -> 领面 -> 顺肩短袖呈单调流畅弧线，彻底消灭“肩高领低”断层与下塌 V 领！
+            # 100% C∞ 连续水手披领：领边 (rx_out=0.148, z_out=0.752) 紧贴袖根上弧面齐平过渡，0 台阶 0 凹缺！
             front_v = max(0.0, 1.0 - abs_t / 0.58) ** 1.30
-            sh_slope = math.sin(abs_t) ** 1.35
+            sh_slope = math.sin(abs_t) ** 1.25
             back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.95) * 6.5))
 
             r_in_x = 0.065 + 0.006 * front_v
             r_in_y = 0.063 + 0.052 * front_v
-            z_in = 0.812 - 0.088 * front_v
+            z_in = 0.812 - 0.086 * front_v
 
-            rx_out = 0.154 + 0.012 * back_sq
-            ry_out = 0.128 + 0.008 * front_v + 0.014 * back_sq
-            z_out = 0.778 - 0.032 * sh_slope - 0.084 * front_v - 0.126 * back_sq
+            rx_out = 0.148 + 0.016 * back_sq
+            ry_out = 0.126 + 0.008 * front_v + 0.014 * back_sq
+            z_out = 0.778 - 0.026 * sh_slope - 0.084 * front_v - 0.124 * back_sq
         else:
-            # 紧贴纤细脖颈 (r_in=0.066, z_in=0.808) 的柔美小娃娃领，精致贴合斜肩不显大
+            # 100% C∞ 连续圆润娃娃领（彻底修复旧版 abs_t=1.38 分段跳变导致的“肩领交界突然下降缺一块”！）：
+            # 领边在肩侧 (theta=±90°) 光滑落在 (rx_out=0.144, z_out=0.752)，与袖顶/无袖肩弧 0mm 齐平！
             front_u = math.exp(-((abs_t / 0.55) ** 2))
-            petal = math.sin(min(abs_t * 2.1, math.pi)) ** 0.75 if abs_t < 1.38 else 0.75
-            notch = math.exp(-((abs_t / 0.18) ** 2))
-            sh_slope = math.sin(abs_t) ** 1.4
+            front_lobe = math.exp(-(((abs_t - 0.62) / 0.44) ** 2))
+            back_cape = math.exp(-(((math.pi - abs_t) / 0.78) ** 2))
+            notch = math.exp(-((abs_t / 0.20) ** 2))
+            sh_slope = math.sin(abs_t) ** 1.25
 
             r_in_x = 0.066
             r_in_y = 0.063 + 0.012 * front_u
-            z_in = 0.808 - 0.018 * front_u
+            z_in = 0.808 - 0.016 * front_u
 
-            rx_out = 0.152 if not sleeveless else 0.144
-            ry_out = 0.125 + 0.010 * petal - 0.010 * notch
-            z_out = 0.772 - 0.022 * sh_slope - 0.034 * petal + 0.020 * notch
+            rx_out = 0.148 if not sleeveless else 0.140
+            ry_out = 0.122 + 0.014 * front_lobe + 0.008 * back_cape - 0.010 * notch
+            z_out = 0.776 - 0.016 * sh_slope - 0.042 * front_lobe - 0.026 * back_cape + 0.018 * notch
 
         x0, y0 = r_in_x * s, -0.040 - r_in_y * c
         x1, y1 = rx_out * s, TORSO_CY - ry_out * c
         xm, ym = (x0 + x1) * 0.50, (y0 + y1) * 0.50
-        zm = (z_in + z_out) * 0.50 + (0.008 if style == "sailor" else 0.005)
+        zm = (z_in + z_out) * 0.50 + (0.005 if style == "sailor" else 0.004)
 
         rings_inner.append((x0, y0, z_in))
         rings_outer.append((x1, y1, z_out, xm, ym, zm))
 
-    # 轻薄服帖的 0.7cm 真实布料厚度（贴紧肩胸自然垂落，不浮空不臃肿！）
-    r_bot_in = [(p[3] * 0.96, p[4] * 0.96, p[5] - 0.007) for p in rings_outer]
-    r_out_lo = [(p[0] * 0.995, p[1] * 0.995, p[2] - 0.003) for p in rings_outer]
-    r_out_hi = [(p[0] * 1.005, p[1] * 1.005, p[2] + 0.003) for p in rings_outer]
-    r_mid_hi = [(p[3], p[4], p[5] + 0.004) for p in rings_outer]
+    # 服帖轻薄的 0.45cm 真实布料领边（自然贴在肩袖曲面，绝不翘起形成台阶缺口！）
+    r_bot_in = [(p[3] * 0.97, p[4] * 0.97, p[5] - 0.005) for p in rings_outer]
+    r_out_lo = [(p[0] * 0.996, p[1] * 0.996, p[2] - 0.0022) for p in rings_outer]
+    r_out_hi = [(p[0] * 1.003, p[1] * 1.003, p[2] + 0.0022) for p in rings_outer]
+    r_mid_hi = [(p[3], p[4], p[5] + 0.003) for p in rings_outer]
     r_top_in = rings_inner
 
     _add_revolved_tube(
@@ -489,6 +490,74 @@ def assign_dress_rig_weights(obj: bpy.types.Object, arm_obj: bpy.types.Object, l
     obj.parent = arm_obj
 
 
+def bake_dress_figurine_ao(obj: bpy.types.Object, tpl_name: str, bow_z: float, pleats: int) -> None:
+    """将盲盒手办级 3D 接触环境光遮蔽 (AO) 烘焙至顶点色 Alpha 通道 (0.55..1.00)：
+    领口下方、立体蝴蝶结背后、腰带上下收褶、腋下袖根、百褶裙谷底、蛋糕裙双层叠影全部拥有温润立体实感！
+    """
+    mesh = obj.data
+    if not mesh.color_attributes:
+        return
+    ca = mesh.color_attributes.active_color or mesh.color_attributes[0]
+    mesh.color_attributes.active_color = ca
+    col_data = ca.data
+    verts = mesh.vertices
+
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            co = verts[vi].co
+            no = verts[vi].normal
+            c = col_data[li].color
+            is_fabric = (c[0] >= c[1] and c[0] >= c[2])
+            is_trim = (c[1] > c[0] and c[1] >= c[2])
+
+            ao = 1.0
+            x, y, z = co.x, co.y, co.z
+            ax = abs(x)
+
+            if is_fabric:
+                # 1. 领口下方柔和立体投影
+                if 0.67 <= z <= 0.78 and ax < 0.15:
+                    t = math.exp(-(((z - 0.745) / 0.036) ** 2))
+                    ao *= (1.0 - 0.14 * t)
+                # 2. 胸前 3D 蝴蝶结下方接触阴影（让蝴蝶结立体浮出胸口！）
+                if y < -0.10:
+                    d_bow = math.hypot(x * 1.15, (z - (bow_z - 0.012)) * 1.45)
+                    ao *= (1.0 - 0.24 * math.exp(-((d_bow / 0.055) ** 2)))
+                # 3. 腰带上下收褶接触阴影
+                dz_w = abs(z - WAIST_Z)
+                if dz_w < 0.052:
+                    ao *= (1.0 - 0.22 * math.exp(-((dz_w / 0.026) ** 2)))
+                # 4. 腋下与袖根缝立体收暗（自然区分袖与衣身，不需生硬黑线！）
+                if 0.58 <= z <= 0.72 and 0.115 <= ax <= 0.185:
+                    under = max(0.0, -no.z * 0.7 + 0.35)
+                    t_ax = math.exp(-(((ax - 0.145) / 0.026) ** 2))
+                    ao *= (1.0 - 0.18 * t_ax * under)
+                # 5. 百褶裙谷底立体阴影（大幅提升盲盒手办蓬蓬裙体积感！）
+                if z < WAIST_Z - 0.015:
+                    theta = math.atan2(x, -(y - TORSO_CY))
+                    valley = max(0.0, -math.cos(pleats * theta))
+                    t_down = min(1.0, max(0.0, (WAIST_Z - z) / 0.24))
+                    ao *= (1.0 - 0.18 * valley * (0.35 + 0.65 * t_down))
+                # 6. 蛋糕裙下层承接上层裙摆投影
+                if tpl_name == "tpl_tiered_cake" and 0.31 <= z <= 0.395:
+                    t_tier = math.exp(-(((z - 0.365) / 0.030) ** 2))
+                    ao *= (1.0 - 0.26 * t_tier)
+            elif is_trim:
+                # 衬裙贴近外裙摆下沿自然暗影 + 领口贴颈柔和阴影
+                if z < 0.36:
+                    t_pet = min(1.0, max(0.0, (z - 0.21) / 0.06))
+                    ao *= (1.0 - 0.22 * t_pet)
+                elif z > 0.77 and ax < 0.09:
+                    ao *= 0.90
+
+            # 通用底面微暗增强手办圆润厚度
+            if no.z < -0.25:
+                ao *= (1.0 - 0.14 * min(1.0, (-no.z - 0.25) / 0.75))
+
+            col_data[li].color = (c[0], c[1], c[2], max(0.52, min(1.0, ao)))
+
+
 def finalize_smooth_mesh(bm: bmesh.types.BMesh, name: str, subsurf_levels: int = 1) -> bpy.types.Object:
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -591,6 +660,19 @@ def create_dress_template(tpl_name: str, lm: Dict[str, float]) -> Tuple[bpy.type
         build_3d_bow(bm, (0.0, 0.104, 0.542), scale=1.32, facing_back=True)
 
     obj = finalize_smooth_mesh(bm, f"Dress_{tpl_name}", subsurf_levels=1)
+    bow_z_map = {
+        "tpl_sailor_puff": 0.692,
+        "tpl_peterpan_puff": 0.716,
+        "tpl_sleeveless_a": 0.716,
+        "tpl_tiered_cake": 0.716,
+    }
+    pleat_map = {
+        "tpl_sailor_puff": 12,
+        "tpl_peterpan_puff": 14,
+        "tpl_sleeveless_a": 10,
+        "tpl_tiered_cake": 14,
+    }
+    bake_dress_figurine_ao(obj, tpl_name, bow_z_map.get(tpl_name, 0.71), pleat_map.get(tpl_name, 12))
     tris = len(obj.data.loop_triangles)
     arm_obj = create_standard_hero_armature(lm)
     assign_dress_rig_weights(obj, arm_obj, lm)

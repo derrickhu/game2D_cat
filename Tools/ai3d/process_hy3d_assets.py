@@ -258,6 +258,73 @@ def extract_pastel_albedo(obj: bpy.types.Object, out_png: Path, target_size: int
     return dup
 
 
+def bake_figurine_vertex_ao(obj: bpy.types.Object, mode: str) -> None:
+    """将手办级 3D 接触环境光遮蔽 (AO) 写入顶点色 Alpha 通道 (0.62..1.00)，大幅提升黏土人立体实体感：
+    - limbs : 下巴下方脖颈投影、裙摆下方袜腿暗影、手臂下弧柔和体影；
+    - head  : 额前刘海下柔和微影、耳后/下颌底面弧影，经 2 遍平滑绝无三角棱；
+    - wing  : 翼根贴背处柔影渐变，翼尖清透发光。
+    """
+    mesh = obj.data
+    if not mesh.color_attributes:
+        mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+    ca = mesh.color_attributes.active_color or mesh.color_attributes[0]
+    mesh.color_attributes.active_color = ca
+
+    verts = mesh.vertices
+    n_v = len(verts)
+    v_ao = [1.0] * n_v
+
+    for vi, v in enumerate(verts):
+        x, y, z = v.co.x, v.co.y, v.co.z
+        nz = v.normal.z
+        ax = abs(x)
+        ao = 1.0
+        if mode == "limbs":
+            # 1. 脖颈承接下巴立体投影（黏土人手办灵魂细节！）
+            if 0.76 <= z <= 0.87 and ax < 0.11:
+                t_chin = min(1.0, max(0.0, (z - 0.785) / 0.055))
+                ao *= (1.0 - 0.24 * t_chin)
+            # 2. 腿袜承接裙摆下沿柔和阴影
+            if 0.16 <= z <= 0.36 and ax < 0.18:
+                t_leg = min(1.0, max(0.0, (z - 0.17) / 0.11))
+                ao *= (1.0 - 0.22 * t_leg)
+            # 3. 手臂/手掌/鞋底底面微暗增强圆润圆柱体体积感
+            if nz < -0.20:
+                ao *= (1.0 - 0.14 * min(1.0, (-nz - 0.20) / 0.80))
+        elif mode == "head":
+            # 下巴底面与后颈自然弧影 + 顶底柔和立体明暗（脸正中保持 100% 透亮瓷肌！）
+            if nz < -0.25:
+                ao *= (1.0 - 0.18 * min(1.0, (-nz - 0.25) / 0.75))
+            if z < 0.88 and y > -0.10:
+                ao *= 0.90
+        elif mode == "wing":
+            # 翼根贴背柔和过渡，翼尖通透
+            t_root = math.exp(-((ax / 0.16) ** 2))
+            ao *= (1.0 - 0.16 * t_root)
+        v_ao[vi] = max(0.62, min(1.0, ao))
+
+    # 对顶点 AO 做 2 遍邻域平滑，确保手办喷漆般丝滑无折痕！
+    if mode in ("head", "limbs"):
+        adj = [[] for _ in range(n_v)]
+        for e in mesh.edges:
+            a, b = e.vertices[0], e.vertices[1]
+            adj[a].append(b)
+            adj[b].append(a)
+        for _ in range(2):
+            nxt = list(v_ao)
+            for vi, nb in enumerate(adj):
+                if nb:
+                    avg = sum(v_ao[j] for j in nb) / float(len(nb))
+                    nxt[vi] = v_ao[vi] * 0.55 + avg * 0.45
+            v_ao = nxt
+
+    col_data = ca.data
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            col_data[li].color = (1.0, 1.0, 1.0, v_ao[vi])
+
+
 def decimate_smooth_and_vcol(obj: bpy.types.Object, target_tris: int, outline_alpha: float = 0.62) -> int:
     mesh = obj.data
     mesh.calc_loop_triangles()
@@ -923,7 +990,12 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     t_limbs = len(limbs_obj.data.loop_triangles)
     upper_arms_obj.data.calc_loop_triangles()
     t_uarm = len(upper_arms_obj.data.loop_triangles)
-    t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=0.45)
+    t_torso = decimate_smooth_and_vcol(torso_obj, 1200, outline_alpha=1.0)
+
+    # 烘焙盲盒手办级 3D 接触环境光遮蔽 (AO) 至顶点色 Alpha 通道
+    bake_figurine_vertex_ao(head_obj, "head")
+    bake_figurine_vertex_ao(limbs_obj, "limbs")
+    bake_figurine_vertex_ao(upper_arms_obj, "limbs")
 
     arm_obj = create_standard_hero_armature(lm)
     assign_body_limb_weights(limbs_obj, arm_obj, lm)
@@ -1003,7 +1075,8 @@ def process_standalone_head(head_id: str, glb_path: Path, yaw_deg: float, lm: Di
 
     albedo = extract_pastel_albedo(obj, TEX_DIR / f"hair_{head_id}.png", target_size=2048, sharpen=0.88)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
-    tris = decimate_smooth_and_vcol(obj, 6800, outline_alpha=0.52)
+    tris = decimate_smooth_and_vcol(obj, 6800, outline_alpha=1.0)
+    bake_figurine_vertex_ao(obj, "head")
 
     arm_obj = create_standard_hero_armature(lm)
     obj.vertex_groups.clear()
@@ -1050,7 +1123,8 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
 
     albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=1024, sharpen=0.85, sigma_c=0.068)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
-    tris = decimate_smooth_and_vcol(obj, 1600, outline_alpha=0.42)
+    tris = decimate_smooth_and_vcol(obj, 1600, outline_alpha=1.0)
+    bake_figurine_vertex_ao(obj, "wing")
 
     arm_obj = create_standard_hero_armature(lm)
     obj.vertex_groups.clear()

@@ -107,19 +107,33 @@ namespace DressSort
 
         public static PaperDoll3DStage Attach(RectTransform parent)
         {
-            // 先挂一张柔和 2D 贴地椭圆阴影在 3D RawImage 正下方（不进 3D RT，防止屏幕空间描边勾到阴影！）
+            // 双层实感舞台接地投影（柔和环境散射影 + 紧贴双鞋底的深接触影，彻底消除“浮空贴纸感”，秒变实景手办！）
+            var sTex = MakeSoftEllipseTexture(64);
+            var shadowSprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+
             var shadowGo = new GameObject("PaperDoll3DShadow", typeof(RectTransform), typeof(Image));
             shadowGo.transform.SetParent(parent, false);
             var sRect = (RectTransform)shadowGo.transform;
-            sRect.anchorMin = new Vector2(0.5f, 0.135f);
-            sRect.anchorMax = new Vector2(0.5f, 0.135f);
+            sRect.anchorMin = new Vector2(0.5f, 0.132f);
+            sRect.anchorMax = new Vector2(0.5f, 0.132f);
             sRect.pivot = new Vector2(0.5f, 0.5f);
-            sRect.sizeDelta = new Vector2(236f, 48f);
+            sRect.sizeDelta = new Vector2(246f, 46f);
             var sImg = shadowGo.GetComponent<Image>();
             sImg.raycastTarget = false;
-            var sTex = MakeSoftEllipseTexture(64);
-            sImg.sprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
-            sImg.color = new Color(0.24f, 0.13f, 0.20f, 0.34f);
+            sImg.sprite = shadowSprite;
+            sImg.color = new Color(0.30f, 0.15f, 0.19f, 0.36f);
+
+            var contactGo = new GameObject("PaperDoll3DContactShadow", typeof(RectTransform), typeof(Image));
+            contactGo.transform.SetParent(parent, false);
+            var cRect = (RectTransform)contactGo.transform;
+            cRect.anchorMin = new Vector2(0.5f, 0.136f);
+            cRect.anchorMax = new Vector2(0.5f, 0.136f);
+            cRect.pivot = new Vector2(0.5f, 0.5f);
+            cRect.sizeDelta = new Vector2(138f, 24f);
+            var cImg = contactGo.GetComponent<Image>();
+            cImg.raycastTarget = false;
+            cImg.sprite = shadowSprite;
+            cImg.color = new Color(0.22f, 0.10f, 0.14f, 0.50f);
 
             var go = new GameObject("PaperDoll3D", typeof(RectTransform), typeof(RawImage));
             go.transform.SetParent(parent, false);
@@ -189,20 +203,21 @@ namespace DressSort
             if (premulUiShader != null)
             {
                 uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
-                // L1 外轮廓：4.2px 实心深可可棕（1024 RT 下显示宽约 2.1px，与 2D 按钮漫画描边等宽等锐！）
-                uiMat.SetColor("_OutlineColor", new Color(0.25f, 0.12f, 0.14f, 1f));
-                uiMat.SetFloat("_OutlinePx", 4.2f);
+                // 手办级内外统一轻盈彩线：外轮廓收细至 2.45px + 50% 智能吸边暖焦糖棕（告别厚黑贴纸框！），
+                // 内描边提升至 2.05px 同系暖棕（告别里面看不清！），内外粗细协调精致如 PopMart 盲盒插画！
+                uiMat.SetColor("_OutlineColor", new Color(0.35f, 0.19f, 0.21f, 1f));
+                uiMat.SetFloat("_OutlinePx", 2.45f);
+                uiMat.SetFloat("_OutlineTintMix", 0.50f);
                 uiMat.SetFloat("_StickerPx", 0.0f);
                 if (maskRt != null)
                 {
-                    // L2 双向连续双环部位交界线（总宽约 2x1.55=3.1 RT px，连贯不断裂！）+ L3 轻柔裙层结构线
                     uiMat.SetTexture("_MaskTex", maskRt);
                     uiMat.SetFloat("_UsePartMask", 1.0f);
-                    uiMat.SetColor("_InnerColor", new Color(0.29f, 0.14f, 0.16f, 1f));
-                    uiMat.SetFloat("_InnerPx", 1.55f);
-                    uiMat.SetFloat("_InnerStrength", 0.90f);
-                    uiMat.SetFloat("_CreasePx", 1.45f);
-                    uiMat.SetFloat("_CreaseStrength", 0.34f);
+                    uiMat.SetColor("_InnerColor", new Color(0.35f, 0.18f, 0.20f, 1f));
+                    uiMat.SetFloat("_InnerPx", 2.05f);
+                    uiMat.SetFloat("_InnerStrength", 0.84f);
+                    uiMat.SetFloat("_CreasePx", 1.55f);
+                    uiMat.SetFloat("_CreaseStrength", 0.38f);
                 }
                 display.material = uiMat;
             }
@@ -262,15 +277,15 @@ namespace DressSort
 
             CacheSkeleton(heroInstance.transform);
 
-            // 创建 5 套轻量赛璐璐材质 + 精准部位 ID（用于双 RT 分层内描边）
-            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 1.0f, 0.22f);
+            // 创建 5 套盲盒手办哑光 PVC 材质（柔光箱高光 + 3D 烘焙 AO + 舞台底面暖反光 + 精准部位 ID）
+            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.90f, 0.22f, 0.10f, 22f, 0.14f);
             faceMat.mainTextureScale = Vector2.one;
             faceMat.mainTextureOffset = Vector2.zero;
-            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.16f, 0.62f);
+            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f, 0.16f, 20f, 0.20f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.14f, 0.62f, 0.20f, 16f, 0.26f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
-            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.78f, 0.22f);
-            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.55f, 1.00f);
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.15f, 18f, 0.22f);
+            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.48f, 1.00f, 0.26f, 14f, 0.28f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -294,7 +309,8 @@ namespace DressSort
             }
         }
 
-        Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft, float partId)
+        Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft, float partId,
+                               float specStrength = 0.18f, float specPower = 18f, float rimStrength = 0.24f)
         {
             var mat = new Material(toonShader) { name = matName };
             Texture2D tex = Resources.Load<Texture2D>(texResPath);
@@ -305,11 +321,17 @@ namespace DressSort
             mat.SetFloat("_UseMaskTint", 0.0f);
             mat.SetFloat("_PartId", partId);
             mat.SetFloat("_SubPartMode", 0.0f);
-            mat.SetColor("_OutlineColor", new Color(0.30f, 0.17f, 0.19f, 1f));
+            mat.SetColor("_OutlineColor", new Color(0.35f, 0.19f, 0.21f, 1f));
             mat.SetFloat("_OutlineWidth", outlineW);
             mat.SetFloat("_IsFace", faceSoft);
-            mat.SetFloat("_RimStrength", Mathf.Lerp(0.22f, 0.08f, faceSoft));
-            mat.SetVector("_LightDir", new Vector4(-0.35f, 0.70f, -0.62f, 0f));
+            mat.SetFloat("_RimStrength", rimStrength);
+            // 开启盲盒黏土人哑光 PVC 手办光影 + 烘焙 3D 接触 AO + 秀台底面暖光反射！
+            mat.SetFloat("_UseVertexAO", 1.0f);
+            mat.SetFloat("_SoftWrap", 1.0f);
+            mat.SetFloat("_SpecStrength", specStrength);
+            mat.SetFloat("_SpecPower", specPower);
+            mat.SetFloat("_BounceStrength", 0.78f);
+            mat.SetVector("_LightDir", new Vector4(-0.36f, 0.68f, -0.64f, 0f));
             return mat;
         }
 

@@ -329,6 +329,16 @@ namespace DressSort.EditorTools
                     st.SetYaw(150f);
                 RenderAll3DStages();
                 SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_06_dressup_cake_back.png"));
+
+                // 7) 1:1 复现用户实机黄柠檬裙截图，验收娃娃领-肩线 0 台阶顺滑过渡与盲盒手办质感！
+                app.Wardrobe.Equip(db.Find("lemon_print"));
+                app.Wardrobe.Equip(db.Find("hair_apricot"));
+                app.Wardrobe.Equip(db.Find("wing_rose"));
+                app.Show(ScreenId.Home);
+                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                    st.SetYaw(0f);
+                RenderAll3DStages();
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, $"poc_{tag}_07_home_lemon.png"));
             }
 
             cam.targetTexture = null;

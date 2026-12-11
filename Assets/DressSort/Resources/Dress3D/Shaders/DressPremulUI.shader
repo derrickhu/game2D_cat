@@ -8,6 +8,7 @@ Shader "DressSort/PremulUI"
         // 屏幕空间 16 向抗锯齿漫画外描边 + 可选贴纸白边 + 双 RT 分层内描边（部位交界彩线 + 深度重叠结构线）
         _OutlineColor ("Comic Ink Color", Color) = (0.26, 0.13, 0.15, 1)
         _OutlinePx ("Comic Ink Radius (RT px)", Float) = 4.0
+        _OutlineTintMix ("Outer Outline Edge Tint", Range(0, 1)) = 0.0
         _StickerColor ("Sticker Halo Color", Color) = (1.0, 0.995, 0.985, 1)
         _StickerPx ("Sticker Halo Width (RT px)", Float) = 0.0
 
@@ -86,6 +87,7 @@ Shader "DressSort/PremulUI"
             fixed4 _Color;
             fixed4 _OutlineColor;
             float _OutlinePx;
+            float _OutlineTintMix;
             fixed4 _StickerColor;
             float _StickerPx;
             fixed4 _InnerColor;
@@ -129,6 +131,24 @@ Shader "DressSort/PremulUI"
                 m = max(m, tex2D(_MainTex, uv + float2( 0.7071, -0.7071) * stepUV).a);
                 m = max(m, tex2D(_MainTex, uv + float2( 0.9239, -0.3827) * stepUV).a);
                 return m;
+            }
+
+            // 采周围 8 向实体边缘原色（用于手办级智能吸色柔彩外描边，彻底告别生硬厚黑贴纸边！）
+            float3 SampleNearestEdgeColor(float2 uv, float radiusPx)
+            {
+                float2 stepUV = _MainTex_TexelSize.xy * max(radiusPx, 1.0);
+                float3 sum = float3(0.0, 0.0, 0.0);
+                float wSum = 0.0001;
+                fixed4 s;
+                s = tex2D(_MainTex, uv + float2( 1.000,  0.000) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2(-1.000,  0.000) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2( 0.000,  1.000) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2( 0.000, -1.000) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2( 0.707,  0.707) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2(-0.707,  0.707) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2(-0.707, -0.707) * stepUV); sum += s.rgb; wSum += s.a;
+                s = tex2D(_MainTex, uv + float2( 0.707, -0.707) * stepUV); sum += s.rgb; wSum += s.a;
+                return saturate(sum / wSum);
             }
 
             // 判断采样点 mp 与中心 m0 是否跨越真实部位/子部位分界（双向对称，彻底消灭单侧深度抖动造成的断线虚线！）
@@ -211,28 +231,36 @@ Shader "DressSort/PremulUI"
                 // 直接精确采样 Trilinear Mipmap 彩色 RT（去掉旧版 4-tap 边缘糊化，保持印刷级清晰锐度！）
                 fixed4 fg = tex2D(_MainTex, i.texcoord);
 
-                // 对主体内部叠加连续双环 L2 部位交界彩线 + 轻柔 L3 叠层线（暖可可棕吸色，连贯如矢量手绘！）
+                // 对主体内部叠加连续双环 L2 部位交界彩线 + 轻柔 L3 叠层线（内外统一暖焦糖彩线，亮黄/雪白裙也清晰分明！）
                 if (_UsePartMask > 0.5 && fg.a > 0.35)
                 {
                     float innerMask = EvalLayeredInnerOutline(i.texcoord);
                     if (innerMask > 0.005)
                     {
                         float3 straightFg = fg.rgb / max(fg.a, 0.001);
-                        float3 tintedInk = _InnerColor.rgb * lerp(float3(1.0, 1.0, 1.0), saturate(straightFg * 1.35), 0.22);
+                        float3 localDark = saturate(straightFg * float3(0.50, 0.44, 0.48));
+                        float3 tintedInk = lerp(_InnerColor.rgb, localDark, 0.36);
                         fg.rgb = lerp(fg.rgb, tintedInk * fg.a, innerMask);
                     }
                 }
 
                 float inkMask = fg.a;
+                float3 outerInkCol = _OutlineColor.rgb;
                 if (_OutlinePx > 0.05)
                 {
                     float rMid = SampleRingMaxAlpha(i.texcoord, _OutlinePx * 0.52);
                     float rIn  = SampleRingMaxAlpha(i.texcoord, max(_OutlinePx - 0.50, 0.5));
                     float rOut = SampleRingMaxAlpha(i.texcoord, _OutlinePx + 0.45);
-                    // 内圈 100% 实心无空洞，最外沿紧致锐利抗锯齿（杜绝毛躁发虚外晕，与 2D 按钮描边完全一致！）
+                    // 内圈 100% 实心无空洞，最外沿柔顺清晰抗锯齿
                     float core = smoothstep(0.16, 0.58, max(rMid, rIn));
                     float edge = smoothstep(0.18, 0.72, rOut) * 0.78;
                     inkMask = max(inkMask, max(core, edge));
+                    if (_OutlineTintMix > 0.01 && inkMask > 0.01 && fg.a < 0.95)
+                    {
+                        float3 edgeCol = SampleNearestEdgeColor(i.texcoord, _OutlinePx * 0.95);
+                        float3 tintedOuter = saturate(edgeCol * float3(0.48, 0.42, 0.45));
+                        outerInkCol = lerp(_OutlineColor.rgb, tintedOuter, _OutlineTintMix);
+                    }
                 }
 
                 float stickerMask = 0.0;
@@ -246,11 +274,11 @@ Shader "DressSort/PremulUI"
                     stickerMask = max(inkMask, max(sMid, sEdgeAA));
                 }
 
-                // 严格按预乘 Alpha 从底到顶合成：贴纸白边 → 可可棕漫画外描边 → 3D 清晰主体（0 黑边！）
+                // 严格按预乘 Alpha 从底到顶合成：贴纸白边 → 暖彩手办外描边 → 3D 清晰主体（0 黑边！）
                 float3 rgb = _StickerColor.rgb * stickerMask;
                 float a = stickerMask;
 
-                rgb = _OutlineColor.rgb * inkMask + rgb * (1.0 - inkMask);
+                rgb = outerInkCol * inkMask + rgb * (1.0 - inkMask);
                 a = inkMask + a * (1.0 - inkMask);
 
                 // 主体 fg 为预乘颜色（RGB 已随 alpha 预乘，来自 clear(0,0,0,0) 的离屏 RT）
