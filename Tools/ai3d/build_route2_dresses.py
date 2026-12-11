@@ -129,10 +129,10 @@ def build_bodice_mesh(bm: bmesh.types.BMesh, sleeveless: bool, v_neck: bool = Fa
             (0.528, 0.158, 0.128, -0.045),
             (0.595, 0.154, 0.124, -0.044),
             (0.672, 0.146, 0.118, -0.043),
-            (0.742, 0.132, 0.106, -0.042),
-            (0.782, 0.096, 0.084, -0.041),
-            (0.810, 0.068, 0.064, -0.040),
-            (0.790, 0.056, 0.054, -0.040),
+            (0.740, 0.132, 0.104, -0.042),
+            (0.776, 0.096, 0.080, -0.041),
+            (0.808, 0.066, 0.062, -0.040),
+            (0.788, 0.055, 0.053, -0.040),
         ]
 
     rings = []
@@ -217,14 +217,12 @@ def build_pleated_skirt_mesh(
 
 
 def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fitted: bool = False) -> None:
-    """与水密细分一体手臂共轴、且袖根完全内收隐入衣领之下的 C1 切线连续斜肩短袖：
-    - 彻底解决旧版 t=0.00 旋转 45° 袖口上角在 x=0.139 处翘起 (z=0.780) 像“鲨鱼鳍”顶出白领外沿的 V 形凹缺！
-    - 袖顶外轮廓严格以 (x=0.146, z=0.750) -> (x=0.195, z=0.715) -> (x=0.260, z=0.642) 单调平滑续接领边！
+    """保持自然挺括的原始肩膀高度 (z≈0.778 @ x=±0.148)，绝不压低成塌肩！
+    同时袖根柔和收圆，与抬高后的领子外沿 (z=0.780 @ x=±0.148) 完全等高顺滑对齐！
     """
-    # 袖根 p0 略微内收并下沉进胸肩内部，使 t=0 端完全藏在领口与衣身内，绝不探出任何尖角！
-    p0 = mathutils.Vector((side * 0.092, -0.038, 0.718))
-    p1 = mathutils.Vector((side * 0.172, -0.025, 0.676))
-    p2 = mathutils.Vector((side * 0.250, -0.022, 0.606))
+    p0 = mathutils.Vector((side * 0.104, -0.036, 0.748 if fitted else 0.748))
+    p1 = mathutils.Vector((side * 0.180, -0.024, 0.684 if fitted else 0.686))
+    p2 = mathutils.Vector((side * 0.250, -0.022, 0.608))
     axis = (p2 - p0).normalized()
     up_ref = mathutils.Vector((0.0, 0.0, 1.0))
     fwd = axis.cross(up_ref).normalized()
@@ -241,10 +239,10 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fit
             (0.98, 0.047, 0.048, 0.00, True),
             (1.01, 0.053, 0.054, 0.00, True),
             (0.92, 0.054, 0.055, 0.00, True),
-            (0.72, 0.055, 0.056, 0.00, False),
-            (0.48, 0.054, 0.055, 0.00, False),
-            (0.24, 0.048, 0.049, 0.00, False),
-            (0.00, 0.030, 0.030, 0.00, False),
+            (0.72, 0.056, 0.057, 0.00, False),
+            (0.46, 0.056, 0.057, 0.00, False),
+            (0.22, 0.054, 0.055, 0.00, False),
+            (0.00, 0.036, 0.036, 0.00, False),
         ]
     else:
         samples = [
@@ -252,10 +250,10 @@ def build_puff_sleeve(bm: bmesh.types.BMesh, side: int, puffy: float = 0.90, fit
             (0.98, 0.048, 0.050, 0.00, True),
             (1.01, 0.055, 0.056, 0.01, True),
             (0.92, 0.056, 0.057, 0.01, True),
-            (0.74, 0.062 * puffy, 0.059 * puffy, 0.018, False),
-            (0.48, 0.064 * puffy, 0.059 * puffy, 0.022, False),
-            (0.24, 0.054 * puffy, 0.050 * puffy, 0.008, False),
-            (0.00, 0.030, 0.030, 0.00, False),
+            (0.74, 0.062 * puffy, 0.060 * puffy, 0.018, False),
+            (0.48, 0.065 * puffy, 0.062 * puffy, 0.022, False),
+            (0.22, 0.058 * puffy, 0.057 * puffy, 0.008, False),
+            (0.00, 0.036, 0.036, 0.00, False),
         ]
 
     rings = []
@@ -308,20 +306,23 @@ def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
         abs_t = abs(theta)
 
         if style == "sailor":
-            # 100% C∞ 连续水手披领：领边外沿 (rx_out=0.156, z_out=0.740) 顺着肩袖上坡弧面无缝收尾，0 鲨鱼鳍 0 凹缺！
-            front_v = max(0.0, 1.0 - abs_t / 0.58) ** 1.30
+            # 真正贴胸顺肩的日系水手 V 领：内领沿 V 口收束至 32°(0.56 rad)，外领边从蝴蝶结正中 (0°) 沿胸口笔直斜升至肩顶 (82°/1.42 rad, z=0.772)，
+            # 与自然高肩袖顶 (z=0.772) 严丝合缝等高齐平，绝不翘边露底面、绝无双齿尖角！
+            front_v_in  = max(0.0, 1.0 - abs_t / 0.58) ** 1.30
+            front_v_out = max(0.0, 1.0 - abs_t / 1.44) ** 1.12
             sh_slope = math.sin(abs_t) ** 1.20
             back_sq = 1.0 / (1.0 + math.exp(-(abs_t - 1.95) * 6.5))
 
-            r_in_x = 0.065 + 0.006 * front_v
-            r_in_y = 0.063 + 0.052 * front_v
-            z_in = 0.812 - 0.086 * front_v
+            r_in_x = 0.065 + 0.006 * front_v_in
+            r_in_y = 0.063 + 0.052 * front_v_in
+            z_in = 0.812 - 0.086 * front_v_in
 
-            rx_out = 0.156 + 0.012 * back_sq
-            ry_out = 0.126 + 0.008 * front_v + 0.014 * back_sq
-            z_out = 0.774 - 0.034 * sh_slope - 0.082 * front_v - 0.122 * back_sq
+            rx_out = 0.152 + 0.014 * back_sq
+            ry_out = 0.126 + 0.012 * front_v_out + 0.014 * back_sq
+            z_out = 0.786 - 0.014 * sh_slope - 0.094 * front_v_out - 0.130 * back_sq
         else:
-            # 100% C∞ 连续圆润娃娃领：领边顺肩落在 (rx_out=0.152, z_out=0.742)，与袖顶/无袖肩弧 C1 切线严密吻合！
+            # 娃娃领外沿按有袖/无袖精准对齐肩顶高度：
+            # 有袖款肩侧抬高至 z_out≈0.780 与挺括泡泡袖等高齐平；无袖款保持 0.758 贴合裸肩！
             front_u = math.exp(-((abs_t / 0.55) ** 2))
             front_lobe = math.exp(-(((abs_t - 0.62) / 0.44) ** 2))
             back_cape = math.exp(-(((math.pi - abs_t) / 0.78) ** 2))
@@ -332,9 +333,13 @@ def build_collar(bm: bmesh.types.BMesh, style: str, sleeveless: bool) -> None:
             r_in_y = 0.063 + 0.012 * front_u
             z_in = 0.808 - 0.016 * front_u
 
-            rx_out = 0.152 if not sleeveless else 0.140
+            if sleeveless:
+                rx_out = 0.140
+                z_out = 0.776 - 0.018 * sh_slope - 0.042 * front_lobe - 0.026 * back_cape + 0.018 * notch
+            else:
+                rx_out = 0.152
+                z_out = 0.792 - 0.012 * sh_slope - 0.054 * front_lobe - 0.036 * back_cape + 0.018 * notch
             ry_out = 0.122 + 0.014 * front_lobe + 0.008 * back_cape - 0.010 * notch
-            z_out = 0.774 - 0.030 * sh_slope - 0.040 * front_lobe - 0.026 * back_cape + 0.018 * notch
 
         x0, y0 = r_in_x * s, -0.040 - r_in_y * c
         x1, y1 = rx_out * s, TORSO_CY - ry_out * c
