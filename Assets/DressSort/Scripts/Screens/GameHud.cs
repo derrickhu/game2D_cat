@@ -23,9 +23,11 @@ namespace DressSort
         public const float RodClearance = 40f;
 
         const float TopRowY = -62f;
-        const float DockY = 152f;
-        const float ToolSize = 184f;
-        const float ToolSpreadX = 258f;
+        const float BaseDockY = 160f;
+        const float ToolSize = 186f;
+        const float ToolSpreadX = 250f;
+        const float HookPillOffsetY = -84f;
+        const float HookPillHalfH = 29f;
 
         static readonly Color Cocoa = Ui3DKits.Cocoa;
         static readonly Color StepsWarnInk = Ui3DKits.AmberWarn;
@@ -104,6 +106,8 @@ namespace DressSort
         int lastSwapCount = 1;
         int lastShuffleCount = 1;
         int lastSteps = -1;
+        float currentDockY = BaseDockY;
+        float lastHookAnchorY = -1f;
         Coroutine stepsAdPulse;
         Coroutine toastRoutine;
         Coroutine stepsRoutine;
@@ -223,6 +227,7 @@ namespace DressSort
             gear.raycastTarget = true;
             Ui3DKits.ApplySprite(gear, Ui3DKits.Keys.BtnCocoa, new Vector2(84f, 84f),
                 db != null ? db.btnGameGear : null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(gear, new Vector2(0f, -4f));
             Image pauseGlyph = UiKit.Icon(gearRect, "PauseIcon",
                 Ui3DKits.GetSprite(Ui3DKits.Keys.IcoPause, false),
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(46f, 46f));
@@ -239,6 +244,7 @@ namespace DressSort
                 Ui3DKits.Keys.IcoCrown, "第 1 关", Ui3DKits.T2,
                 out levelLabel, out levelCrownIcon, Ui3DKits.CreamLight,
                 Ui3DKits.Keys.PillHud, legacyPill);
+            Ui3DKits.AddSoftShadow(levelPill, new Vector2(0f, -4f));
             levelLabel.resizeTextForBestFit = true;
             levelLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
             levelLabel.resizeTextMaxSize = Ui3DKits.T2;
@@ -249,6 +255,7 @@ namespace DressSort
                 Ui3DKits.Keys.IcoSteps, "剩余 40 步", Ui3DKits.T2,
                 out movesLabel, out stepsIcon, Ui3DKits.CreamLight,
                 Ui3DKits.Keys.PillHud, legacyPill);
+            Ui3DKits.AddSoftShadow(stepsPlate, new Vector2(0f, -4f));
             stepsPlateRestColor = stepsPlate != null ? stepsPlate.color : Color.white;
             movesLabel.resizeTextForBestFit = true;
             movesLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
@@ -278,6 +285,7 @@ namespace DressSort
                 new Vector2(1f, 1f), new Vector2(-118f, -158f), new Vector2(196f, 62f),
                 Ui3DKits.T3, Cocoa, outlineText: false, pressedScale: 0.92f,
                 legacyFallback: db != null ? db.rewardBtn : null);
+            Ui3DKits.AddSoftShadow(btn.targetGraphic, new Vector2(0f, -4f));
             return btn;
         }
 
@@ -297,6 +305,7 @@ namespace DressSort
                 new Vector2(0f, 1f), new Vector2(586f, -146f), new Vector2(324f, 68f),
                 Ui3DKits.T3, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 40f,
                 outlineText: true, pressedScale: 0.93f, legacyFallback: AdButton.Face(db));
+            Ui3DKits.AddSoftShadow(stepsAdButton.targetGraphic, new Vector2(0f, -4f));
             stepsAdButton.gameObject.SetActive(false);
         }
 
@@ -357,7 +366,7 @@ namespace DressSort
         {
             // 保留 tray 字段但 3D 模式下透明化，不再用 860px 巨型 2D 底板挡住 3D 地板
             tray = UiKit.Icon(transform, "Tray", null, new Vector2(0.5f, 0f),
-                new Vector2(0f, DockY), new Vector2(820f, 200f));
+                new Vector2(0f, BaseDockY), new Vector2(820f, 200f));
             tray.color = new Color(1f, 1f, 1f, 0f);
             tray.raycastTarget = false;
             tray.enabled = false;
@@ -368,26 +377,73 @@ namespace DressSort
                 out undoFace, out _, out _, out _, out _);
             shuffleButton = BuildBooster("随机", Ui3DKits.Keys.IcoShuffle, ToolSpreadX, true, db,
                 out shuffleFace, out shuffleCaption, out shuffleBadgeBg, out shuffleCount, out shuffleAdMark);
+
+            ApplyResponsiveDockLayout();
+        }
+
+        void OnRectTransformDimensionsChange()
+        {
+            ApplyResponsiveDockLayout();
+        }
+
+        /// <summary>
+        /// 双分辨率垂直平衡：9:16 保持稳健底部高度，19.5:9 全面屏温和上提道具坞消除木质衣柜与底部按钮间的大片空洞，
+        /// 同时依据 3D 临时挂钩胶囊位置自动限高，绝对杜绝任何重叠。
+        /// </summary>
+        public void ApplyResponsiveDockLayout()
+        {
+            float canvasH = ScreenFit.CanvasH;
+            var selfRect = transform as RectTransform;
+            if (selfRect != null && selfRect.rect.height > 400f)
+                canvasH = selfRect.rect.height;
+
+            float tallLift = Mathf.Clamp((canvasH - ScreenFit.DesignH) * 0.24f, 0f, 110f);
+            float bottomPadLift = Mathf.Max(0f, ScreenFit.BottomPad - 24f) * 0.45f;
+            float desiredY = BaseDockY + Mathf.Max(tallLift, bottomPadLift);
+
+            if (lastHookAnchorY > 0f)
+            {
+                float hookPillBottom = lastHookAnchorY + HookPillOffsetY - HookPillHalfH;
+                // 顶部留出道具卡半高 + 右上角计数圆章外凸(30px) + 32px 呼吸间距
+                float maxSafeY = hookPillBottom - (ToolSize * 0.5f + 62f);
+                desiredY = Mathf.Min(desiredY, Mathf.Max(144f, maxSafeY));
+            }
+
+            currentDockY = Mathf.Clamp(desiredY, 144f, 276f);
+            SetDockButtonY(swapButton, -ToolSpreadX, currentDockY);
+            SetDockButtonY(undoButton, 0f, currentDockY);
+            SetDockButtonY(shuffleButton, ToolSpreadX, currentDockY);
+            if (tray != null)
+                tray.rectTransform.anchoredPosition = new Vector2(0f, currentDockY);
+        }
+
+        static void SetDockButtonY(Button btn, float x, float y)
+        {
+            if (btn == null) return;
+            var rt = btn.transform as RectTransform;
+            if (rt != null)
+                rt.anchoredPosition = new Vector2(x, y);
         }
 
         Button BuildBooster(string caption, string iconKey, float x, bool hasStock, GameDatabase db,
             out Image faceImg, out Text captionLbl, out Image badgeBg, out Text countLbl, out Image adMark)
         {
             RectTransform rect = UiKit.Rect(transform, "Btn_" + caption, new Vector2(0.5f, 0f),
-                new Vector2(x, DockY), new Vector2(ToolSize, ToolSize));
+                new Vector2(x, currentDockY), new Vector2(ToolSize, ToolSize));
 
             faceImg = rect.gameObject.AddComponent<Image>();
             faceImg.raycastTarget = true;
             Ui3DKits.ApplySprite(faceImg, Ui3DKits.Keys.CardSlot, new Vector2(ToolSize, ToolSize),
                 null, preserveAspect: false);
-            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0f, -6f));
+            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0f, -6f), new Color(0.29f, 0.15f, 0.17f, 0.44f));
 
             Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
             Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 22f), new Vector2(104f, 104f));
+                new Vector2(0f, 22f), new Vector2(106f, 106f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.gameObject.SetActive(icoSp != null);
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -3f), new Color(0.29f, 0.15f, 0.17f, 0.26f));
 
             captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -54f), new Vector2(ToolSize - 16f, 44f),
@@ -549,27 +605,28 @@ namespace DressSort
                 if (hookAdPill == null)
                 {
                     RectTransform pr = UiKit.Rect(hookSlot, "CaptionPill", new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, -84f), new Vector2(204f, 54f));
+                        new Vector2(0f, HookPillOffsetY), new Vector2(218f, 58f));
                     hookAdPill = pr.gameObject.AddComponent<Image>();
                     hookAdPill.raycastTarget = false;
-                    Ui3DKits.ApplySprite(hookAdPill, Ui3DKits.Keys.BtnEmerald, new Vector2(204f, 54f),
+                    Ui3DKits.ApplySprite(hookAdPill, Ui3DKits.Keys.BtnEmerald, new Vector2(218f, 58f),
                         AdButton.Face(db), preserveAspect: false);
+                    Ui3DKits.AddSoftShadow(hookAdPill, new Vector2(0f, -4f));
 
                     Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                     hookAdIcon = UiKit.Icon(pr, "AdMark", playSp, new Vector2(1f, 0.5f),
-                        new Vector2(-26f, 2f), new Vector2(34f, 34f));
+                        new Vector2(-32f, 2f), new Vector2(36f, 36f));
                     hookAdIcon.preserveAspect = true;
                     hookAdIcon.raycastTarget = false;
 
                     Sprite hookSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoHook, false);
                     hookStandIcon = UiKit.Icon(pr, "HookMark", hookSp, new Vector2(0f, 0.5f),
-                        new Vector2(26f, 2f), new Vector2(32f, 32f));
+                        new Vector2(28f, 2f), new Vector2(34f, 34f));
                     hookStandIcon.preserveAspect = true;
                     hookStandIcon.raycastTarget = false;
                     hookStandIcon.gameObject.SetActive(false);
 
                     hookCaption = Ui3DKits.MakeText(pr, "Text", "免费解锁", new Vector2(0.5f, 0.5f),
-                        new Vector2(-14f, 3f), new Vector2(150f, 44f), Ui3DKits.T4, Color.white,
+                        new Vector2(-16f, 3f), new Vector2(156f, 44f), Ui3DKits.T4, Color.white,
                         TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
                 }
             }
@@ -585,11 +642,13 @@ namespace DressSort
             EnsureToolAdBadges(db);
         }
 
-        /// <summary>允许 Board3DStage 按 3D 临时挂钩立架实时屏幕投影微调标签胶囊落位。</summary>
+        /// <summary>允许 Board3DStage 按 3D 临时挂钩立架实时屏幕投影微调标签胶囊落位，并同步校核底部道具坞安全间距。</summary>
         public void PositionHookLabelAtScreenPoint(Vector2 anchoredPos)
         {
             if (hookSlot != null)
                 hookSlot.anchoredPosition = anchoredPos;
+            lastHookAnchorY = anchoredPos.y;
+            ApplyResponsiveDockLayout();
         }
 
         public void PaintHook(GameDatabase db, bool unlocked, bool hasHookItem, bool handEmpty)
@@ -610,7 +669,7 @@ namespace DressSort
 
             if (hookCaption != null)
             {
-                float shiftX = showAd ? -14f : (hookStandIcon != null && hookStandIcon.gameObject.activeSelf ? 12f : 0f);
+                float shiftX = showAd ? -16f : (hookStandIcon != null && hookStandIcon.gameObject.activeSelf ? 14f : 0f);
                 hookCaption.rectTransform.anchoredPosition = new Vector2(shiftX, 3f);
                 hookCaption.color = showAd ? Color.white : Cocoa;
                 var ol = hookCaption.GetComponent<Outline>();
@@ -635,6 +694,7 @@ namespace DressSort
             toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 1f),
                 new Vector2(0f, -148f), new Vector2(820f, 60f), slotStyle: false);
             toastPill.color = new Color(1f, 0.98f, 0.95f, 0.94f);
+            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f));
             toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(776f, 48f), Ui3DKits.T3, Cocoa,
                 TextAnchor.MiddleCenter, withOutline: false);
@@ -876,6 +936,7 @@ namespace DressSort
             {
                 Set3DBoardChrome(true);
             }
+            ApplyResponsiveDockLayout();
         }
 
         public void LayoutHangers(int columns)

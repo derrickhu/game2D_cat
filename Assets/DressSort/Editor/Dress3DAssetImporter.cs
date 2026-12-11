@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.U2D;
 using UnityEngine;
+using UnityEngine.U2D;
 
 namespace DressSort.EditorTools
 {
@@ -105,15 +107,22 @@ namespace DressSort.EditorTools
             }
         }
 
-        static void Compute3DTextureSpec(string path, out bool isHairMask, out int expectedMaxSize, out TextureWrapMode expectedWrap)
+        static void Compute3DTextureSpec(string path, out bool isAlphaMaskTex, out int expectedMaxSize, out TextureWrapMode expectedWrap)
         {
-            isHairMask = path.Contains("/hair_") && !path.Contains("/expr_");
+            // hair_*.png 与 Textures/dress_*.png 的 Alpha 通道均存储「纯头发/纯主布料换色遮罩」，
+            // 严禁开启 alphaIsTransparency，防止 Unity 颜色膨胀导致发色渗脸或布料色渗入纯白领结！
+            bool isHairMask = path.Contains("/hair_") && !path.Contains("/expr_");
+            bool isDressMask = path.Contains("/dress_") && !path.StartsWith(Board25DRoot, StringComparison.Ordinal);
+            isAlphaMaskTex = isHairMask || isDressMask;
+
             bool isStageOrTrim = path.StartsWith(StagesRoot, StringComparison.Ordinal)
                 || path.Contains("/room_")
+                || path.Contains("/board_room_")
                 || path.Contains("/rack_");
             bool isPropTex = path.StartsWith(PropsRoot, StringComparison.Ordinal)
                 || path.Contains("/prop_");
-            bool hiRes = isStageOrTrim
+            bool hiRes = isDressMask
+                || isStageOrTrim
                 || isPropTex
                 || path.EndsWith("body_skin.png", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("face_atlas.png", StringComparison.OrdinalIgnoreCase)
@@ -121,7 +130,7 @@ namespace DressSort.EditorTools
                 || path.Contains("/expr_")
                 || path.Contains("/tpl_")
                 || path.Contains("/wing_");
-            // Unity 绝不会把 512px 源图放大到 1024px，因此 max=1024 可原生保真 512px 与 1024px 道具/场景贴图
+            // Unity 绝不会把 512px 源图放大到 1024px，因此 max=1024 可原生保真 512px 与 1024px 道具/场景/裙子贴图
             expectedMaxSize = isHairMask ? 2048 : (hiRes ? 1024 : 512);
             expectedWrap = isStageOrTrim ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
         }
@@ -269,6 +278,8 @@ namespace DressSort.EditorTools
             }
             EnsureModelsImportedWithRig();
             EnsureHairMaskImportSettings();
+            SpriteImportSettings.EnsureUi3DCoreAtlas();
+            SpriteAtlasUtility.PackAllAtlases(EditorUserBuildSettings.activeBuildTarget);
         }
 
         static void EnsureHairMaskImportSettings()
@@ -350,6 +361,7 @@ namespace DressSort.EditorTools
             }
 
             var staticDirs = new List<string>();
+            AddIfValidFolder(staticDirs, BoardModelsRoot.TrimEnd('/'));
             AddIfValidFolder(staticDirs, BoardLod1Root.TrimEnd('/'));
             AddIfValidFolder(staticDirs, PropsRoot.TrimEnd('/'));
             AddIfValidFolder(staticDirs, StagesRoot.TrimEnd('/'));
@@ -389,7 +401,12 @@ namespace DressSort.EditorTools
         {
             RegisterShadersInGraphicsSettings();
             SpriteImportSettings.EnsureUi3DCoreAtlas();
+            SpriteAtlasUtility.PackAllAtlases(EditorUserBuildSettings.activeBuildTarget);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            SpriteAtlas uiAtlas = Resources.Load<SpriteAtlas>("Atlases/Ui3DCore")
+                ?? AssetDatabase.LoadAssetAtPath<SpriteAtlas>(SpriteImportSettings.Ui3DAtlasPath);
+            Debug.Log($"[Phase 0 QA] Ui3DCore.spriteatlas spriteCount = {(uiAtlas != null ? uiAtlas.spriteCount : 0)} (Mode={EditorSettings.spritePackerMode})");
 
             string outDir = Path.Combine(Directory.GetCurrentDirectory(), "tmp", "phase0_shots");
             Directory.CreateDirectory(outDir);
@@ -441,21 +458,22 @@ namespace DressSort.EditorTools
             app.Wardrobe.Equip(db.Find("hair_apricot"));
             app.Wardrobe.Equip(db.Find("wing_aqua"));
 
-            // 1) Home 3D 精品屋 — Mode A（Option B 同步透视 RT，零损双色描边）
+            // 1) Home 3D 精品屋 — Mode B（已锁定默认高性能模式：直入 3D 世界 + 平滑切线 Inverted-Hull，0 RT 显存）
+            InvokeHeroRenderMode(true);
+            app.Show(ScreenId.Home);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_02_home_modeB_direct3d.png"));
+
+            // 2) DressUp 3D 精品屋平滑推镜视角（默认 Mode B）
+            app.Show(ScreenId.DressUp);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_03_dressup_boutique.png"));
+
+            // 3) Home 3D 精品屋 — Mode A（Option B 同步透视 RT 对照保留）
             app.Show(ScreenId.Home);
             InvokeHeroRenderMode(false);
             FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_01_home_modeA_optionB.png"));
 
-            // 2) Home 3D 精品屋 — Mode B（直入 3D 世界 + 平滑切线 Inverted-Hull，供 A/B 对比！）
+            // 恢复锁定默认 Mode B
             InvokeHeroRenderMode(true);
-            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_02_home_modeB_direct3d.png"));
-
-            // 切回默认 Mode A
-            InvokeHeroRenderMode(false);
-
-            // 3) DressUp 3D 精品屋平滑推镜视角
-            app.Show(ScreenId.DressUp);
-            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_03_dressup_boutique.png"));
 
             // 4) Level 1 全 3D 精品衣柜：待机态 / 拖拽悬停态 / 清列连击特效态
             EnterGameLevelForCapture(app, 1);
@@ -468,6 +486,10 @@ namespace DressSort.EditorTools
             InvokeBoardDragPreview(app, -1);
             InvokeBoardClearFx(app, 0);
             FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_06_game_lv01_combo_fx.png"));
+
+            // 4b) Level 7 真实手机微信截图 1:1 对比验收（含包裹 + 多色胖萌 3D 迷你裙 + 暖木精品衣柜）
+            EnterGameLevelForCapture(app, 7);
+            FlushAndSnap(app, cam, rt, Path.Combine(outDir, $"p0_{tag}_04b_game_lv07_real_compare.png"));
 
             // 5) 5 大核心 3D 机制验收（Lv 6 包裹 / Lv 11 防尘罩 / Lv 14 专属气泡 / Lv 19 金锁+翼钥 / Lv 23 闹钟）
             int[] mechLevels = { 6, 11, 14, 19, 23 };

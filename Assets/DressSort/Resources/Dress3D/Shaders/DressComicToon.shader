@@ -64,10 +64,6 @@ Shader "DressSort/ComicToon3D"
             sampler2D _FaceExprTex;
             float4 _FaceExprST;
             float _FaceExprWeight;
-            float _HairRecolorWeight;
-            float _HairBaseLuma;
-            fixed4 _HairDyeColor;
-            fixed4 _HairShadowColor;
 
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(fixed4, _Color)
@@ -77,6 +73,10 @@ Shader "DressSort/ComicToon3D"
                 UNITY_DEFINE_INSTANCED_PROP(float, _HighlightGlow)
                 UNITY_DEFINE_INSTANCED_PROP(fixed4, _OutlineColor)
                 UNITY_DEFINE_INSTANCED_PROP(float, _OutlineWidth)
+                UNITY_DEFINE_INSTANCED_PROP(float, _HairRecolorWeight)
+                UNITY_DEFINE_INSTANCED_PROP(float, _HairBaseLuma)
+                UNITY_DEFINE_INSTANCED_PROP(fixed4, _HairDyeColor)
+                UNITY_DEFINE_INSTANCED_PROP(fixed4, _HairShadowColor)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct appdata
@@ -139,15 +139,18 @@ Shader "DressSort/ComicToon3D"
                 }
                 float3 baseCol = tex.rgb * tint;
 
-                // 像素级纯头发 Alpha 遮罩保明暗染色（仅对 tex.a>0 的头发区域换色，瓷肌/双眸/眉毛/腮红/发卡/蝴蝶结 100% 原封不动；
-                // 原版 hair_apricot / hair_milktea_long 默认 _HairRecolorWeight=0，与原版混元3D贴图 100.000% 像素一致！）
+                // 像素级纯头发/纯裙身主布料 Alpha 遮罩保明暗染色（GPU Instanced！仅对 tex.a>0 区域换色，白领/瓷肌/蝴蝶结 100% 保持原样！）
+                float hairRecolorW = UNITY_ACCESS_INSTANCED_PROP(Props, _HairRecolorWeight);
                 float hairMask = 0.0;
-                if (_HairRecolorWeight > 0.001)
+                if (hairRecolorW > 0.001)
                 {
-                    hairMask = saturate(tex.a * _HairRecolorWeight);
+                    float hairBaseLuma = UNITY_ACCESS_INSTANCED_PROP(Props, _HairBaseLuma);
+                    fixed4 hairDyeCol = UNITY_ACCESS_INSTANCED_PROP(Props, _HairDyeColor);
+                    fixed4 hairShdCol = UNITY_ACCESS_INSTANCED_PROP(Props, _HairShadowColor);
+                    hairMask = saturate(tex.a * hairRecolorW);
                     float hLum = dot(baseCol, float3(0.299, 0.587, 0.114));
-                    float rel = clamp(hLum / max(_HairBaseLuma, 0.35), 0.42, 1.25);
-                    float3 dyed = lerp(_HairShadowColor.rgb, _HairDyeColor.rgb, smoothstep(0.60, 1.04, rel));
+                    float rel = clamp(hLum / max(hairBaseLuma, 0.35), 0.42, 1.25);
+                    float3 dyed = lerp(hairShdCol.rgb, hairDyeCol.rgb, smoothstep(0.60, 1.04, rel));
                     float hi = smoothstep(1.03, 1.22, rel) * 0.12;
                     dyed = saturate(dyed * (0.90 + 0.12 * saturate(rel)) + hi);
                     baseCol = lerp(baseCol, dyed, hairMask);
@@ -286,6 +289,10 @@ Shader "DressSort/ComicToon3D"
                 UNITY_DEFINE_INSTANCED_PROP(float, _HighlightGlow)
                 UNITY_DEFINE_INSTANCED_PROP(fixed4, _OutlineColor)
                 UNITY_DEFINE_INSTANCED_PROP(float, _OutlineWidth)
+                UNITY_DEFINE_INSTANCED_PROP(float, _HairRecolorWeight)
+                UNITY_DEFINE_INSTANCED_PROP(float, _HairBaseLuma)
+                UNITY_DEFINE_INSTANCED_PROP(fixed4, _HairDyeColor)
+                UNITY_DEFINE_INSTANCED_PROP(fixed4, _HairShadowColor)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct appdata_o
@@ -356,9 +363,16 @@ Shader "DressSort/ComicToon3D"
                     else if (i.vcol.g > i.vcol.r && i.vcol.g > i.vcol.b)
                         tint = colTrim.rgb;
                 }
-                fixed3 edgeAlbedo = tex2D(_MainTex, i.uv).rgb * tint;
-                fixed3 tinted = saturate(edgeAlbedo * fixed3(0.46, 0.40, 0.43));
-                fixed3 finalCol = lerp(outCol.rgb, tinted, 0.42);
+                fixed4 texSample = tex2D(_MainTex, i.uv);
+                fixed3 edgeAlbedo = texSample.rgb * tint;
+                float hairRecolorW = UNITY_ACCESS_INSTANCED_PROP(Props, _HairRecolorWeight);
+                if (hairRecolorW > 0.001)
+                {
+                    fixed4 hairDyeCol = UNITY_ACCESS_INSTANCED_PROP(Props, _HairDyeColor);
+                    edgeAlbedo = lerp(edgeAlbedo, hairDyeCol.rgb, saturate(texSample.a * hairRecolorW));
+                }
+                fixed3 tinted = saturate(edgeAlbedo * fixed3(0.42, 0.36, 0.39));
+                fixed3 finalCol = lerp(outCol.rgb, tinted, 0.34);
                 return fixed4(finalCol, 1.0);
             }
             ENDCG

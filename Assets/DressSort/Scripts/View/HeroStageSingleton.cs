@@ -21,8 +21,8 @@ namespace DressSort
 
         public static HeroStageSingleton Instance { get; private set; }
 
-        /// <summary>Phase 0 A/B 对比开关：false = Mode A（Option B 同步透视 RT），true = Mode B（直入 3D 世界 + 平滑 Inverted-Hull）。</summary>
-        public static bool UseDirectWorldMode { get; set; } = false;
+        /// <summary>Phase 0.5 锁定 Mode B 零 RT 直入 3D 世界为默认路线（0 RT 显存 + 省 2 次相机 + 省 72-tap 后处理）；仍支持调试切 Mode A。</summary>
+        public static bool UseDirectWorldMode { get; set; } = true;
 
         GameObject boutiqueRoot;
         GameObject roomInstance;
@@ -230,10 +230,11 @@ namespace DressSort
 
         void BuildInteractiveProps()
         {
-            // 可点击 3D 招财精品猫：落座小圆几偏内侧 (0.92, 0.42, 0.72) 确保 720x1280 完整入镜不裁边；心形镜立于左侧地板 y=-0.14
+            // 可点击 3D 招财精品猫 & 心形镜：稳稳坐落于大理石圆台顶面 (y=0.00, r≈0.57 < 圆台金边 r=0.72)，
+            // 0 陷台穿模且投影落于 x∈[225, 845]，与首页左右 3+3 悬浮图标及换装间花边栏彻底 0 重叠！
             bool hasRealRoom = Resources.Load<GameObject>(StagesRes + "room_ch1_boutique") != null;
-            Vector3 catPos = hasRealRoom ? new Vector3(0.92f, 0.42f, 0.72f) : new Vector3(0.74f, -0.18f, 0.24f);
-            Vector3 mirPos = hasRealRoom ? new Vector3(-0.84f, -0.14f, 0.46f) : new Vector3(-0.76f, -0.18f, 0.34f);
+            Vector3 catPos = hasRealRoom ? new Vector3(0.56f, 0.00f, -0.10f) : new Vector3(0.46f, 0.00f, -0.08f);
+            Vector3 mirPos = hasRealRoom ? new Vector3(-0.56f, 0.00f, -0.08f) : new Vector3(-0.46f, 0.00f, -0.06f);
 
             luckyCatAnchor = new GameObject("Prop_LuckyCat_Anchor").transform;
             luckyCatAnchor.SetParent(boutiqueRoot.transform, false);
@@ -250,7 +251,7 @@ namespace DressSort
                 cat.name = "LuckyCatMesh";
                 cat.transform.localPosition = Vector3.zero;
                 cat.transform.localRotation = Quaternion.identity;
-                cat.transform.localScale = Vector3.one * 0.56f;
+                cat.transform.localScale = Vector3.one * 0.44f;
                 ApplyPropMaterial(cat, propCatMat, PropsRes + "prop_lucky_cat");
             }
             else
@@ -290,7 +291,7 @@ namespace DressSort
                 mir.name = "HeartMirrorMesh";
                 mir.transform.localPosition = Vector3.zero;
                 mir.transform.localRotation = Quaternion.identity;
-                mir.transform.localScale = Vector3.one * 0.66f;
+                mir.transform.localScale = Vector3.one * 0.46f;
                 ApplyPropMaterial(mir, propMirrorMat, PropsRes + "prop_heart_mirror");
             }
             else
@@ -426,7 +427,8 @@ namespace DressSort
 
             if (sharedStage == null && PaperDoll3DStage.CanCreate() && hostSlot != null)
             {
-                sharedStage = PaperDoll3DStage.Attach(hostSlot);
+                bool startDirect = UseDirectWorldMode && alignWith3DPlinth;
+                sharedStage = PaperDoll3DStage.Attach(hostSlot, startDirect);
             }
             else if (sharedStage != null && hostSlot != null)
             {
@@ -585,7 +587,7 @@ namespace DressSort
         {
             if (boutiqueRoot == null || !boutiqueRoot.activeSelf) return;
             SyncDisplayToPlinth();
-            if (sharedStage != null && sharedStage.IsReady && !UseDirectWorldMode)
+            if (sharedStage != null && sharedStage.IsReady)
                 sharedStage.RenderNow();
         }
 

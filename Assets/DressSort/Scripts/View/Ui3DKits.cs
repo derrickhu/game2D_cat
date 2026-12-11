@@ -84,35 +84,95 @@ namespace DressSort
 
         static SpriteAtlas cachedAtlas;
         static bool atlasLoaded;
+        static bool missingAtlasLogged;
         static readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>(32);
         static Sprite fallbackPill;
         static Sprite fallbackCard;
         static Sprite fallbackCircle;
+
+        public static readonly string[] AllRequiredKeys =
+        {
+            Keys.BtnMint, Keys.BtnRose, Keys.BtnGold, Keys.BtnEmerald, Keys.BtnSky, Keys.BtnCocoa,
+            Keys.PanelCream, Keys.PillHud, Keys.CardSlot,
+            Keys.IcoRank, Keys.IcoCheckin, Keys.IcoClub, Keys.IcoWorkshop, Keys.IcoQuest, Keys.IcoEvent,
+            Keys.IcoEnergy, Keys.IcoStar, Keys.IcoCrown, Keys.IcoSteps, Keys.IcoPause, Keys.IcoProfile,
+            Keys.IcoAdPlay, Keys.IcoSwap, Keys.IcoUndo, Keys.IcoShuffle, Keys.IcoHook,
+        };
 
         /// <summary>编辑器重新导入图集后可清理缓存，确保拿到最新精灵。</summary>
         public static void ClearCache()
         {
             cachedAtlas = null;
             atlasLoaded = false;
+            missingAtlasLogged = false;
             spriteCache.Clear();
         }
 
-        static SpriteAtlas Atlas
+        /// <summary>
+        /// 优先从 Resources/Atlases/Ui3DCore 加载已打包 SpriteAtlas。
+        /// 在 Play Mode 或微信真机下若图集缺失或 spriteCount == 0，立即报 Debug.LogError，绝不静默掩盖！
+        /// </summary>
+        public static SpriteAtlas LoadAtlas(bool forceReload = false)
         {
-            get
+            if (forceReload)
             {
-                if (!atlasLoaded)
-                {
-                    atlasLoaded = true;
-                    cachedAtlas = Resources.Load<SpriteAtlas>(AtlasResourcePath);
-                }
-                return cachedAtlas;
+                cachedAtlas = null;
+                atlasLoaded = false;
+                missingAtlasLogged = false;
             }
+            if (!atlasLoaded)
+            {
+                atlasLoaded = true;
+                cachedAtlas = Resources.Load<SpriteAtlas>(AtlasResourcePath);
+                int count = cachedAtlas != null ? cachedAtlas.spriteCount : 0;
+                if ((cachedAtlas == null || count == 0) && !missingAtlasLogged)
+                {
+                    missingAtlasLogged = true;
+                    string msg = "[Ui3DKits] SpriteAtlas 'Resources/" + AtlasResourcePath
+                        + "' missing or empty (spriteCount=" + count
+                        + ")! Ensure ProjectSettings/EditorSettings.asset m_SpritePackerMode == 4 and run SpriteAtlasUtility.PackAllAtlases.";
+                    if (Application.isPlaying || !Application.isEditor)
+                        Debug.LogError(msg);
+                    else
+                        Debug.LogWarning(msg);
+                }
+            }
+            return cachedAtlas;
         }
 
         /// <summary>
-        /// 按键名从 Ui3DCore SpriteAtlas 取精灵（带缓存）；若未打图集，Editor 下回退至 AtlasSources/Ui3D/，
-        /// 否则返回安全的程序化圆角/胶囊占位，永不返回引起粉白块的空状态。
+        /// 严格验证打包后的 Resources/Atlases/Ui3DCore 精灵数量（绝不走 Editor AssetDatabase 兜底）。
+        /// QA 验收门禁断言返回值 >= 26。
+        /// </summary>
+        public static int DebugVerifyAtlasLoaded()
+        {
+            SpriteAtlas atlas = Resources.Load<SpriteAtlas>(AtlasResourcePath);
+            if (atlas == null) return 0;
+            cachedAtlas = atlas;
+            atlasLoaded = true;
+            return atlas.spriteCount;
+        }
+
+        /// <summary>严格逐一校验 26 枚必需 UI 精灵是否均可直接从打包后的 Ui3DCore SpriteAtlas 取出。</summary>
+        public static int DebugVerifyAllRequiredFromAtlas()
+        {
+            SpriteAtlas atlas = Resources.Load<SpriteAtlas>(AtlasResourcePath);
+            if (atlas == null || atlas.spriteCount == 0) return 0;
+            int ok = 0;
+            for (int i = 0; i < AllRequiredKeys.Length; i++)
+            {
+                Sprite s = atlas.GetSprite(AllRequiredKeys[i]);
+                if (s != null) ok++;
+            }
+            return ok;
+        }
+
+        static SpriteAtlas Atlas => LoadAtlas(false);
+
+        /// <summary>
+        /// 按键名从 Ui3DCore SpriteAtlas 取精灵（带缓存）。
+        /// Play Mode 与微信端严格直读打包图集（缺失即报 Debug.LogError，绝不用 Editor AssetDatabase 掩盖真机空图集问题）；
+        /// 仅 Editor 非播放离线模式下允许回退 AtlasSources/Ui3D/。
         /// </summary>
         public static Sprite GetSprite(string key, bool allowProceduralFallback = false)
         {
@@ -123,14 +183,27 @@ namespace DressSort
                 return cached;
 
             Sprite found = null;
-            SpriteAtlas atlas = Atlas;
-            if (atlas != null)
+            SpriteAtlas atlas = LoadAtlas(false);
+            if (atlas != null && atlas.spriteCount > 0)
                 found = atlas.GetSprite(key);
 
-#if UNITY_EDITOR
             if (found == null)
-                found = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(EditorSourceFolder + key + ".png");
+            {
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    found = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(EditorSourceFolder + key + ".png");
+                }
+                else
+                {
+                    Debug.LogError("[Ui3DKits] Sprite '" + key + "' not found in packed SpriteAtlas 'Resources/"
+                        + AtlasResourcePath + "' (spriteCount=" + (atlas != null ? atlas.spriteCount : 0) + ")!");
+                }
+#else
+                Debug.LogError("[Ui3DKits] Sprite '" + key + "' missing from packed SpriteAtlas 'Resources/"
+                    + AtlasResourcePath + "'!");
 #endif
+            }
 
             if (found != null)
             {

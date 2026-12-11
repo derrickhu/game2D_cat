@@ -44,9 +44,9 @@ ModelImporter:
   meshes:
     lODScreenPercentages: []
     globalScale: 1
-    meshCompression: 2
-    totalVerticesCount: 1901
-    totalTrianglesCount: 1800
+    meshCompression: 1
+    totalVerticesCount: 1237
+    totalTrianglesCount: 1220
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
@@ -147,12 +147,12 @@ ModelImporter:
       reserveDetailLevel: 0
     selectedVGMeshes:
     - index: 0
-      meshName: Dress_lemon_print
+      meshName: Mini_lemon_print
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: Dress_lemon_print
+      meshName: Mini_lemon_print
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:

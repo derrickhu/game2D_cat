@@ -44,9 +44,9 @@ ModelImporter:
   meshes:
     lODScreenPercentages: []
     globalScale: 1
-    meshCompression: 2
-    totalVerticesCount: 1794
-    totalTrianglesCount: 1800
+    meshCompression: 1
+    totalVerticesCount: 1147
+    totalTrianglesCount: 1250
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
@@ -147,12 +147,12 @@ ModelImporter:
       reserveDetailLevel: 0
     selectedVGMeshes:
     - index: 0
-      meshName: Dress_orange_slice
+      meshName: Mini_orange_slice
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: Dress_orange_slice
+      meshName: Mini_orange_slice
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:

@@ -1570,23 +1570,30 @@ def create_dress_template_lod1(tpl_name: str) -> Tuple[bpy.types.Object, int, Tu
     obj = finalize_smooth_mesh(bm, f"Lod1_{short_name}", subsurf_levels=0)
     bake_dress_figurine_ao(obj, tpl_name, bow_z, pleats)
 
-    # 精确归一化至 Unity 棋盘挂裙尺寸契约：高度 0.88（顶部精确 0.0，底边 -0.88），宽度 ~0.66
+    # 精确归一化至胖嘟嘟 ~1:1 混元迷你裙统一比例契约：高度 0.78（顶部精确 0.0，底边 -0.78），圆润饱满宽度 ~0.82–0.88！
     verts = obj.data.vertices
     xs = [v.co.x for v in verts]
     ys = [v.co.y for v in verts]
     zs = [v.co.z for v in verts]
     cur_h = max(max(zs) - min(zs), 1e-4)
     cur_w = max(max(xs) - min(xs), 1e-4)
+    cur_d = max(max(ys) - min(ys), 1e-4)
     cx = (min(xs) + max(xs)) * 0.5
     cy = (min(ys) + max(ys)) * 0.5
     z_top = max(zs)
 
-    # 目标高 0.88，宽度严格落在 0.62..0.68 区间（等比为主、仅轻微调宽保证不同廓形视觉节奏统一）
-    sz = 0.88 / cur_h
-    natural_w = cur_w * sz
-    target_w = 0.66 if tpl_name not in ("tpl_lolita_bell", "tpl_tiered_cake") else 0.68
+    sz = 0.780 / cur_h
+    w_map = {
+        "tpl_lolita_bell": 0.880,
+        "tpl_tiered_cake": 0.870,
+        "tpl_peterpan_puff": 0.860,
+        "tpl_sailor_puff": 0.850,
+        "tpl_pinafore_overall": 0.840,
+        "tpl_sleeveless_a": 0.820,
+    }
+    target_w = w_map.get(tpl_name, 0.860)
     sx = target_w / cur_w
-    sy = min(sx, sz) * 0.90  # 轻微压缩前后厚度避免 3D 衣柜背板穿插
+    sy = min(sx, 0.480 / cur_d)
 
     for v in verts:
         v.co.x = (v.co.x - cx) * sx

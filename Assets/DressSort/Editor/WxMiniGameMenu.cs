@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.U2D;
 using UnityEngine;
+using UnityEngine.U2D;
 
 namespace DressSort.EditorTools
 {
@@ -21,6 +23,8 @@ namespace DressSort.EditorTools
         const string BundleId = "com.Luckygua.DressSort";
         /// <summary>微信 readCompressedFile 单次 Native Buffer 硬上限 100 MiB (104,857,600 B)，保留 4 MiB 安全缓冲熔断线 96 MiB。</summary>
         public const long MaxDataFileSizeBytes = 96L * 1024L * 1024L; // 100,663,296 B
+        /// <summary>Ui3DCore 图集必须打包至少 26 张 3D 糖果 UI 精灵，缺包立即熔断禁止导出。</summary>
+        public const int MinUi3DCoreSpriteCount = 26;
 
         [MenuItem("一裙又一裙/微信小游戏/接入 SDK", priority = 20)]
         public static void InstallSdk()
@@ -45,6 +49,7 @@ namespace DressSort.EditorTools
         public static void ConvertNow()
         {
             if (!Prepare()) return;
+            PackAndVerifyUi3DAtlasBeforeExport();
             Debug.Log("[一裙又一裙] 开始转换微信小游戏，第一次编 WASM 可能要十几分钟。产物在 wechat-minigame/minigame/");
             object result = InvokeWx("WeChatWASM.WXConvertCore", "DoExport", new object[] { true });
             bool ok = VerifyExportedAppId();
@@ -60,6 +65,41 @@ namespace DressSort.EditorTools
             Debug.Log("[一裙又一裙] 转换结果：" + (result ?? "未找到转换接口，请用「打开转换面板」手动点生成并转换")
                 + (ok ? "，AppID 已核对为 " + DefaultAppId : "，AppID 核对失败，请看上面的警告")
                 + (dataBytes > 0 ? $"，data.bin 解压体积 {dataBytes / (1024.0 * 1024.0):F2} MiB / 96.00 MiB (PASS)" : ""));
+        }
+
+        /// <summary>
+        /// 导出前强制开启 SpriteAtlas AlwaysOn、为 WeixinMiniGame 打包全部图集，并校验
+        /// Resources/Atlases/Ui3DCore.spriteatlas 实打精灵数 >= 26（fail-closed 阻断空图集上线！）。
+        /// </summary>
+        static void PackAndVerifyUi3DAtlasBeforeExport()
+        {
+            if (EditorSettings.spritePackerMode != SpritePackerMode.AlwaysOnAtlas)
+            {
+                EditorSettings.spritePackerMode = SpritePackerMode.AlwaysOnAtlas;
+                AssetDatabase.SaveAssets();
+            }
+            SpriteImportSettings.EnsureUi3DCoreAtlas();
+            BuildTarget wxTarget = BuildTarget.WebGL;
+            try
+            {
+                wxTarget = (BuildTarget)Enum.Parse(typeof(BuildTarget), "WeixinMiniGame");
+            }
+            catch { }
+
+            SpriteAtlasUtility.PackAllAtlases(wxTarget);
+            AssetDatabase.SaveAssets();
+
+            SpriteAtlas atlas = Resources.Load<SpriteAtlas>("Atlases/Ui3DCore")
+                ?? AssetDatabase.LoadAssetAtPath<SpriteAtlas>(SpriteImportSettings.Ui3DAtlasPath);
+            int count = atlas != null ? atlas.spriteCount : 0;
+            if (atlas == null || count < MinUi3DCoreSpriteCount)
+            {
+                string msg = $"[一裙又一裙][FATAL SpriteAtlas 门禁拦截] Resources/Atlases/Ui3DCore 打包精灵数为 {count} (< {MinUi3DCoreSpriteCount})！"
+                    + $"请检查 ProjectSettings/EditorSettings.asset (m_SpritePackerMode={EditorSettings.spritePackerMode}) 与 {SpriteImportSettings.Ui3DSourcesDir}！";
+                Debug.LogError(msg);
+                throw new InvalidOperationException(msg);
+            }
+            Debug.Log($"[一裙又一裙][PASS] Ui3DCore.spriteatlas 已打包 {count} 张 3D UI 精灵（目标={wxTarget}，Mode={EditorSettings.spritePackerMode}）。");
         }
 
         [MenuItem("一裙又一裙/微信小游戏/校验首包 96MiB 体积红线", priority = 25)]

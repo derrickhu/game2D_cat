@@ -17,6 +17,7 @@ namespace DressSort
     /// </summary>
     public sealed class Board3DStage : MonoBehaviour
     {
+        const string MiniRes = "Dress3D/BoardModels/";
         const string Lod1Res = "Dress3D/BoardLod1/";
         const string StagesRes = "Dress3D/Stages/";
         const string PropsRes = "Dress3D/Props/";
@@ -24,6 +25,45 @@ namespace DressSort
 
         const int MaxCols = 8;
         const int MaxRows = 8;
+        const float RackBaseWidth = 1.06f;
+        const float RackBaseHeight = 5.45f;
+        const float RackRodBaseY = 5.08f;
+        const float PlumpDressBaseH = 0.78f;
+        const float BoardDressOutlineWidth = 0.0125f;
+
+        // 6 件招牌混元 3D 饱满 1:1 迷你裙精确主布料中位明度（严格对齐 #56 手术级布料遮罩烘焙结果！）
+        static readonly Dictionary<string, float> MiniBaseLuma = new Dictionary<string, float>
+        {
+            { "teal_sailor",  0.670f },
+            { "pink_gingham", 0.783f },
+            { "lemon_print",  0.857f },
+            { "orange_slice", 0.900f },
+            { "ivory_lace",   0.886f },
+            { "black_ribbon", 0.376f },
+        };
+
+        static readonly HashSet<string> BespokeMiniIds = new HashSet<string>
+        {
+            "teal_sailor", "pink_gingham", "lemon_print",
+            "orange_slice", "ivory_lace", "black_ribbon",
+        };
+
+        static readonly HashSet<string> LemonMiniFamily = new HashSet<string>
+        {
+            "sunflower", "lemon_raincoat", "honey_amber", "fruit_mango",
+            "macaron_lemon", "macaron_pistachio", "festival_matcha", "festival_lantern",
+            "camel_cape", "maple_coat", "pine_velvet",
+        };
+
+        static readonly HashSet<string> IvoryMiniFamily = new HashSet<string>
+        {
+            "ivory_pearl", "snow_coat",
+        };
+
+        static readonly HashSet<string> DarkMiniFamily = new HashSet<string>
+        {
+            "black_gold", "night_gown",
+        };
 
         static readonly int PropColor = Shader.PropertyToID("_Color");
         static readonly int PropTrimColor = Shader.PropertyToID("_TrimColor");
@@ -32,15 +72,19 @@ namespace DressSort
         static readonly int PropHighlight = Shader.PropertyToID("_HighlightGlow");
         static readonly int PropOutlineW = Shader.PropertyToID("_OutlineWidth");
         static readonly int PropOutlineC = Shader.PropertyToID("_OutlineColor");
+        static readonly int PropRecolorW = Shader.PropertyToID("_HairRecolorWeight");
+        static readonly int PropBaseLuma = Shader.PropertyToID("_HairBaseLuma");
+        static readonly int PropDyeCol = Shader.PropertyToID("_HairDyeColor");
+        static readonly int PropShadowCol = Shader.PropertyToID("_HairShadowColor");
         static readonly int PropMode = Shader.PropertyToID("_Mode");
         static readonly int PropOpacity = Shader.PropertyToID("_Opacity");
         static readonly int PropPulse = Shader.PropertyToID("_Pulse");
         static readonly int PropRimColor = Shader.PropertyToID("_RimColor");
 
-        static readonly Color CocoaOutline = new Color(0.35f, 0.19f, 0.21f, 1f);
-        static readonly Color WarmGold = new Color(0.95f, 0.80f, 0.48f, 1f);
-        static readonly Color CreamWood = new Color(0.99f, 0.96f, 0.91f, 1f);
-        static readonly Color AlcoveInner = new Color(0.92f, 0.90f, 0.92f, 1f);
+        static readonly Color CocoaOutline = new Color(0.31f, 0.16f, 0.18f, 1f);
+        static readonly Color WarmGold = new Color(0.91f, 0.76f, 0.45f, 1f);
+        static readonly Color CreamWood = new Color(0.84f, 0.64f, 0.50f, 1f);
+        static readonly Color AlcoveInner = new Color(0.76f, 0.68f, 0.74f, 1f);
         static readonly Color GhostMint = new Color(0.36f, 0.92f, 0.74f, 0.72f);
 
         static readonly string[] ComboWords = { "好看！", "精彩！", "太好了！", "绝了！" };
@@ -135,6 +179,7 @@ namespace DressSort
         // 3D 世界节点与着色器/材质缓存
         GameObject boardWorldRoot;
         Transform backdropRoot;
+        Transform boardRoomTransform;
         Transform columnsParent;
         Transform slotsParent;
         Transform plinthAnchor;
@@ -156,6 +201,7 @@ namespace DressSort
         Material wallBgMat;
         Material wainscotMat;
         Material floorMat;
+        Material boardRoomMat;
         Material parcelMat;
         Material lockMat;
         Material keyMat;
@@ -188,11 +234,11 @@ namespace DressSort
         int guideColumn = -1;
 
         // 布局与状态参数
-        float colPitch = 1.06f;
+        float colPitch = RackBaseWidth;
         float rackScaleY = 1.0f;
-        float rackVisualH = 5.40f;
-        float slotTopY = 4.68f;
-        float slotStepY = 0.72f;
+        float rackVisualH = RackBaseHeight;
+        float slotTopY = 4.74f;
+        float slotStepY = 0.70f;
         float slotDressScale = 1.0f;
         float bottomPropScale = 1.0f;
         Vector3 heldRestWorldPos;
@@ -306,9 +352,16 @@ namespace DressSort
             if (goldMat.mainTexture != null) goldMat.SetColor(PropColor, Color.white);
             creamMat = MakeToonMat("Mat_CreamWood", null, CreamWood, 0.16f, 18f, 0.12f, 0f);
             alcoveBackMat = MakeToonMat("Mat_AlcoveBack", null, AlcoveInner, 0.08f, 12f, 0.06f, 0f);
-            // L0 柔冷低饱和背景墙（柔雾薰衣草灰蓝衬托 L1 奶油香槟金衣柜与 L2 高饱和糖果裙，清晰分离三层焦点！）
-            wallBgMat = MakeToonMat("Mat_BoardWallBg", null, new Color32(0xD8, 0xD2, 0xE8, 0xFF), 0.05f, 10f, 0.04f, 0f);
-            floorMat = MakeToonMat("Mat_BoardFloor", null, new Color32(0xF0, 0xE2, 0xD5, 0xFF), 0.12f, 16f, 0.08f, 0f);
+            // L0 暖粉奶油精品屋环境墙（board_room_ch1.fbx 落盘后直接渲染完整 3D 精品屋环绕舞台！）
+            boardRoomMat = MakeToonMat("Mat_BoardRoomCh1", TexRes + "board_room_ch1",
+                Color.white, 0.10f, 14f, 0.08f, 0f);
+            if (boardRoomMat.mainTexture == null)
+            {
+                Texture2D altRoom = Resources.Load<Texture2D>(StagesRes + "board_room_ch1");
+                if (altRoom != null) boardRoomMat.mainTexture = altRoom;
+            }
+            wallBgMat = MakeToonMat("Mat_BoardWallBg", null, new Color32(0xEB, 0xD6, 0xCE, 0xFF), 0.05f, 10f, 0.04f, 0f);
+            floorMat = MakeToonMat("Mat_BoardFloor", null, new Color32(0xD8, 0xB8, 0x9C, 0xFF), 0.14f, 18f, 0.08f, 0f);
 
             parcelMat = MakeToonMat("Mat_MechParcel", PropsRes + "prop_mystery_box",
                 new Color(1.0f, 0.78f, 0.86f, 1f), 0.24f, 22f, 0.22f, 0.0022f);
@@ -388,8 +441,22 @@ namespace DressSort
             backdropRoot = new GameObject("BoardBackdropL0").transform;
             backdropRoot.SetParent(boardWorldRoot.transform, false);
 
-            // 宽大柔和精品屋背景墙与台面（冷柔薰衣草灰蓝墙 + 暖奶油木腰板，彻底告别刺眼纯白反洗奶油衣柜！）
-            wainscotMat = MakeToonMat("Mat_BoardWainscot", null, new Color32(0xE8, 0xDC, 0xD5, 0xFF), 0.08f, 12f, 0.05f, 0f);
+            // 优先加载真 3D 温馨精品屋环绕背景（Stages/board_room_ch1.fbx：两侧玫瑰丝绒窗帘 + 顶部串灯 + 暖木护墙板与地板！）
+            GameObject roomPrefab = Resources.Load<GameObject>(StagesRes + "board_room_ch1");
+            if (roomPrefab != null)
+            {
+                GameObject room = Instantiate(roomPrefab, backdropRoot, false);
+                room.name = "BoardRoomCh1_3D";
+                room.transform.localPosition = Vector3.zero;
+                room.transform.localRotation = Quaternion.identity;
+                room.transform.localScale = Vector3.one;
+                ApplyMatToAll(room, boardRoomMat);
+                boardRoomTransform = room.transform;
+                return;
+            }
+
+            // 温馨暖调精品屋程序化兜底（board_room_ch1 落盘前依然温暖柔和，0 医院白/冷空洞！）
+            wainscotMat = MakeToonMat("Mat_BoardWainscot", null, new Color32(0xDF, 0xC6, 0xB8, 0xFF), 0.08f, 12f, 0.05f, 0f);
             CreatePart(backdropRoot, "SoftBoutiqueWall", PrimitiveType.Cube,
                 new Vector3(0f, 3.2f, 1.85f), new Vector3(28f, 32f, 0.2f), Vector3.zero, wallBgMat);
             CreatePart(backdropRoot, "SoftWainscot", PrimitiveType.Cube,
@@ -414,7 +481,7 @@ namespace DressSort
                 rig.root = new GameObject("WardrobeCol_" + c).transform;
                 rig.root.SetParent(columnsParent, false);
 
-                // 1. 模块化 3D 衣柜格（宽 1.00, 高 5.40, 深 0.85, 底部 Y=0, 挂杆 Y=5.05）
+                // 1. 模块化 3D 暖焦糖木精品衣柜格（宽 1.06, 高 5.45, 深 0.90, 底部 Y=0, 挂杆 Y=5.08）
                 var rackHolder = new GameObject("RackVisual").transform;
                 rackHolder.SetParent(rig.root, false);
                 rig.rackVisual = rackHolder;
@@ -433,32 +500,32 @@ namespace DressSort
                 }
                 else
                 {
-                    // 高颜值程序化 Ch.1 奶油木 + 香槟金精品衣柜凹槽
+                    // 高颜值程序化 Ch.1 暖焦糖木 + 雾霾藕粉凹槽 + 香槟金精品衣柜兜底
                     var renderList = new List<MeshRenderer>(6);
                     renderList.Add(CreatePart(rackHolder, "AlcoveBack", PrimitiveType.Cube,
-                        new Vector3(0f, 2.70f, 0.36f), new Vector3(0.94f, 5.26f, 0.12f), Vector3.zero, alcoveBackMat));
+                        new Vector3(0f, RackBaseHeight * 0.5f, 0.39f), new Vector3(0.98f, RackBaseHeight - 0.14f, 0.12f), Vector3.zero, alcoveBackMat));
                     renderList.Add(CreatePart(rackHolder, "SideL", PrimitiveType.Cube,
-                        new Vector3(-0.485f, 2.70f, 0.04f), new Vector3(0.065f, 5.40f, 0.78f), Vector3.zero, creamMat));
+                        new Vector3(-0.50f, RackBaseHeight * 0.5f, 0.02f), new Vector3(0.068f, RackBaseHeight, 0.86f), Vector3.zero, creamMat));
                     renderList.Add(CreatePart(rackHolder, "SideR", PrimitiveType.Cube,
-                        new Vector3(0.485f, 2.70f, 0.04f), new Vector3(0.065f, 5.40f, 0.78f), Vector3.zero, creamMat));
+                        new Vector3(0.50f, RackBaseHeight * 0.5f, 0.02f), new Vector3(0.068f, RackBaseHeight, 0.86f), Vector3.zero, creamMat));
                     renderList.Add(CreatePart(rackHolder, "TopCrown", PrimitiveType.Cube,
-                        new Vector3(0f, 5.34f, 0.02f), new Vector3(1.04f, 0.14f, 0.84f), Vector3.zero, creamMat));
+                        new Vector3(0f, RackBaseHeight - 0.07f, 0f), new Vector3(1.06f, 0.14f, 0.90f), Vector3.zero, creamMat));
                     renderList.Add(CreatePart(rackHolder, "TopGoldTrim", PrimitiveType.Cube,
-                        new Vector3(0f, 5.25f, -0.39f), new Vector3(1.02f, 0.055f, 0.04f), Vector3.zero, goldMat));
+                        new Vector3(0f, RackBaseHeight - 0.16f, -0.43f), new Vector3(1.04f, 0.055f, 0.04f), Vector3.zero, goldMat));
                     renderList.Add(CreatePart(rackHolder, "BasePlinth", PrimitiveType.Cube,
-                        new Vector3(0f, 0.07f, 0.02f), new Vector3(1.04f, 0.14f, 0.84f), Vector3.zero, creamMat));
+                        new Vector3(0f, 0.07f, 0f), new Vector3(1.06f, 0.14f, 0.90f), Vector3.zero, creamMat));
                     rig.rackRenderers = renderList.ToArray();
                 }
 
                 // 独立挂杆节点（当加载真实 rack_ch1_wardrobe.fbx 时不重复造圆柱以免重叠，改为驱动顶部挂衣弹性下压）
                 var rodGo = new GameObject("HangingRod");
                 rodGo.transform.SetParent(rig.root, false);
-                rig.rodRestLocalPos = new Vector3(0f, 5.05f, -0.04f);
+                rig.rodRestLocalPos = new Vector3(0f, RackRodBaseY, -0.04f);
                 rodGo.transform.localPosition = rig.rodRestLocalPos;
                 if (rackPrefab == null)
                 {
                     CreatePart(rodGo.transform, "GoldBar", PrimitiveType.Cylinder,
-                        Vector3.zero, new Vector3(0.052f, 0.47f, 0.052f), new Vector3(0f, 0f, 90f), goldMat);
+                        Vector3.zero, new Vector3(0.052f, 0.49f, 0.052f), new Vector3(0f, 0f, 90f), goldMat);
                 }
                 rig.rodTransform = rodGo.transform;
 
@@ -467,8 +534,8 @@ namespace DressSort
                 glowGo.name = "SolvedGlow";
                 DestroyCollider(glowGo);
                 glowGo.transform.SetParent(rig.root, false);
-                glowGo.transform.localPosition = new Vector3(0f, 2.70f, 0.24f);
-                glowGo.transform.localScale = new Vector3(0.88f, 5.05f, 1f);
+                glowGo.transform.localPosition = new Vector3(0f, RackBaseHeight * 0.5f, 0.24f);
+                glowGo.transform.localScale = new Vector3(0.94f, RackBaseHeight * 0.93f, 1f);
                 var glowMr = glowGo.GetComponent<MeshRenderer>();
                 glowMr.sharedMaterial = ghostMat;
                 sharedMpb.Clear();
@@ -480,16 +547,16 @@ namespace DressSort
                 glowGo.SetActive(false);
                 rig.solvedGlowGo = glowGo;
 
-                // 2. 磨砂欧根纱防尘衣罩（L11）：mech_dust_cover 原点在顶挂处 y∈[-0.94,+0.02]，整体从列顶垂挂罩住整列
+                // 2. 磨砂欧根纱防尘衣罩（L11）：mech_dust_cover 宽至 0.912，整体从列顶垂挂罩住饱满 1:1 挂裙不穿帮
                 rig.dustCoverGo = new GameObject("DustCover3D");
                 rig.dustCoverGo.transform.SetParent(rig.root, false);
-                rig.dustCoverGo.transform.localPosition = new Vector3(0f, 2.68f, -0.34f);
+                rig.dustCoverGo.transform.localPosition = new Vector3(0f, RackBaseHeight * 0.50f, -0.44f);
                 if (coverPrefab != null)
                 {
                     GameObject cov = Instantiate(coverPrefab, rig.dustCoverGo.transform, false);
-                    cov.transform.localPosition = new Vector3(0f, 2.48f, 0f);
+                    cov.transform.localPosition = new Vector3(0f, 2.52f, 0f);
                     cov.transform.localRotation = Quaternion.identity;
-                    NormalizeCoverScale(cov, 0.94f, 4.96f);
+                    NormalizeCoverScale(cov, 1.00f, 5.02f);
                     var cmrs = cov.GetComponentsInChildren<MeshRenderer>(true);
                     for (int i = 0; i < cmrs.Length; i++) cmrs[i].sharedMaterial = organzaMat;
                     rig.dustCoverRenderers = cmrs;
@@ -497,17 +564,17 @@ namespace DressSort
                 else
                 {
                     var covMr = CreatePart(rig.dustCoverGo.transform, "OrganzaCurtain", PrimitiveType.Cube,
-                        Vector3.zero, new Vector3(0.92f, 4.92f, 0.22f), Vector3.zero, organzaMat);
+                        Vector3.zero, new Vector3(0.98f, 4.98f, 0.22f), Vector3.zero, organzaMat);
                     CreatePart(rig.dustCoverGo.transform, "ZipperHeader", PrimitiveType.Cylinder,
-                        new Vector3(0f, 2.46f, -0.10f), new Vector3(0.14f, 0.04f, 0.14f), new Vector3(90f, 0f, 0f), goldMat);
+                        new Vector3(0f, 2.50f, -0.10f), new Vector3(0.14f, 0.04f, 0.14f), new Vector3(90f, 0f, 0f), goldMat);
                     rig.dustCoverRenderers = new[] { covMr };
                 }
                 rig.dustCoverGo.SetActive(false);
 
-                // 3. 3D 细金链 + 心形雕花金锁（L19）
+                // 3. 3D 细金链 + 心形雕花金锁（L19，位于饱满裙摆前方 Z=-0.54 零穿插）
                 rig.lockGroupGo = new GameObject("LockAndChain3D");
                 rig.lockGroupGo.transform.SetParent(rig.root, false);
-                rig.lockGroupGo.transform.localPosition = new Vector3(0f, 2.65f, -0.46f);
+                rig.lockGroupGo.transform.localPosition = new Vector3(0f, RackBaseHeight * 0.50f, -0.54f);
                 if (chainPrefab != null)
                 {
                     GameObject ch1 = Instantiate(chainPrefab, rig.lockGroupGo.transform, false);
@@ -568,7 +635,7 @@ namespace DressSort
                 }
                 var miniPivot = new GameObject("MiniTargetDress").transform;
                 miniPivot.SetParent(rig.bubbleGroupGo.transform, false);
-                miniPivot.localPosition = new Vector3(0f, 0.24f, 0f);
+                miniPivot.localPosition = new Vector3(0f, 0.22f, 0f);
                 miniPivot.localScale = Vector3.one * 0.56f;
                 var miniGo = new GameObject("MiniMesh", typeof(MeshFilter), typeof(MeshRenderer));
                 miniGo.transform.SetParent(miniPivot, false);
@@ -665,9 +732,9 @@ namespace DressSort
             {
                 GameObject p = Instantiate(mysteryPrefab, parent, false);
                 p.name = "MysteryParcel3D";
-                p.transform.localPosition = new Vector3(0f, -0.78f, -0.06f);
+                p.transform.localPosition = new Vector3(0f, -0.76f, -0.06f);
                 p.transform.localRotation = Quaternion.identity;
-                p.transform.localScale = Vector3.one * 0.85f;
+                p.transform.localScale = Vector3.one * 0.86f;
                 ApplyMatToAll(p, parcelMat);
                 return p;
             }
@@ -676,7 +743,7 @@ namespace DressSort
             {
                 GameObject p = Instantiate(flapPrefab, parent, false);
                 p.name = "ParcelFlap3D";
-                p.transform.localPosition = new Vector3(0f, -0.44f, -0.06f);
+                p.transform.localPosition = new Vector3(0f, -0.39f, -0.06f);
                 p.transform.localRotation = Quaternion.identity;
                 p.transform.localScale = Vector3.one * 0.95f;
                 ApplyMatToAll(p, rackMat);
@@ -684,7 +751,7 @@ namespace DressSort
             }
             var root = new GameObject("ParcelBox3D_Fallback");
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(0f, -0.44f, -0.05f);
+            root.transform.localPosition = new Vector3(0f, -0.39f, -0.05f);
             CreatePart(root.transform, "Box", PrimitiveType.Cube,
                 Vector3.zero, new Vector3(0.62f, 0.62f, 0.36f), Vector3.zero, parcelMat);
             CreatePart(root.transform, "RibbonV", PrimitiveType.Cube,
@@ -703,7 +770,7 @@ namespace DressSort
             {
                 GameObject k = Instantiate(prefab, parent, false);
                 k.name = "KeyCharm3D";
-                k.transform.localPosition = new Vector3(0.24f, -0.34f, -0.26f);
+                k.transform.localPosition = new Vector3(0.28f, -0.30f, -0.28f);
                 k.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
                 k.transform.localScale = Vector3.one * 0.64f;
                 ApplyMatToAll(k, keyMat);
@@ -711,7 +778,7 @@ namespace DressSort
             }
             var root = new GameObject("KeyCharm3D_Fallback");
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(0.24f, -0.22f, -0.20f);
+            root.transform.localPosition = new Vector3(0.28f, -0.22f, -0.24f);
             root.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
             CreatePart(root.transform, "KeyHead", PrimitiveType.Sphere,
                 new Vector3(0f, 0.08f, 0f), new Vector3(0.16f, 0.16f, 0.06f), Vector3.zero, keyMat);
@@ -731,14 +798,14 @@ namespace DressSort
             {
                 GameObject a = Instantiate(prefab, parent, false);
                 a.name = "AlarmCharm3D";
-                a.transform.localPosition = new Vector3(0.24f, -0.60f, -0.26f);
+                a.transform.localPosition = new Vector3(0.28f, -0.54f, -0.28f);
                 a.transform.localScale = Vector3.one * 0.62f;
                 ApplyMatToAll(a, alarmMat);
                 return a;
             }
             var root = new GameObject("AlarmCharm3D_Fallback");
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(0.24f, -0.56f, -0.22f);
+            root.transform.localPosition = new Vector3(0.28f, -0.52f, -0.24f);
             CreatePart(root.transform, "ClockBody", PrimitiveType.Cylinder,
                 Vector3.zero, new Vector3(0.28f, 0.06f, 0.28f), new Vector3(90f, 0f, 0f), alarmMat);
             CreatePart(root.transform, "ClockDial", PrimitiveType.Cylinder,
@@ -898,35 +965,55 @@ namespace DressSort
             int cols = Mathf.Clamp(board.ColumnCount, 3, MaxCols);
             int rows = Mathf.Clamp(board.ColumnHeight, 3, MaxRows);
 
-            colPitch = 1.00f;
+            colPitch = RackBaseWidth;
             rackScaleY = CameraDirector3D.Instance != null
                 ? CameraDirector3D.Instance.BoardRackScaleY
-                : (cols <= 5 ? 1f : Mathf.Lerp(1f, 1.34f, (cols - 5f) / 3f));
-            rackVisualH = 5.40f * rackScaleY;
+                : (cols <= 5 ? 1f : Mathf.Lerp(1f, 1.32f, (cols - 5f) / 3f));
+            rackVisualH = RackBaseHeight * rackScaleY;
 
-            // 让每列 3~8 件挂裙在衣柜凹槽内错落垂挂，层次分明且 0 遮挡
-            float usableH = rackVisualH - 0.85f;
-            slotDressScale = rows <= 4 ? 1.08f : (rows <= 6 ? 0.98f : 0.90f);
-            float dressH = 0.88f * slotDressScale;
-            slotStepY = rows <= 1 ? 0f : Mathf.Min(0.95f, (usableH - dressH) / (rows - 1));
+            // 让每列 3~8 件饱满 1:1 混元 3D 挂裙（宽 0.86 / 高 0.78）在 1.06 宽暖木衣柜格内错落垂挂，
+            // 顶排衣架紧贴黄铜挂杆，底摆稳居木底托上方且 0 裁切 0 重叠！
+            float rodY = RackRodBaseY * rackScaleY;
+            float topAnchorY = rodY - 0.04f;
+            float bottomClearY = 0.22f * rackScaleY;
+            float usableH = Mathf.Max(2.2f, topAnchorY - bottomClearY);
+
+            slotDressScale = rows <= 3 ? 1.04f
+                : (rows == 4 ? 1.02f
+                : (rows == 5 ? 1.00f
+                : (rows == 6 ? 0.98f
+                : (rows == 7 ? 0.95f : 0.92f))));
+            float dressH = PlumpDressBaseH * slotDressScale;
+            float maxStep = rows <= 4 ? 1.04f : 0.95f;
+            slotStepY = rows <= 1 ? 0f : Mathf.Min(maxStep, (usableH - dressH) / (rows - 1));
             float totalSpan = dressH + slotStepY * (rows - 1);
-            slotTopY = rackVisualH - 0.42f - Mathf.Max(0f, (usableH - totalSpan) * 0.25f);
+            slotTopY = topAnchorY - Mathf.Max(0f, (usableH - totalSpan) * 0.16f);
 
             float boardTotalH = CameraDirector3D.Instance != null ? CameraDirector3D.Instance.BoardTotalHeight : 10.8f;
             float boardTotalW = boardTotalH * CameraDirector3D.DesignAspect;
             bottomPropScale = Mathf.Clamp(boardTotalH / 10.8f, 0.92f, 1.48f);
 
-            // 抬升 3D 手持圆台与临时挂钩立架高度：在 720x1280 与 1170x2532 双分辨率下均稳居衣柜之下、道具坞之上 0 重叠！
-            float aspect = CameraDirector3D.Instance != null ? CameraDirector3D.Instance.CurrentAspect() : CameraDirector3D.DesignAspect;
-            float plinthDropFrac = aspect > 0.50f ? 0.092f : 0.115f;
-            float plinthLocalY = -boardTotalH * plinthDropFrac;
+            // 自适应缩放 3D 精品屋环境背景，确保 3~8 列衣柜底托严丝合缝坐落于焦糖木地台 Y=0，两侧丝绒窗帘 0 穿插！
+            if (boardRoomTransform != null)
+            {
+                float roomScaleX = Mathf.Max(1.0f, (cols * colPitch + 0.60f) / 5.90f);
+                float roomScaleY = Mathf.Max(1.0f, rackScaleY);
+                boardRoomTransform.localScale = new Vector3(roomScaleX, roomScaleY, 1.0f);
+            }
+
+            // 物理级稳稳坐落于 board_room_ch1 柔粉编织地毯表面 (Y = -1.194 * rackScaleY, Z = -1.35)：
+            // plinth_held_dress 顶面 y=0 / 金底 y=-0.18，mech_temp_hook 底面 y=0 / 鹅颈钩尖 (0, 1.00, -0.14)，0 浮空 0 穿地！
+            float rugTopY = -1.194f * rackScaleY;
+            float plinthLocalY = rugTopY + 0.18f * bottomPropScale;
+            float hookStandLocalY = rugTopY;
             float plinthLocalX = -boardTotalW * 0.055f;
             float hookLocalX = boardTotalW * 0.285f;
-            float fixtureZ = -1.05f;
+            float fixtureZ = -1.35f;
 
-            heldRestWorldPos = boardWorldRoot.transform.TransformPoint(new Vector3(plinthLocalX, plinthLocalY + 1.04f * bottomPropScale, fixtureZ));
+            // 饱满 1:1 裙高 0.78 * 1.16 ≈ 0.905，抬升 0.96 令裙摆轻盈悬浮于大理石转台上方 ~5.5cm！
+            heldRestWorldPos = boardWorldRoot.transform.TransformPoint(new Vector3(plinthLocalX, plinthLocalY + 0.96f * bottomPropScale, fixtureZ));
             // mech_temp_hook 鹅颈挂钩尖精确位于本地 (0, 1.00, -0.14)，让挂钩上的裙子领口严丝合缝挂在黄铜钩尖！
-            hookRestWorldPos = boardWorldRoot.transform.TransformPoint(new Vector3(hookLocalX, plinthLocalY + 1.00f * bottomPropScale, fixtureZ - 0.14f * bottomPropScale));
+            hookRestWorldPos = boardWorldRoot.transform.TransformPoint(new Vector3(hookLocalX, hookStandLocalY + 1.00f * bottomPropScale, fixtureZ - 0.14f * bottomPropScale));
 
             if (plinthAnchor != null)
             {
@@ -935,7 +1022,7 @@ namespace DressSort
             }
             if (tempHookAnchor != null)
             {
-                tempHookAnchor.localPosition = new Vector3(hookLocalX, plinthLocalY, fixtureZ);
+                tempHookAnchor.localPosition = new Vector3(hookLocalX, hookStandLocalY, fixtureZ);
                 tempHookAnchor.localScale = Vector3.one * bottomPropScale;
             }
         }
@@ -953,7 +1040,7 @@ namespace DressSort
                 float x = ColumnX(c);
                 rig.root.localPosition = new Vector3(x, 0f, 0f);
                 rig.rackVisual.localScale = new Vector3(1f, rackScaleY, 1f);
-                rig.rodRestLocalPos = new Vector3(0f, 5.05f * rackScaleY, -0.04f);
+                rig.rodRestLocalPos = new Vector3(0f, RackRodBaseY * rackScaleY, -0.04f);
                 rig.rodTransform.localPosition = rig.rodRestLocalPos;
                 rig.rodDipCurrent = 0f;
                 rig.rodDipTarget = 0f;
@@ -963,20 +1050,20 @@ namespace DressSort
                 if (rig.solvedGlowGo != null)
                 {
                     rig.solvedGlowGo.transform.localPosition = new Vector3(0f, rackVisualH * 0.5f, 0.24f);
-                    rig.solvedGlowGo.transform.localScale = new Vector3(0.88f, rackVisualH * 0.93f, 1f);
+                    rig.solvedGlowGo.transform.localScale = new Vector3(0.94f, rackVisualH * 0.93f, 1f);
                 }
                 if (rig.dustCoverGo != null)
                 {
-                    rig.dustCoverGo.transform.localPosition = new Vector3(0f, rackVisualH * 0.50f, -0.36f);
+                    rig.dustCoverGo.transform.localPosition = new Vector3(0f, rackVisualH * 0.50f, -0.44f);
                     rig.dustCoverGo.transform.localScale = new Vector3(1f, rackScaleY, 1f);
                 }
                 if (rig.lockGroupGo != null)
                 {
-                    rig.lockGroupGo.transform.localPosition = new Vector3(0f, rackVisualH * 0.50f, -0.48f);
+                    rig.lockGroupGo.transform.localPosition = new Vector3(0f, rackVisualH * 0.50f, -0.54f);
                 }
                 if (rig.bubbleGroupGo != null)
                 {
-                    rig.bubbleGroupGo.transform.localPosition = new Vector3(0f, rackVisualH + 0.42f, -0.22f);
+                    rig.bubbleGroupGo.transform.localPosition = new Vector3(0f, rackVisualH + 0.44f, -0.22f);
                 }
             }
         }
@@ -989,10 +1076,11 @@ namespace DressSort
 
         Vector3 SlotLocalPos(int col, int row)
         {
-            // 下方行略微朝 -Z 递进，让下一件将要顶出的裙子清晰压在前层，0 Z-fighting！
+            // 饱满 1:1 混元裙厚约 0.52m（±0.26m），稳居木柜凹槽内 (z∈[-0.04, -0.22])：
+            // 后背不擦碰背板 (+0.39)，前摆完全收于防尘罩 (-0.44) 与金链 (-0.54) 后方，0 穿模 0 Z-fighting！
             float x = ColumnX(col);
             float y = slotTopY - row * slotStepY;
-            float z = -0.08f - row * 0.046f;
+            float z = -0.04f - row * 0.026f;
             return new Vector3(x, y, z);
         }
 
@@ -1043,7 +1131,7 @@ namespace DressSort
                     if (showBubble)
                     {
                         ItemDef targetItem = ItemForType(targetType);
-                        ApplyDressVisualToMesh(rig.bubbleMiniMf, rig.bubbleMiniMr, targetItem, false, 0f);
+                        ApplyDressVisualToMesh(rig.bubbleMiniMf, rig.bubbleMiniMr, targetItem, false, 0f, 0.0095f);
                     }
                 }
 
@@ -1097,7 +1185,7 @@ namespace DressSort
             heldSlot3D.root.gameObject.SetActive(hasHeld);
             if (hasHeld)
             {
-                heldSlot3D.baseScale = 1.12f * bottomPropScale;
+                heldSlot3D.baseScale = 1.16f * bottomPropScale;
                 if (!isDraggingHeld && !debugDragActive)
                 {
                     heldSlot3D.root.position = heldRestWorldPos;
@@ -1122,7 +1210,7 @@ namespace DressSort
             hookSlot3D.root.gameObject.SetActive(hasHook);
             if (hasHook)
             {
-                hookSlot3D.baseScale = 0.96f * bottomPropScale;
+                hookSlot3D.baseScale = 1.02f * bottomPropScale;
                 hookSlot3D.root.position = hookRestWorldPos;
                 hookSlot3D.root.rotation = Quaternion.identity;
                 hookSlot3D.root.localScale = Vector3.one * hookSlot3D.baseScale;
@@ -1161,25 +1249,173 @@ namespace DressSort
             return null;
         }
 
-        void ApplyDressVisualToMesh(MeshFilter mf, MeshRenderer mr, ItemDef item, bool isMystery, float highlightGlow)
+        /// <summary>
+        /// Phase 0.5 饱满 1:1 混元 3D 棋盘挂裙渲染管线：
+        /// 1. 6 件招牌混元裙（teal_sailor/pink_gingham/lemon_print/orange_slice/ivory_lace/black_ribbon）
+        ///    100% 原始无损渲染 BoardModels/mini_* + Textures/dress_*（_HairRecolorWeight=0）+ 暖可可棕漫画外描边！
+        /// 2. lolita_bell / pinafore_overall 走重塑后的饱满 1:1 BoardLod1 + 3 区顶点色精染；
+        /// 3. 其余全部款式自动匹配同廓形饱满混元 mini_*，通过 GPU Instanced Alpha 遮罩只染主布料、雪白衣领与蝴蝶结 100% 原样保留！
+        /// </summary>
+        void ApplyDressVisualToMesh(MeshFilter mf, MeshRenderer mr, ItemDef item, bool isMystery, float highlightGlow,
+            float outlineWidth = BoardDressOutlineWidth)
         {
             if (mf == null || mr == null) return;
-            PaperDoll3DStage.ResolveDressStyle(item, out string archetypeKey, out _,
-                out string texPath, out bool useMaskTint, out Color fabricCol, out Color trimCol, out Color accentCol);
 
-            mf.sharedMesh = ResolveLod1Mesh(archetypeKey);
+            ResolveBoardDressVisual(item, out Mesh mesh, out string texPath, out bool useMaskTint,
+                out Color fabricCol, out Color trimCol, out Color accentCol,
+                out float recolorWeight, out float baseLuma, out Color dyeMain, out Color dyeShadow);
+
+            mf.sharedMesh = mesh;
             mr.sharedMaterial = GetOrCreateInstancedDressMat(texPath);
 
-            // 通过 MaterialPropertyBlock 传递 3 区配色（保持 WebGL2 GPU Instancing 合批！）
+            // 全参数走 MaterialPropertyBlock + UNITY_INSTANCING_BUFFER，64 件棋盘挂裙稳定合批至 5~8 DrawCalls！
             sharedMpb.Clear();
             sharedMpb.SetColor(PropColor, fabricCol);
             sharedMpb.SetColor(PropTrimColor, trimCol);
             sharedMpb.SetColor(PropAccentColor, accentCol);
             sharedMpb.SetFloat(PropUseMask, useMaskTint ? 1.0f : 0.0f);
+            sharedMpb.SetFloat(PropRecolorW, recolorWeight);
+            sharedMpb.SetFloat(PropBaseLuma, baseLuma);
+            sharedMpb.SetColor(PropDyeCol, dyeMain);
+            sharedMpb.SetColor(PropShadowCol, dyeShadow);
             sharedMpb.SetFloat(PropHighlight, highlightGlow);
-            sharedMpb.SetFloat(PropOutlineW, 0.0022f);
+            sharedMpb.SetFloat(PropOutlineW, outlineWidth);
             sharedMpb.SetColor(PropOutlineC, CocoaOutline);
             mr.SetPropertyBlock(sharedMpb);
+        }
+
+        void ResolveBoardDressVisual(
+            ItemDef item,
+            out Mesh mesh,
+            out string texPath,
+            out bool useMaskTint,
+            out Color fabricCol,
+            out Color trimCol,
+            out Color accentCol,
+            out float recolorWeight,
+            out float baseLuma,
+            out Color dyeMain,
+            out Color dyeShadow)
+        {
+            string id = item != null && !string.IsNullOrEmpty(item.id) ? item.id : "teal_sailor";
+            PaperDoll3DStage.ResolveDressStyle(item, out string archetypeKey, out bool sleeveless,
+                out string lod1TexPath, out bool lod1UseMask, out Color lod1Fabric, out Color lod1Trim, out Color lod1Accent);
+
+            trimCol = lod1Trim;
+            accentCol = lod1Accent;
+            recolorWeight = 0f;
+            baseLuma = 0.72f;
+            dyeMain = Color.white;
+            dyeShadow = new Color(0.75f, 0.65f, 0.72f, 1f);
+
+            // 1. 6 件招牌混元 3D 饱满 1:1 迷你裙：原模 + 原图 0 染色损耗，100% 还原玩家最爱的胖萌手办质感！
+            if (BespokeMiniIds.Contains(id))
+            {
+                Mesh miniMesh = ResolveMiniMesh(id);
+                string miniTexPath = TexRes + "dress_" + id;
+                if (miniMesh != null && Resources.Load<Texture2D>(miniTexPath) != null)
+                {
+                    mesh = miniMesh;
+                    texPath = miniTexPath;
+                    useMaskTint = false;
+                    fabricCol = Color.white;
+                    baseLuma = MiniBaseLuma.TryGetValue(id, out float bl) ? bl : 0.72f;
+                    return;
+                }
+            }
+
+            // 2. 重塑为饱满 1:1 比例的洛丽塔钟形裙 & 学院背带裙：保留独特轮廓 + 3 区精染 + 可可漫画描边
+            if (archetypeKey == "lolita_bell" || archetypeKey == "pinafore_overall")
+            {
+                Mesh plumpLod1 = LoadCachedMesh("lod1_" + archetypeKey, Lod1Res + "lod1_" + archetypeKey);
+                if (plumpLod1 != null)
+                {
+                    mesh = plumpLod1;
+                    texPath = lod1TexPath;
+                    if (texPath != null && texPath.EndsWith("tpl_base_solid"))
+                    {
+                        string specialTex = archetypeKey == "lolita_bell"
+                            ? TexRes + "tpl_p0_lolita"
+                            : TexRes + "tpl_p0_pinafore";
+                        if (Resources.Load<Texture2D>(specialTex) != null)
+                            texPath = specialTex;
+                    }
+                    useMaskTint = lod1UseMask;
+                    fabricCol = lod1Fabric;
+                    return;
+                }
+            }
+
+            // 3. 其余全衣柜款式：按廓形家族匹配最契合的饱满 1:1 混元 3D 迷你裙，Alpha 遮罩只染主布料、领结雪白如新！
+            string miniFamily = PickMiniFamilyKey(id, archetypeKey, sleeveless);
+            Mesh familyMesh = ResolveMiniMesh(miniFamily);
+            string familyTexPath = TexRes + "dress_" + miniFamily;
+            if (familyMesh != null && Resources.Load<Texture2D>(familyTexPath) != null)
+            {
+                mesh = familyMesh;
+                texPath = familyTexPath;
+                useMaskTint = false;
+                fabricCol = Color.white;
+                recolorWeight = 1.0f;
+                baseLuma = MiniBaseLuma.TryGetValue(miniFamily, out float fbl) ? fbl : 0.72f;
+                Color targetAccent = item != null ? item.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
+                ComputeCandyDyePair(targetAccent, out dyeMain, out dyeShadow);
+                return;
+            }
+
+            // 4. 极端回退（若 BoardModels 暂未就绪）
+            mesh = ResolveLod1Mesh(archetypeKey);
+            texPath = lod1TexPath;
+            useMaskTint = lod1UseMask;
+            fabricCol = lod1Fabric;
+        }
+
+        Mesh ResolveBoardDressMesh(ItemDef item)
+        {
+            string id = item != null && !string.IsNullOrEmpty(item.id) ? item.id : "teal_sailor";
+            if (BespokeMiniIds.Contains(id))
+            {
+                Mesh m = ResolveMiniMesh(id);
+                if (m != null) return m;
+            }
+            PaperDoll3DStage.ResolveDressStyle(item, out string archetypeKey, out bool sleeveless,
+                out _, out _, out _, out _, out _);
+            if (archetypeKey == "lolita_bell" || archetypeKey == "pinafore_overall")
+            {
+                Mesh plumpLod1 = LoadCachedMesh("lod1_" + archetypeKey, Lod1Res + "lod1_" + archetypeKey);
+                if (plumpLod1 != null) return plumpLod1;
+            }
+            string miniFamily = PickMiniFamilyKey(id, archetypeKey, sleeveless);
+            Mesh fm = ResolveMiniMesh(miniFamily);
+            return fm != null ? fm : ResolveLod1Mesh(archetypeKey);
+        }
+
+        static string PickMiniFamilyKey(string id, string archetypeKey, bool sleeveless)
+        {
+            if (BespokeMiniIds.Contains(id)) return id;
+            if (archetypeKey == "sailor_puff") return "teal_sailor";
+            if (DarkMiniFamily.Contains(id)) return "black_ribbon";
+            if (IvoryMiniFamily.Contains(id)) return "ivory_lace";
+            if (LemonMiniFamily.Contains(id)) return "lemon_print";
+            if (sleeveless) return "orange_slice";
+            return "pink_gingham";
+        }
+
+        static void ComputeCandyDyePair(Color accent, out Color dyeMain, out Color dyeShadow)
+        {
+            Color.RGBToHSV(accent, out float h, out float s, out float v);
+            float sMain = s < 0.08f ? s : Mathf.Clamp(s * 1.08f, 0.24f, 0.92f);
+            float vMain = v < 0.28f
+                ? Mathf.Clamp(v * 1.18f, 0.22f, 0.38f)
+                : Mathf.Clamp(Mathf.Lerp(v, 0.95f, 0.14f), 0.42f, 0.97f);
+            dyeMain = Color.HSVToRGB(h, sMain, vMain);
+
+            // 日系手办彩度暗部（轻微冷梅紫偏色，绝不发灰脏泥！）
+            float hShift = (h < 0.16f || h > 0.88f) ? -0.022f : 0.022f;
+            float hShd = Mathf.Repeat(h + hShift, 1f);
+            float sShd = s < 0.08f ? Mathf.Max(s, 0.12f) : Mathf.Clamp(sMain * 1.14f, 0.26f, 0.95f);
+            float vShd = Mathf.Clamp(vMain * 0.72f, 0.14f, 0.78f);
+            dyeShadow = Color.HSVToRGB(hShd, sShd, vShd);
         }
 
         Material GetOrCreateInstancedDressMat(string texPath)
@@ -1190,7 +1426,7 @@ namespace DressSort
 
             var mat = new Material(toonShader)
             {
-                name = "Mat_Lod1Dress_" + key,
+                name = "Mat_BoardDress_" + key,
                 enableInstancing = true,
             };
             Texture2D tex = !string.IsNullOrEmpty(texPath) ? Resources.Load<Texture2D>(texPath) : null;
@@ -1199,6 +1435,10 @@ namespace DressSort
             mat.SetColor(PropTrimColor, new Color(1.0f, 0.992f, 0.976f, 1f));
             mat.SetColor(PropAccentColor, new Color(0.98f, 0.68f, 0.76f, 1f));
             mat.SetFloat(PropUseMask, 0f);
+            mat.SetFloat(PropRecolorW, 0f);
+            mat.SetFloat(PropBaseLuma, 0.72f);
+            mat.SetColor(PropDyeCol, Color.white);
+            mat.SetColor(PropShadowCol, new Color(0.75f, 0.65f, 0.72f, 1f));
             mat.SetFloat("_SoftWrap", 1f);
             mat.SetFloat("_UseVertexAO", 1f);
             mat.SetFloat("_IsFace", 0.12f);
@@ -1206,7 +1446,7 @@ namespace DressSort
             mat.SetFloat("_SpecPower", 18f);
             mat.SetFloat("_RimStrength", 0.28f);
             mat.SetFloat("_BounceStrength", 0.52f);
-            mat.SetFloat(PropOutlineW, 0.0022f);
+            mat.SetFloat(PropOutlineW, BoardDressOutlineWidth);
             mat.SetColor(PropOutlineC, CocoaOutline);
             mat.SetVector("_LightDir", new Vector4(-0.34f, 0.68f, -0.64f, 0f));
 
@@ -1214,9 +1454,24 @@ namespace DressSort
             return mat;
         }
 
+        Mesh ResolveMiniMesh(string miniKey)
+        {
+            return LoadCachedMesh("mini_" + miniKey, MiniRes + "mini_" + miniKey);
+        }
+
+        Mesh LoadCachedMesh(string cacheKey, string resPath)
+        {
+            if (lod1MeshCache.TryGetValue(cacheKey, out Mesh cached))
+                return cached;
+            Mesh found = LoadMeshFromPrefab(resPath);
+            lod1MeshCache[cacheKey] = found;
+            return found;
+        }
+
         Mesh ResolveLod1Mesh(string archetypeKey)
         {
-            if (lod1MeshCache.TryGetValue(archetypeKey, out Mesh cached) && cached != null)
+            string key = "lod1_fb_" + archetypeKey;
+            if (lod1MeshCache.TryGetValue(key, out Mesh cached) && cached != null)
                 return cached;
 
             Mesh found = LoadMeshFromPrefab(Lod1Res + "lod1_" + archetypeKey);
@@ -1234,7 +1489,7 @@ namespace DressSort
             if (found == null)
                 found = GetProceduralFallbackDressMesh();
 
-            lod1MeshCache[archetypeKey] = found;
+            lod1MeshCache[key] = found;
             return found;
         }
 
@@ -1642,8 +1897,7 @@ namespace DressSort
                     dropGhostRoot.position = SlotWorldPos(hoverColumn, 0) + new Vector3(0f, 0.04f, -0.18f);
                     dropGhostRoot.localScale = Vector3.one * (slotDressScale * 1.02f);
                     ItemDef heldItem = ItemForType(board.Held);
-                    PaperDoll3DStage.ResolveDressStyle(heldItem, out string archKey, out _, out _, out _, out _, out _, out _);
-                    dropGhostMf.sharedMesh = ResolveLod1Mesh(archKey);
+                    dropGhostMf.sharedMesh = ResolveBoardDressMesh(heldItem);
                 }
             }
         }
@@ -1657,7 +1911,7 @@ namespace DressSort
 
             if (hoverShadowTransform != null && hoverShadowTransform.gameObject.activeSelf)
             {
-                hoverShadowTransform.position = new Vector3(dragWorldPos.x, dragWorldPos.y - 0.92f * bottomPropScale, dragWorldPos.z + 0.45f);
+                hoverShadowTransform.position = new Vector3(dragWorldPos.x, dragWorldPos.y - 0.84f * bottomPropScale, dragWorldPos.z + 0.45f);
             }
         }
 
@@ -1719,7 +1973,7 @@ namespace DressSort
             float bestYDist = float.MaxValue;
             for (int r = count - 1; r >= 0; r--)
             {
-                float centerY = slotTopY - r * slotStepY - 0.42f * slotDressScale;
+                float centerY = slotTopY - r * slotStepY - PlumpDressBaseH * 0.5f * slotDressScale;
                 float d = Mathf.Abs(local.y - centerY);
                 if (d < bestYDist)
                 {
@@ -1838,12 +2092,12 @@ namespace DressSort
             Camera cam = CameraDirector3D.Instance != null ? CameraDirector3D.Instance.Camera : Camera.main;
             if (cam == null) return;
 
-            // 1. 将 GameHud 临时挂钩标签胶囊精准对齐到 3D 黄铜挂钩架下方，并强制 y >= 332 彻底避让底部 220px 道具坞！
+            // 1. 将 GameHud 临时挂钩标签胶囊精准对齐到 3D 黄铜挂钩架底托正下方，并强制 y >= 356 彻底避让底部道具坞！
             if (hud != null && hud.hookSlot != null && tempHookAnchor != null)
             {
-                Vector3 hookBaseWorld = tempHookAnchor.position + new Vector3(0f, -0.18f * bottomPropScale, 0f);
+                Vector3 hookBaseWorld = tempHookAnchor.position;
                 Vector2 hookAnchored = WorldToBottomCenterAnchored(cam, hookBaseWorld, hud.hookSlot.parent as RectTransform);
-                float safeY = Mathf.Max(hookAnchored.y + 42f, 336f);
+                float safeY = Mathf.Max(hookAnchored.y + 68f, 356f);
                 hud.PositionHookLabelAtScreenPoint(new Vector2(hookAnchored.x, safeY));
             }
 
@@ -1889,8 +2143,8 @@ namespace DressSort
                         txt.text = left.ToString();
                         txt.color = urgent ? Color.white : new Color32(0x4A, 0x26, 0x2C, 0xFF);
                     }
-                    // 对齐至 3D 复古闹钟空白表盘正中心（底枢轴 y=-0.60 + 表盘中心偏移 +0.16）
-                    Vector3 alarmWorld = SlotWorldPos(c, r) + new Vector3(0.24f * slotDressScale, -0.44f * slotDressScale, -0.36f);
+                    // 对齐至 3D 复古闹钟空白表盘正中心（底枢轴 y=-0.54 + 表盘中心偏移 +0.16）
+                    Vector3 alarmWorld = SlotWorldPos(c, r) + new Vector3(0.28f * slotDressScale, -0.38f * slotDressScale, -0.38f);
                     bg.rectTransform.anchoredPosition = WorldToOverlayLocal(cam, alarmWorld);
                     usedAlarms++;
                 }
@@ -2005,7 +2259,7 @@ namespace DressSort
                 if (rig.bubbleGroupGo != null && rig.bubbleGroupGo.activeSelf)
                 {
                     float bob = Mathf.Sin(idleClock * 2.1f + c * 1.1f) * 0.06f;
-                    rig.bubbleGroupGo.transform.localPosition = new Vector3(0f, rackVisualH + 0.42f + bob, -0.22f);
+                    rig.bubbleGroupGo.transform.localPosition = new Vector3(0f, rackVisualH + 0.44f + bob, -0.22f);
                     if (rig.bubbleMiniDressRoot != null)
                         rig.bubbleMiniDressRoot.localRotation = Quaternion.Euler(0f, idleClock * 42f + c * 40f, 0f);
                 }
@@ -2183,6 +2437,8 @@ namespace DressSort
             SafeDestroy(goldMat);
             SafeDestroy(creamMat);
             SafeDestroy(alcoveBackMat);
+            // 清理全部临时材质
+            SafeDestroy(boardRoomMat);
             SafeDestroy(wallBgMat);
             SafeDestroy(wainscotMat);
             SafeDestroy(floorMat);

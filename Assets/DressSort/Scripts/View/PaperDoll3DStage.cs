@@ -198,42 +198,48 @@ namespace DressSort
         float hairLag;
         float hairLagVel;
 
-        public bool IsReady => heroInstance != null && rt != null;
+        public bool IsReady => heroInstance != null && (directWorldMode || rt != null);
+        public bool HasOffscreenRenderTexture => rt != null || maskRt != null;
 
         public static bool CanCreate()
         {
             return Resources.Load<GameObject>(ResBase + "Models/hero_chibi_rig") != null;
         }
 
-        public static PaperDoll3DStage Attach(RectTransform parent)
+        public static PaperDoll3DStage Attach(RectTransform parent, bool startDirectWorld = false)
         {
-            // 双层实感舞台接地投影（柔和环境散射影 + 紧贴双鞋底的深接触影，彻底消除“浮空贴纸感”，秒变实景手办！）
-            var sTex = MakeSoftEllipseTexture(64);
-            var shadowSprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+            // Mode B 直渲模式不创建 2D 阴影节点，0 冗余 UI 对象
+            GameObject shadowGo = null;
+            GameObject contactGo = null;
+            if (!startDirectWorld)
+            {
+                var sTex = MakeSoftEllipseTexture(64);
+                var shadowSprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
 
-            var shadowGo = new GameObject("PaperDoll3DShadow", typeof(RectTransform), typeof(Image));
-            shadowGo.transform.SetParent(parent, false);
-            var sRect = (RectTransform)shadowGo.transform;
-            sRect.anchorMin = new Vector2(0.5f, 0.132f);
-            sRect.anchorMax = new Vector2(0.5f, 0.132f);
-            sRect.pivot = new Vector2(0.5f, 0.5f);
-            sRect.sizeDelta = new Vector2(246f, 46f);
-            var sImg = shadowGo.GetComponent<Image>();
-            sImg.raycastTarget = false;
-            sImg.sprite = shadowSprite;
-            sImg.color = new Color(0.30f, 0.15f, 0.19f, 0.36f);
+                shadowGo = new GameObject("PaperDoll3DShadow", typeof(RectTransform), typeof(Image));
+                shadowGo.transform.SetParent(parent, false);
+                var sRect = (RectTransform)shadowGo.transform;
+                sRect.anchorMin = new Vector2(0.5f, 0.132f);
+                sRect.anchorMax = new Vector2(0.5f, 0.132f);
+                sRect.pivot = new Vector2(0.5f, 0.5f);
+                sRect.sizeDelta = new Vector2(246f, 46f);
+                var sImg = shadowGo.GetComponent<Image>();
+                sImg.raycastTarget = false;
+                sImg.sprite = shadowSprite;
+                sImg.color = new Color(0.30f, 0.15f, 0.19f, 0.36f);
 
-            var contactGo = new GameObject("PaperDoll3DContactShadow", typeof(RectTransform), typeof(Image));
-            contactGo.transform.SetParent(parent, false);
-            var cRect = (RectTransform)contactGo.transform;
-            cRect.anchorMin = new Vector2(0.5f, 0.136f);
-            cRect.anchorMax = new Vector2(0.5f, 0.136f);
-            cRect.pivot = new Vector2(0.5f, 0.5f);
-            cRect.sizeDelta = new Vector2(138f, 24f);
-            var cImg = contactGo.GetComponent<Image>();
-            cImg.raycastTarget = false;
-            cImg.sprite = shadowSprite;
-            cImg.color = new Color(0.22f, 0.10f, 0.14f, 0.50f);
+                contactGo = new GameObject("PaperDoll3DContactShadow", typeof(RectTransform), typeof(Image));
+                contactGo.transform.SetParent(parent, false);
+                var cRect = (RectTransform)contactGo.transform;
+                cRect.anchorMin = new Vector2(0.5f, 0.136f);
+                cRect.anchorMax = new Vector2(0.5f, 0.136f);
+                cRect.pivot = new Vector2(0.5f, 0.5f);
+                cRect.sizeDelta = new Vector2(138f, 24f);
+                var cImg = contactGo.GetComponent<Image>();
+                cImg.raycastTarget = false;
+                cImg.sprite = shadowSprite;
+                cImg.color = new Color(0.22f, 0.10f, 0.14f, 0.50f);
+            }
 
             var go = new GameObject("PaperDoll3D", typeof(RectTransform), typeof(RawImage));
             go.transform.SetParent(parent, false);
@@ -248,7 +254,8 @@ namespace DressSort
             stage.display.raycastTarget = true;
             stage.shadowGo = shadowGo;
             stage.contactGo = contactGo;
-            stage.BuildStudio();
+            stage.directWorldMode = startDirectWorld;
+            stage.BuildStudio(startDirectWorld);
             return stage;
         }
 
@@ -292,13 +299,14 @@ namespace DressSort
         }
 
         /// <summary>
-        /// Phase 0 Mode A vs Mode B 一键同框切换：
-        /// - Mode A (directWorld=false)：Option B 同步透视 1024² RT + PartMask 双色精细漫画描边（默认）；
-        /// - Mode B (directWorld=true)：人偶直接进 3D 精品屋世界 + 切线空间平滑 Inverted-Hull 描边（0 RT 显存）。
+        /// Phase 0.5 默认锁定 Mode B 零 RT 高性能直渲；仅当显式切换 Mode A 时按需延迟创建离屏 1024² RT！
         /// </summary>
         public void SetDirectWorldMode(bool directWorld, Transform worldAnchor)
         {
             directWorldMode = directWorld;
+            if (!directWorld)
+                EnsureOffscreenRtAllocated();
+
             if (turntabRoot != null)
             {
                 Transform targetParent = (directWorld && worldAnchor != null)
@@ -319,17 +327,19 @@ namespace DressSort
 
             if (display != null)
             {
-                // Mode B 下保留透明 raycastTarget，让手指 360° 拖动旋转人偶照常生效！
+                // Mode B 下保留透明 raycastTarget，让手指 360° 拖动旋转人偶照常生效（且不绑 RT，0 显存！）
                 display.color = directWorld ? new Color(1f, 1f, 1f, 0f) : Color.white;
             }
 
-            float clothOutline = directWorld ? 0.0038f : 0.0f;
-            float faceOutline = directWorld ? 0.0028f : 0.0f;
-            if (dressMat != null) dressMat.SetFloat("_OutlineWidth", clothOutline);
-            if (bodyMat != null) bodyMat.SetFloat("_OutlineWidth", clothOutline);
-            if (wingMat != null) wingMat.SetFloat("_OutlineWidth", clothOutline);
-            if (faceMat != null) faceMat.SetFloat("_OutlineWidth", faceOutline);
-            if (hairMat != null) hairMat.SetFloat("_OutlineWidth", faceOutline);
+            // Mode B 精细调优暖可可手办平滑外描边（清脆精致不发灰！）
+            Color modeBOutline = new Color(0.31f, 0.16f, 0.18f, 1f);
+            float clothOutline = directWorld ? 0.0042f : 0.0f;
+            float faceOutline = directWorld ? 0.0032f : 0.0f;
+            if (dressMat != null) { dressMat.SetFloat("_OutlineWidth", clothOutline); dressMat.SetColor("_OutlineColor", modeBOutline); }
+            if (bodyMat != null)  { bodyMat.SetFloat("_OutlineWidth", clothOutline);  bodyMat.SetColor("_OutlineColor", modeBOutline); }
+            if (wingMat != null)  { wingMat.SetFloat("_OutlineWidth", clothOutline);  wingMat.SetColor("_OutlineColor", modeBOutline); }
+            if (faceMat != null)  { faceMat.SetFloat("_OutlineWidth", faceOutline);   faceMat.SetColor("_OutlineColor", modeBOutline); }
+            if (hairMat != null)  { hairMat.SetFloat("_OutlineWidth", faceOutline);   hairMat.SetColor("_OutlineColor", modeBOutline); }
         }
 
         /// <summary>同步主相机俯仰角（Mode A 透视对齐 3D 精品屋圆台）。</summary>
@@ -344,7 +354,7 @@ namespace DressSort
             rigCam.transform.localRotation = Quaternion.Euler(p, 0f, 0f);
         }
 
-        void BuildStudio()
+        void BuildStudio(bool startDirectWorld = false)
         {
             toonShader = Resources.Load<Shader>(ResBase + "Shaders/DressComicToon")
                 ?? Shader.Find("DressSort/ComicToon3D")
@@ -362,106 +372,24 @@ namespace DressSort
             }
 
             studioSlot = s_nextStudioSlot++;
-            // 采用 1024x1024 标准 2 的幂 (POT) 离屏 RT + 原生 Trilinear Mipmap（WebGL1/2 100% 兼容！）：
-            // 通过 RawImage.uvRect 居中截取 80% 宽度 (819x1024 ≈ 4:5)，像素 1:1 正方不变形，
-            // 在手机屏缩小时走硬件三线性降采样抗锯齿，彻底根治真机发糊与细线跳采样断裂！
-            int rtSize = 1024;
-            rt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
-            {
-                name = "DressPaperDoll3D_RT_" + studioSlot,
-                antiAliasing = 4,
-                useMipMap = true,
-                autoGenerateMips = true,
-                filterMode = FilterMode.Trilinear,
-                wrapMode = TextureWrapMode.Clamp,
-                mipMapBias = -0.45f,
-            };
-            rt.Create();
-
-            if (partMaskShader != null)
-            {
-                maskRt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
-                {
-                    name = "DressPaperDoll3D_MaskRT_" + studioSlot,
-                    antiAliasing = 1,
-                    useMipMap = false,
-                    filterMode = FilterMode.Point,
-                    wrapMode = TextureWrapMode.Clamp,
-                };
-                maskRt.Create();
-            }
-
-            display.texture = rt;
-            display.uvRect = new Rect(0.10f, 0.0f, 0.80f, 1.0f);
-            display.color = Color.white;
-            if (premulUiShader != null)
-            {
-                uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
-                // 手办级内外统一轻盈彩线：外轮廓收细至 2.45px + 50% 智能吸边暖焦糖棕（告别厚黑贴纸框！），
-                // 内描边提升至 2.05px 同系暖棕（告别里面看不清！），内外粗细协调精致如 PopMart 盲盒插画！
-                uiMat.SetColor("_OutlineColor", new Color(0.35f, 0.19f, 0.21f, 1f));
-                uiMat.SetFloat("_OutlinePx", 2.45f);
-                uiMat.SetFloat("_OutlineTintMix", 0.50f);
-                uiMat.SetFloat("_StickerPx", 0.0f);
-                if (maskRt != null)
-                {
-                    uiMat.SetTexture("_MaskTex", maskRt);
-                    uiMat.SetFloat("_UsePartMask", 1.0f);
-                    uiMat.SetColor("_InnerColor", new Color(0.35f, 0.18f, 0.20f, 1f));
-                    uiMat.SetFloat("_InnerPx", 2.05f);
-                    uiMat.SetFloat("_InnerStrength", 0.84f);
-                    uiMat.SetFloat("_CreasePx", 1.55f);
-                    uiMat.SetFloat("_CreaseStrength", 0.38f);
-                }
-                display.material = uiMat;
-            }
-
-            // 远端隔离摄影棚（每个实例错开 30 米，首页/装扮/大片互不穿插，无需额外 Layer！）
             studioRoot = new GameObject("PaperDoll3DStudio_" + studioSlot);
             studioRoot.transform.position = new Vector3(520f + studioSlot * 30f, 520f, 0f);
 
-            var camGo = new GameObject("StudioCam");
-            camGo.transform.SetParent(studioRoot.transform, false);
-            // 弱透视 23.5° + 4.5° 柔和轻俯视，角色脚底恰好贴合 2D 秀台圆盘！
-            camGo.transform.localPosition = new Vector3(0f, 1.04f, -4.15f);
-            camGo.transform.localRotation = Quaternion.Euler(4.5f, 0f, 0f);
-            rigCam = camGo.AddComponent<Camera>();
-            rigCam.orthographic = false;
-            rigCam.fieldOfView = 23.5f;
-            rigCam.nearClipPlane = 0.2f;
-            rigCam.farClipPlane = 20f;
-            rigCam.clearFlags = CameraClearFlags.SolidColor;
-            rigCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            rigCam.targetTexture = rt;
-            rigCam.allowMSAA = true;
-            rigCam.allowHDR = false;
-            rigCam.depth = -40 - studioSlot * 2;
-
-            if (partMaskShader != null && maskRt != null)
+            if (!startDirectWorld)
             {
-                var mCamGo = new GameObject("StudioMaskCam");
-                mCamGo.transform.SetParent(camGo.transform, false);
-                mCamGo.transform.localPosition = Vector3.zero;
-                mCamGo.transform.localRotation = Quaternion.identity;
-                maskCam = mCamGo.AddComponent<Camera>();
-                maskCam.orthographic = false;
-                maskCam.fieldOfView = rigCam.fieldOfView;
-                maskCam.nearClipPlane = rigCam.nearClipPlane;
-                maskCam.farClipPlane = rigCam.farClipPlane;
-                maskCam.clearFlags = CameraClearFlags.SolidColor;
-                maskCam.backgroundColor = new Color(0f, 1f, 0.5f, 0f);
-                maskCam.targetTexture = maskRt;
-                maskCam.allowMSAA = false;
-                maskCam.allowHDR = false;
-                maskCam.depth = rigCam.depth - 1;
-                maskCam.SetReplacementShader(partMaskShader, "");
+                EnsureOffscreenRtAllocated();
+            }
+            else if (display != null)
+            {
+                display.texture = null;
+                display.color = new Color(1f, 1f, 1f, 0f);
             }
 
             turntabRoot = new GameObject("Turntable").transform;
             turntabRoot.SetParent(studioRoot.transform, false);
             turntabRoot.localPosition = Vector3.zero;
 
-            // 实例化唯一共享骨架素体（阴影已改至 2D UGUI 层，离屏 RT 仅渲纯净 3D 主体以便精确屏幕空间描边）
+            // 实例化唯一共享骨架素体（Mode B 直入 3D 世界 0 RT 显存；Mode A 按需走离屏 RT）
             heroInstance = Instantiate(rigPrefab, turntabRoot, false);
             heroInstance.name = "HeroRigInstance";
             heroInstance.transform.localPosition = Vector3.zero;
@@ -502,6 +430,132 @@ namespace DressSort
                 }
                 else
                     smr.sharedMaterial = bodyMat;
+            }
+        }
+
+        /// <summary>按需延迟分配 Mode A 离屏 1024² RT 与双相机（默认 Mode B 永远不调用，节省 24 MB VRAM 与 2 次渲染！）。</summary>
+        void EnsureOffscreenRtAllocated()
+        {
+            if (rt != null || studioRoot == null) return;
+            int rtSize = 1024;
+            rt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
+            {
+                name = "DressPaperDoll3D_RT_" + studioSlot,
+                antiAliasing = 4,
+                useMipMap = true,
+                autoGenerateMips = true,
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                mipMapBias = -0.45f,
+            };
+            rt.Create();
+
+            if (partMaskShader != null)
+            {
+                maskRt = new RenderTexture(rtSize, rtSize, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "DressPaperDoll3D_MaskRT_" + studioSlot,
+                    antiAliasing = 1,
+                    useMipMap = false,
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                maskRt.Create();
+            }
+
+            if (display != null)
+            {
+                display.texture = rt;
+                display.uvRect = new Rect(0.10f, 0.0f, 0.80f, 1.0f);
+                display.color = Color.white;
+                if (premulUiShader != null)
+                {
+                    uiMat = new Material(premulUiShader) { name = "PaperDoll3D_PremulUI" };
+                    uiMat.SetColor("_OutlineColor", new Color(0.35f, 0.19f, 0.21f, 1f));
+                    uiMat.SetFloat("_OutlinePx", 2.45f);
+                    uiMat.SetFloat("_OutlineTintMix", 0.50f);
+                    uiMat.SetFloat("_StickerPx", 0.0f);
+                    if (maskRt != null)
+                    {
+                        uiMat.SetTexture("_MaskTex", maskRt);
+                        uiMat.SetFloat("_UsePartMask", 1.0f);
+                        uiMat.SetColor("_InnerColor", new Color(0.35f, 0.18f, 0.20f, 1f));
+                        uiMat.SetFloat("_InnerPx", 2.05f);
+                        uiMat.SetFloat("_InnerStrength", 0.84f);
+                        uiMat.SetFloat("_CreasePx", 1.55f);
+                        uiMat.SetFloat("_CreaseStrength", 0.38f);
+                    }
+                    display.material = uiMat;
+                }
+            }
+
+            var camGo = new GameObject("StudioCam");
+            camGo.transform.SetParent(studioRoot.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 1.04f, -4.15f);
+            camGo.transform.localRotation = Quaternion.Euler(4.5f, 0f, 0f);
+            rigCam = camGo.AddComponent<Camera>();
+            rigCam.orthographic = false;
+            rigCam.fieldOfView = 23.5f;
+            rigCam.nearClipPlane = 0.2f;
+            rigCam.farClipPlane = 20f;
+            rigCam.clearFlags = CameraClearFlags.SolidColor;
+            rigCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            rigCam.targetTexture = rt;
+            rigCam.allowMSAA = true;
+            rigCam.allowHDR = false;
+            rigCam.depth = -40 - studioSlot * 2;
+
+            if (partMaskShader != null && maskRt != null)
+            {
+                var mCamGo = new GameObject("StudioMaskCam");
+                mCamGo.transform.SetParent(camGo.transform, false);
+                mCamGo.transform.localPosition = Vector3.zero;
+                mCamGo.transform.localRotation = Quaternion.identity;
+                maskCam = mCamGo.AddComponent<Camera>();
+                maskCam.orthographic = false;
+                maskCam.fieldOfView = rigCam.fieldOfView;
+                maskCam.nearClipPlane = rigCam.nearClipPlane;
+                maskCam.farClipPlane = rigCam.farClipPlane;
+                maskCam.clearFlags = CameraClearFlags.SolidColor;
+                maskCam.backgroundColor = new Color(0f, 1f, 0.5f, 0f);
+                maskCam.targetTexture = maskRt;
+                maskCam.allowMSAA = false;
+                maskCam.allowHDR = false;
+                maskCam.depth = rigCam.depth - 1;
+                maskCam.SetReplacementShader(partMaskShader, "");
+            }
+
+            // 补建 Mode A 2D 阴影（仅在显式从 Mode B 切回 Mode A 时）
+            if (shadowGo == null && transform.parent is RectTransform pRt)
+            {
+                var sTex = MakeSoftEllipseTexture(64);
+                var shadowSprite = Sprite.Create(sTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+
+                shadowGo = new GameObject("PaperDoll3DShadow", typeof(RectTransform), typeof(Image));
+                shadowGo.transform.SetParent(pRt, false);
+                shadowGo.transform.SetSiblingIndex(0);
+                var sRect = (RectTransform)shadowGo.transform;
+                sRect.anchorMin = new Vector2(0.5f, 0.132f);
+                sRect.anchorMax = new Vector2(0.5f, 0.132f);
+                sRect.pivot = new Vector2(0.5f, 0.5f);
+                sRect.sizeDelta = new Vector2(246f, 46f);
+                var sImg = shadowGo.GetComponent<Image>();
+                sImg.raycastTarget = false;
+                sImg.sprite = shadowSprite;
+                sImg.color = new Color(0.30f, 0.15f, 0.19f, 0.36f);
+
+                contactGo = new GameObject("PaperDoll3DContactShadow", typeof(RectTransform), typeof(Image));
+                contactGo.transform.SetParent(pRt, false);
+                contactGo.transform.SetSiblingIndex(1);
+                var cRect = (RectTransform)contactGo.transform;
+                cRect.anchorMin = new Vector2(0.5f, 0.136f);
+                cRect.anchorMax = new Vector2(0.5f, 0.136f);
+                cRect.pivot = new Vector2(0.5f, 0.5f);
+                cRect.sizeDelta = new Vector2(138f, 24f);
+                var cImg = contactGo.GetComponent<Image>();
+                cImg.raycastTarget = false;
+                cImg.sprite = shadowSprite;
+                cImg.color = new Color(0.22f, 0.10f, 0.14f, 0.50f);
             }
         }
 

@@ -44,9 +44,9 @@ ModelImporter:
   meshes:
     lODScreenPercentages: []
     globalScale: 1
-    meshCompression: 2
-    totalVerticesCount: 2300
-    totalTrianglesCount: 1799
+    meshCompression: 1
+    totalVerticesCount: 1910
+    totalTrianglesCount: 1280
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
@@ -147,12 +147,12 @@ ModelImporter:
       reserveDetailLevel: 0
     selectedVGMeshes:
     - index: 0
-      meshName: Dress_pink_gingham
+      meshName: Mini_pink_gingham
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: Dress_pink_gingham
+      meshName: Mini_pink_gingham
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:

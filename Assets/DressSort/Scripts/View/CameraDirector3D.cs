@@ -176,8 +176,8 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 局内 3D 精品衣柜机位：FOV 27° + 12.5° 柔和微俯角，按 3~8 列动态定距，
-        /// 保证衣柜稳居屏幕中上部 (v ≈ 0.34..0.85)，下方自然留给 3D 手持转台、临时挂钩架与底部道具坞。
+        /// 局内 3D 精品衣柜机位（Phase 0.5 暖木精品柜）：FOV 27° + 12.5° 柔和微俯角，按 3~8 列动态定距，
+        /// 保证 1.06 宽暖木衣柜稳居屏幕中上部 (v ≈ 0.35..0.85)，下方紧凑衔接 3D 手持转台、临时挂钩架与底部道具坞，0 空旷留白！
         /// </summary>
         CameraPose ComputeBoardPose()
         {
@@ -186,23 +186,24 @@ namespace DressSort
             float tanHalfV = Mathf.Tan(refFov * 0.5f * Mathf.Deg2Rad);
             float tanHalfH = tanHalfV * DesignAspect;
 
-            // 单列模块精确宽 1.00 无缝平铺；列数 > 5 时温和拉伸衣柜高度保持黄金竖向占比
-            const float colPitch = 1.00f;
-            float rackTotalW = boardColumns * colPitch + 0.44f;
-            float minFitW = 5.45f;
+            // 单列暖木精品柜精确宽 1.06、高 5.45 无缝平铺；列数 > 5 时温和拉伸衣柜高度保持黄金竖向占比
+            const float colPitch = 1.06f;
+            const float rackBaseH = 5.45f;
+            float rackTotalW = boardColumns * colPitch + 0.42f;
+            float minFitW = 5.35f;
             float fitW = Mathf.Max(minFitW, rackTotalW);
 
-            // 左右留约 6% 透气边距，9:16 满屏不裁列
-            boardDist = (fitW * 0.5f) / (tanHalfH * 0.94f);
+            // 左右留约 5.5% 透气边距，9:16 满屏不裁列并自然露出两侧暖粉丝绒窗帘
+            boardDist = (fitW * 0.5f) / (tanHalfH * 0.945f);
             float halfH = boardDist * tanHalfV;
             boardTotalHeight = halfH * 2f;
 
             boardRackScaleY = boardColumns <= 5
                 ? 1.0f
-                : Mathf.Lerp(1.0f, 1.34f, (boardColumns - 5f) / 3f);
-            float rackVisualH = 5.40f * boardRackScaleY;
+                : Mathf.Lerp(1.0f, 1.32f, (boardColumns - 5f) / 3f);
+            float rackVisualH = rackBaseH * boardRackScaleY;
 
-            // 让衣柜底边 (Y=0) 落于约 34% 屏高，顶边 (Y=rackVisualH) 落于约 84% 屏高
+            // 让衣柜底边 (Y=0) 与焦糖木地台/编织地毯 (Y=-1.194) 在双分辨率下紧致平衡，0 空旷留白且稳居道具坞之上！
             float aimY = rackVisualH * 0.5f - boardTotalHeight * 0.095f;
             float pitchRad = pitchDeg * Mathf.Deg2Rad;
             Vector3 offset = new Vector3(0f, boardDist * Mathf.Sin(pitchRad), -boardDist * Mathf.Cos(pitchRad));
@@ -214,7 +215,7 @@ namespace DressSort
                 position = pos,
                 rotation = Quaternion.Euler(pitchDeg, 0f, 0f),
                 refVerticalFov = refFov,
-                backgroundColor = new Color32(0xEE, 0xF3, 0xFA, 0xFF), // L0 柔雾冷瓷蓝，托起暖金衣柜与糖果挂裙
+                backgroundColor = new Color32(0xEB, 0xD6, 0xCE, 0xFF), // 暖奶油玫瑰精品屋底色（与 board_room_ch1 无缝衔接）
             };
         }
 

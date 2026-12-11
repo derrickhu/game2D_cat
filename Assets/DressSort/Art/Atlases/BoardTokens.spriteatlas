@@ -7,10 +7,11 @@ SpriteAtlas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: BoardTokens
+  serializedVersion: 2
   m_EditorData:
     serializedVersion: 2
     textureSettings:
-      serializedVersion: 2
+      serializedVersion: 3
       anisoLevel: 1
       compressionQuality: 50
       maxTextureSize: 2048
@@ -19,6 +20,7 @@ SpriteAtlas:
       generateMipMaps: 0
       readable: 0
       crunchedCompression: 0
+      webStreaming: 0
       sRGB: 1
     platformSettings: []
     packingSettings:
@@ -44,8 +46,38 @@ SpriteAtlas:
     bindAsDefault: 1
     isAtlasV2: 0
     cachedData: {fileID: 0}
+    packedSpriteRenderDataKeys:
+    - e7921bf0f0bd24c7e8b442c08d4814d7: 21300000
+    - 1d192031acb3248e1a7b8e655b115f5d: 21300000
+    - af82eff47db3740beba1eec3e61a6078: 21300000
+    - e7d3e179d6b9245a3bfeed356ae18254: 21300000
+    - 144986f9a330b469595e7ea85014b561: 21300000
+    - 16aba59ba48004159929fb27a9d5b803: 21300000
+    - e758dd1e945c6441bb3399279f72d21f: 21300000
+    - 0268625e4686c4db3a96dcc18c264f79: 21300000
+    - 735a492f795cf445e92835f2f754445d: 21300000
   m_MasterAtlas: {fileID: 0}
-  m_PackedSprites: []
-  m_PackedSpriteNamesToIndex: []
+  m_PackedSprites:
+  - {fileID: 21300000, guid: e7921bf0f0bd24c7e8b442c08d4814d7, type: 3}
+  - {fileID: 21300000, guid: 1d192031acb3248e1a7b8e655b115f5d, type: 3}
+  - {fileID: 21300000, guid: af82eff47db3740beba1eec3e61a6078, type: 3}
+  - {fileID: 21300000, guid: e7d3e179d6b9245a3bfeed356ae18254, type: 3}
+  - {fileID: 21300000, guid: 144986f9a330b469595e7ea85014b561, type: 3}
+  - {fileID: 21300000, guid: 16aba59ba48004159929fb27a9d5b803, type: 3}
+  - {fileID: 21300000, guid: e758dd1e945c6441bb3399279f72d21f, type: 3}
+  - {fileID: 21300000, guid: 0268625e4686c4db3a96dcc18c264f79, type: 3}
+  - {fileID: 21300000, guid: 735a492f795cf445e92835f2f754445d, type: 3}
+  m_PackedSpriteNamesToIndex:
+  - dress_orange_slice
+  - dress_mystery
+  - dress_strawberry
+  - dress_ivory_lace
+  - dress_teal_sailor
+  - dress_grape_school
+  - dress_black_ribbon
+  - dress_pink_gingham
+  - dress_lemon_print
+  m_RenderDataMap: {}
   m_Tag: BoardTokens
   m_IsVariant: 0
+  m_IsPlaceholder: 0

@@ -66,10 +66,88 @@ SpriteAtlas:
     bindAsDefault: 1
     isAtlasV2: 0
     cachedData: {fileID: 0}
-    packedSpriteRenderDataKeys: []
+    packedSpriteRenderDataKeys:
+    - a865afd0046d44b928f4715a6941ad5f: 21300000
+    - 067e1e11349874ac9915fca8773a2b59: 21300000
+    - c4b45a125312345d782b82833333f401: 21300000
+    - 6b8924b2755bb4394a5b32534a372b21: 21300000
+    - 99f37c033d0f94e85adac07d10ffebb9: 21300000
+    - 9e154f73ac99b443bb3da129f828b105: 21300000
+    - 6f154144d4bcb4e1ab1bbe1a558774df: 21300000
+    - fb052c74a78dc477592358870fb16d88: 21300000
+    - 3476c8453daea4245be75f122598b56c: 21300000
+    - 50dbe316e63134175b85faccb594569a: 21300000
+    - cd83ec26bb7d64cb18d30dafe227d5ff: 21300000
+    - 80ef1b66b8100436493faadd55707a63: 21300000
+    - 5cd68c17c8f85457cb1ebf5346881b5b: 21300000
+    - fd24bf67ee9af44e985c243af2077421: 21300000
+    - 00929338681ef414e894f1394896abb7: 21300000
+    - 3e13210923a614ae2af2e07ae5d97ab2: 21300000
+    - d5be3f7ae029c46be9d53287e7ead970: 21300000
+    - 99d1e18a561044335b15df7b4cc7eeb0: 21300000
+    - ef4deaabfc3c043d591ce5c431c93254: 21300000
+    - 8de8febb486704a988d097f52a15f362: 21300000
+    - 045ec5bc95fd749ec903a481b2b042fd: 21300000
+    - 1fdf8e6de6cb64ac08a5b0ae744d1d1b: 21300000
+    - 3e43fa1fa99674a60aaba885994cd471: 21300000
+    - 9f97764f098854db8b29caa5c94192b5: 21300000
+    - c744467f07e134e0c90336d3b3580202: 21300000
+    - 4d2a638f56ee64b5f92dfa28ee1e4276: 21300000
   m_MasterAtlas: {fileID: 0}
-  m_PackedSprites: []
-  m_PackedSpriteNamesToIndex: []
+  m_PackedSprites:
+  - {fileID: 21300000, guid: a865afd0046d44b928f4715a6941ad5f, type: 3}
+  - {fileID: 21300000, guid: 067e1e11349874ac9915fca8773a2b59, type: 3}
+  - {fileID: 21300000, guid: c4b45a125312345d782b82833333f401, type: 3}
+  - {fileID: 21300000, guid: 6b8924b2755bb4394a5b32534a372b21, type: 3}
+  - {fileID: 21300000, guid: 99f37c033d0f94e85adac07d10ffebb9, type: 3}
+  - {fileID: 21300000, guid: 9e154f73ac99b443bb3da129f828b105, type: 3}
+  - {fileID: 21300000, guid: 6f154144d4bcb4e1ab1bbe1a558774df, type: 3}
+  - {fileID: 21300000, guid: fb052c74a78dc477592358870fb16d88, type: 3}
+  - {fileID: 21300000, guid: 3476c8453daea4245be75f122598b56c, type: 3}
+  - {fileID: 21300000, guid: 50dbe316e63134175b85faccb594569a, type: 3}
+  - {fileID: 21300000, guid: cd83ec26bb7d64cb18d30dafe227d5ff, type: 3}
+  - {fileID: 21300000, guid: 80ef1b66b8100436493faadd55707a63, type: 3}
+  - {fileID: 21300000, guid: 5cd68c17c8f85457cb1ebf5346881b5b, type: 3}
+  - {fileID: 21300000, guid: fd24bf67ee9af44e985c243af2077421, type: 3}
+  - {fileID: 21300000, guid: 00929338681ef414e894f1394896abb7, type: 3}
+  - {fileID: 21300000, guid: 3e13210923a614ae2af2e07ae5d97ab2, type: 3}
+  - {fileID: 21300000, guid: d5be3f7ae029c46be9d53287e7ead970, type: 3}
+  - {fileID: 21300000, guid: 99d1e18a561044335b15df7b4cc7eeb0, type: 3}
+  - {fileID: 21300000, guid: ef4deaabfc3c043d591ce5c431c93254, type: 3}
+  - {fileID: 21300000, guid: 8de8febb486704a988d097f52a15f362, type: 3}
+  - {fileID: 21300000, guid: 045ec5bc95fd749ec903a481b2b042fd, type: 3}
+  - {fileID: 21300000, guid: 1fdf8e6de6cb64ac08a5b0ae744d1d1b, type: 3}
+  - {fileID: 21300000, guid: 3e43fa1fa99674a60aaba885994cd471, type: 3}
+  - {fileID: 21300000, guid: 9f97764f098854db8b29caa5c94192b5, type: 3}
+  - {fileID: 21300000, guid: c744467f07e134e0c90336d3b3580202, type: 3}
+  - {fileID: 21300000, guid: 4d2a638f56ee64b5f92dfa28ee1e4276, type: 3}
+  m_PackedSpriteNamesToIndex:
+  - ico_star
+  - ico_energy
+  - ico_steps
+  - panel_cream
+  - ico_swap
+  - ico_rank
+  - ico_pause
+  - ico_checkin
+  - btn_rose
+  - ico_workshop
+  - btn_emerald
+  - btn_cocoa
+  - ico_ad_play
+  - btn_mint
+  - ico_undo
+  - ico_profile
+  - pill_hud
+  - ico_club
+  - ico_event
+  - ico_shuffle
+  - ico_quest
+  - ico_hook
+  - ico_crown
+  - card_slot
+  - btn_sky
+  - btn_gold
   m_RenderDataMap: {}
   m_Tag: Ui3DCore
   m_IsVariant: 0
