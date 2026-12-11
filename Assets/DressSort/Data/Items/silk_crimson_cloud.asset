@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b087983e010c9483cb7da0ebf73a9ba9, type: 3}
+  m_Name: silk_crimson_cloud
+  m_EditorClassIdentifier: 
+  id: silk_crimson_cloud
+  displayName: "\u7EA2\u4E91\u7EE3\u82B1\u88D9"
+  slot: 0
+  icon: {fileID: 0}
+  worn: {fileID: 0}
+  wornBack: {fileID: 0}
+  boardEligible: 1
+  accent: {r: 0.847059, g: 0.180392, b: 0.258824, a: 1}
+  unlockedFromStart: 0
+  layeredWithHair: 1

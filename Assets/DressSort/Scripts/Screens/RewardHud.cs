@@ -5,17 +5,15 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 领奖页预制：红幕、礼盒、光芒、名字牌和收下按钮。
-    /// 由「一裙又一裙/重建领奖预制」生成，在预制里改位置即可，RewardPanel 只播动画和填文案。
+    /// 过关领奖页 3D 休闲风 HUD：
+    /// 顶部暖金 3D 丝带标题 + 中央 3D 胜利礼盒与金芒舞台 + 底部三层高光泽 3D 果冻行动按钮（严格适配 720×1280 与 1170×2532 安全区）。
+    /// 保留所有公共字段与方法签名以 100% 兼容 RewardPanel / RewardPrefabBuilder / DressSortVerify。
     /// </summary>
     public class RewardHud : MonoBehaviour
     {
-        public const float PodiumY = 0.335f;
-        public const float GiftW = 340f;
+        public const float PodiumY = 0.355f;
+        public const float GiftW = 356f;
         public const float DressSize = 340f;
-
-        static readonly Color Wine = new Color(0.5f, 0.1f, 0.14f);
-        static readonly Color Amber = new Color(0.56f, 0.3f, 0.06f);
 
         public Image backdrop;
         public RectTransform stage;
@@ -38,6 +36,8 @@ namespace DressSort
         public Image popperRight;
         public Button tapButton;
 
+        RectTransform ribbonRoot;
+
         public static RewardHud Assemble(RectTransform parent, GameDatabase db)
         {
             var go = new GameObject("RewardScreen", typeof(RectTransform), typeof(RewardHud));
@@ -50,83 +50,164 @@ namespace DressSort
 
         void BuildChildren(GameDatabase db)
         {
+            // 1. 暖绒庆典幕布底图（低饱和暖桃玫瑰柔光，衬托前景 3D 金色礼盒与奖品）
             backdrop = UiKit.Icon(transform, "Backdrop", db != null ? db.rewardBg : null,
                 new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 1920f));
-            var bg = backdrop.rectTransform;
-            bg.anchorMin = Vector2.zero;
-            bg.anchorMax = Vector2.one;
-            bg.offsetMin = Vector2.zero;
-            bg.offsetMax = Vector2.zero;
+            Stretch(backdrop.rectTransform);
             backdrop.preserveAspect = false;
+            backdrop.color = db != null && db.rewardBg != null
+                ? new Color(1f, 0.96f, 0.94f, 1f)
+                : new Color32(0x3B, 0x1E, 0x29, 0xFF);
             backdrop.raycastTarget = true;
 
-            Image ribbon = UiKit.Icon(transform, "Ribbon", db != null ? db.rewardRibbon : null,
-                new Vector2(0.5f, 0.8f), Vector2.zero, new Vector2(780f, 232f));
-            Text title = UiKit.Label(ribbon.rectTransform, "Title", "整理完成", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 14f), new Vector2(600f, 110f), 66, Color.white);
-            title.fontStyle = FontStyle.Bold;
-            CraftView.AddRim(title, Wine, 3f);
+            // 暖奶油顶部微光晕，增强 3D 展示台氛围层次
+            Image veil = UiKit.Icon(transform, "WarmGlow", Ui3DKits.FallbackCircle,
+                new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(960f, 960f));
+            veil.color = new Color(1f, 0.92f, 0.78f, 0.18f);
+            veil.raycastTarget = false;
 
+            // 2. 顶部高光泽 3D 金丝带标题（居中避让微信右上胶囊）
+            ribbonRoot = UiKit.Rect(transform, "Ribbon", new Vector2(0.5f, 1f),
+                new Vector2(0f, -(ScreenFit.TopPad + 116f)), new Vector2(680f, 128f));
+
+            Image tailL = UiKit.Icon(ribbonRoot, "TailL", Ui3DKits.FallbackPill,
+                new Vector2(0.5f, 0.5f), new Vector2(-286f, -14f), new Vector2(120f, 64f));
+            tailL.color = new Color32(0xD6, 0x7E, 0x12, 0xFF);
+            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            tailL.raycastTarget = false;
+
+            Image tailR = UiKit.Icon(ribbonRoot, "TailR", Ui3DKits.FallbackPill,
+                new Vector2(0.5f, 0.5f), new Vector2(286f, -14f), new Vector2(120f, 64f));
+            tailR.color = tailL.color;
+            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            tailR.raycastTarget = false;
+
+            RectTransform ribFace = UiKit.Rect(ribbonRoot, "Face", new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(580f, 118f));
+            Image ribImg = ribFace.gameObject.AddComponent<Image>();
+            ribImg.raycastTarget = false;
+            Ui3DKits.ApplySprite(ribImg, Ui3DKits.Keys.BtnGold, new Vector2(580f, 118f),
+                db != null ? db.rewardRibbon : null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(ribImg, new Vector2(0f, -8f));
+
+            // 两侧 3D 耀金小星徽点缀
+            Sprite starSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoStar, false);
+            if (starSp != null)
+            {
+                Image starL = UiKit.Icon(ribFace, "StarL", starSp, new Vector2(0f, 0.5f),
+                    new Vector2(54f, 6f), new Vector2(58f, 58f));
+                starL.preserveAspect = true;
+                starL.raycastTarget = false;
+                starL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 14f);
+
+                Image starR = UiKit.Icon(ribFace, "StarR", starSp, new Vector2(1f, 0.5f),
+                    new Vector2(-54f, 6f), new Vector2(58f, 58f));
+                starR.preserveAspect = true;
+                starR.raycastTarget = false;
+                starR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -14f);
+            }
+
+            Text title = Ui3DKits.MakeText(ribFace, "Title", "整理完成", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f), new Vector2(440f, 88f), 50, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            Ui3DKits.AddSoftShadow(title, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
+
+            // 3. 中央 3D 礼盒与旋转金芒展示台
             stage = UiKit.Rect(transform, "Stage", new Vector2(0.5f, PodiumY), Vector2.zero, Vector2.zero);
             rays = UiKit.Icon(stage, "Rays", db != null ? db.rewardRays : null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 300f), new Vector2(980f, 980f));
+                new Vector2(0f, 290f), new Vector2(940f, 940f));
+            rays.raycastTarget = false;
 
             gift = UiKit.Rect(stage, "Gift", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            Sprite closedSprite = db != null ? db.rewardGiftClosed : null;
-            float k = closedSprite != null ? GiftW / closedSprite.rect.width : 1f;
-            Vector2 closedSize = SizeOf(closedSprite, k, new Vector2(GiftW, GiftW));
-            Vector2 baseSize = SizeOf(db != null ? db.rewardGiftBase : null, k, new Vector2(GiftW, GiftW));
-            Vector2 lidSize = SizeOf(db != null ? db.rewardGiftLid : null, k, new Vector2(GiftW, GiftW * 0.6f));
+            Sprite closedFallback = db != null ? db.rewardGiftClosed : null;
+            float k = closedFallback != null ? GiftW / closedFallback.rect.width : 1f;
+            Vector2 closedSize = new Vector2(GiftW, GiftW);
+            Vector2 baseSize = SizeOf(db != null ? db.rewardGiftBase : null, k, new Vector2(GiftW, GiftW * 0.72f));
+            Vector2 lidSize = SizeOf(db != null ? db.rewardGiftLid : null, k, new Vector2(GiftW, GiftW * 0.54f));
+
+            // 礼盒底座与投影
+            Image groundShadow = UiKit.Icon(gift, "GroundShadow", Ui3DKits.FallbackCircle,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(GiftW * 0.96f, 52f));
+            groundShadow.color = new Color(0.18f, 0.07f, 0.11f, 0.36f);
+            groundShadow.raycastTarget = false;
+
             boxBase = UiKit.Icon(gift, "Base", db != null ? db.rewardGiftBase : null, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, baseSize.y * 0.5f), baseSize);
+            boxBase.raycastTarget = false;
+
             dress = UiKit.Icon(gift, "Dress", null, new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(DressSize, DressSize));
+            dress.raycastTarget = false;
+
             blueprintIcon = UiKit.Icon(dress.transform, "BlueprintIcon", null, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 6f), new Vector2(170f, 170f));
-            closed = UiKit.Icon(gift, "Closed", closedSprite, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, closedSize.y * 0.5f), closedSize);
+            blueprintIcon.raycastTarget = false;
+
+            // 优先使用 Blender 棚拍 2.5D 3D 质感丝绒金冠胜利礼盒（Resources/Dress3D/Board25D/prop_victory_box.png）
+            closed = UiKit.Icon(gift, "Closed", closedFallback, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, closedSize.y * 0.48f), closedSize);
+            closed.preserveAspect = true;
+            closed.raycastTarget = false;
+            Ui3DKits.AddSoftShadow(closed, new Vector2(0f, -8f), Ui3DKits.CocoaShadow);
+            ArtPackLoader.BindPropUiSprite(closed, "prop_victory_box", closedFallback);
+
             lid = UiKit.Icon(gift, "Lid", db != null ? db.rewardGiftLid : null, new Vector2(0.5f, 0.5f),
                 Vector2.zero, lidSize);
+            lid.raycastTarget = false;
 
-            tapButton = UiKit.HitArea(stage, "Tap", new Vector2(0.5f, 0.5f), new Vector2(0f, 300f),
-                new Vector2(760f, 860f), () => { });
+            tapButton = UiKit.HitArea(stage, "Tap", new Vector2(0.5f, 0.5f), new Vector2(0f, 290f),
+                new Vector2(760f, 820f), () => { });
 
-            // 名字是纯文字，不铺底牌，免得挡住裙子。位置在横幅下沿和裙子之间。
-            Image plateImage = UiKit.Slice(transform, "Plate", null,
-                new Vector2(0.5f, 0.70f), Vector2.zero, new Vector2(920f, 108f), Color.white);
+            // 4. 奖励名字与提示铭牌（悬于丝带与展品之间，零遮挡 + 暖可可强描边）
+            Image plateImage = UiKit.Slice(transform, "Plate", Ui3DKits.FallbackPill,
+                new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(880f, 118f),
+                new Color(0.24f, 0.11f, 0.16f, 0.36f));
             plateImage.raycastTarget = false;
-            plateImage.enabled = false;
             plate = plateImage.rectTransform;
-            nameLabel = UiKit.Label(plate, "Name", "", new Vector2(0.5f, 0.5f), new Vector2(0f, 26f),
-                new Vector2(900f, 64f), 52, Color.white);
-            hintLabel = UiKit.Label(plate, "Hint", "", new Vector2(0.5f, 0.5f), new Vector2(0f, -28f),
-                new Vector2(900f, 40f), 30, new Color(1f, 0.96f, 0.88f));
+
+            nameLabel = Ui3DKits.MakeText(plate, "Name", "", new Vector2(0.5f, 0.5f), new Vector2(0f, 24f),
+                new Vector2(836f, 62f), 46, Color.white, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            hintLabel = Ui3DKits.MakeText(plate, "Hint", "", new Vector2(0.5f, 0.5f), new Vector2(0f, -28f),
+                new Vector2(836f, 42f), 28, Ui3DKits.CreamLight, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
             StyleCaption();
 
-            takeButton = MakeButton("收下并试穿", 0.128f, db, out takeLabel);
-            continueButton = MakeButton("继续下一关", 0.052f, db, out continueLabel);
+            // 5. 底部黄金拇指区高光泽 3D 果冻按钮（自动抬高避让 Home Indicator）
+            takeButton = MakeJellyAction("TakeButton", Ui3DKits.Keys.BtnRose, "收下并试穿",
+                out takeLabel, breathing: true);
+            continueButton = MakeJellyAction("ContinueButton", Ui3DKits.Keys.BtnMint, "继续下一关",
+                out continueLabel, breathing: false);
 
+            // 6. 礼花与彩带层
             fxLayer = UiKit.Stretch(transform, "Confetti");
             popperLeft = UiKit.Icon(transform, "PopperL", db != null ? db.rewardPopper : null,
-                new Vector2(0f, 0.27f), new Vector2(130f, 0f), new Vector2(210f, 212f));
+                new Vector2(0f, 0.29f), new Vector2(126f, 0f), new Vector2(198f, 200f));
+            popperLeft.raycastTarget = false;
             popperRight = UiKit.Icon(transform, "PopperR", db != null ? db.rewardPopper : null,
-                new Vector2(1f, 0.27f), new Vector2(-130f, 0f), new Vector2(210f, 212f));
+                new Vector2(1f, 0.29f), new Vector2(-126f, 0f), new Vector2(198f, 200f));
+            popperRight.raycastTarget = false;
             popperRight.transform.SetAsLastSibling();
             popperLeft.transform.SetAsLastSibling();
+
+            ApplyChrome(db);
         }
 
-        /// <summary>
-        /// 旧预制还是米色名牌。进页面时改成横幅下的纯文字，缺的继续按钮补上。
-        /// </summary>
+        /// <summary>按当前屏幕分辨率刷新安全区顶/底定位与 3D 按钮样式。</summary>
         public void ApplyChrome(GameDatabase db)
         {
+            if (ribbonRoot != null)
+                ribbonRoot.anchoredPosition = new Vector2(0f, -(ScreenFit.TopPad + 116f));
+
             StyleCaption();
-            PlaceButton(takeButton, 0.128f, db);
-            if (continueButton == null)
-                continueButton = MakeButton("继续下一关", 0.052f, db, out continueLabel);
-            else
-                PlaceButton(continueButton, 0.052f, db);
+
+            float bottomBase = Mathf.Max(26f, ScreenFit.BottomPad) + 64f;
+            PlaceBottomButton(continueButton, bottomBase, 560f, 100f);
+            PlaceBottomButton(takeButton, bottomBase + 116f, 560f, 104f);
         }
+
+        /// <summary>供 RewardPanel 定位可选的「看视频 材料翻倍」3D 翡翠按钮（永远在 takeButton 上方，零叠压）。</summary>
+        public float DoubleButtonBottomY => Mathf.Max(26f, ScreenFit.BottomPad) + 64f + 232f;
 
         public void Wire(UnityAction onTap, UnityAction onTake, UnityAction onContinue)
         {
@@ -139,74 +220,61 @@ namespace DressSort
         {
             if (plate != null)
             {
-                plate.anchorMin = new Vector2(0.5f, 0.70f);
-                plate.anchorMax = new Vector2(0.5f, 0.70f);
-                plate.anchoredPosition = Vector2.zero;
-                plate.sizeDelta = new Vector2(920f, 108f);
-                Image image = plate.GetComponent<Image>();
-                if (image != null)
-                {
-                    image.enabled = false;
-                    image.raycastTarget = false;
-                }
+                float topY = -(ScreenFit.TopPad + 252f);
+                plate.anchorMin = new Vector2(0.5f, 1f);
+                plate.anchorMax = new Vector2(0.5f, 1f);
+                plate.anchoredPosition = new Vector2(0f, topY);
+                plate.sizeDelta = new Vector2(880f, 118f);
             }
             if (hintLabel != null && plate != null && hintLabel.transform.parent != plate)
                 hintLabel.transform.SetParent(plate, false);
-            StyleLine(nameLabel, Color.white, 52, 32, new Vector2(0f, 26f), new Vector2(900f, 64f), 3f);
-            StyleLine(hintLabel, new Color(1f, 0.96f, 0.88f), 30, 22, new Vector2(0f, -28f), new Vector2(900f, 40f), 2f);
+
+            StyleLine(nameLabel, Color.white, 46, 30, new Vector2(0f, 24f), new Vector2(836f, 62f), 2.5f);
+            StyleLine(hintLabel, Ui3DKits.CreamLight, 28, Ui3DKits.MinFontSize, new Vector2(0f, -28f), new Vector2(836f, 42f), 2f);
         }
 
-        void StyleLine(Text label, Color color, int size, int min, Vector2 offset, Vector2 box, float rim)
+        static void StyleLine(Text label, Color color, int size, int min, Vector2 offset, Vector2 box, float rim)
         {
             if (label == null) return;
             label.color = color;
             label.fontSize = size;
-            label.fontStyle = FontStyle.Bold;
+            label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleCenter;
             label.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             label.rectTransform.anchoredPosition = offset;
             label.rectTransform.sizeDelta = box;
-            FitText(label, min, size);
-            Outline outline = label.GetComponent<Outline>();
-            if (outline == null)
-                outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = Wine;
+            FitText(label, Mathf.Max(Ui3DKits.MinFontSize, min), size);
+            Outline outline = label.GetComponent<Outline>() ?? label.gameObject.AddComponent<Outline>();
+            outline.effectColor = Ui3DKits.CocoaOutline;
             outline.effectDistance = new Vector2(rim, -rim);
         }
 
-        static void PlaceButton(Button button, float anchorY, GameDatabase db)
+        static void PlaceBottomButton(Button button, float bottomY, float width, float height)
         {
             if (button == null) return;
-            const float buttonH = 124f;
             var rect = (RectTransform)button.transform;
-            rect.anchorMin = new Vector2(0.5f, anchorY);
-            rect.anchorMax = new Vector2(0.5f, anchorY);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = new Vector2(580f, buttonH);
-            UiKit.FitPill(button.targetGraphic as Image, db != null ? db.rewardBtn : null, buttonH);
-            Text label = button.GetComponentInChildren<Text>();
-            if (label == null) return;
-            label.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-            label.rectTransform.sizeDelta = new Vector2(540f, 100f);
-            label.fontSize = 46;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 30;
-            label.resizeTextMaxSize = 46;
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, bottomY);
+            rect.sizeDelta = new Vector2(width, height);
         }
 
-        Button MakeButton(string caption, float anchorY, GameDatabase db, out Text label)
+        Button MakeJellyAction(string name, string spriteKey, string caption, out Text label, bool breathing)
         {
-            const float buttonH = 124f;
-            Button button = UiKit.Button(transform, caption, new Vector2(0.5f, anchorY), Vector2.zero,
-                new Vector2(580f, buttonH), db != null ? db.rewardBtn : null, Color.white, 46, () => { });
-            UiKit.FitPill(button.targetGraphic as Image, db != null ? db.rewardBtn : null, buttonH);
-            label = button.GetComponentInChildren<Text>();
-            label.fontStyle = FontStyle.Bold;
-            label.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-            FitText(label, 30, 46);
-            CraftView.AddRim(label, Amber, 3f);
-            return button;
+            Button btn = Ui3DKits.MakeJellyButton(transform, name, spriteKey, caption,
+                new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(560f, 102f),
+                Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f);
+            Ui3DKits.AddSoftShadow(btn.targetGraphic, new Vector2(0f, -6f));
+            label = btn.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                FitText(label, Ui3DKits.T3, Ui3DKits.T1);
+                Ui3DKits.AddSoftShadow(label, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
+            }
+            if (breathing)
+                btn.gameObject.AddComponent<Ui3DBreathe>();
+            return btn;
         }
 
         static Vector2 SizeOf(Sprite sprite, float k, Vector2 fallback) =>
@@ -217,7 +285,7 @@ namespace DressSort
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = min;
+            label.resizeTextMinSize = Mathf.Max(Ui3DKits.MinFontSize, min);
             label.resizeTextMaxSize = max;
         }
 

@@ -247,10 +247,13 @@ namespace DressSort
                 root = hud.boardRoot;
         }
 
+        int bindSerial;
+
         public void Bind(SortBoard board, IReadOnlyList<ItemDef> palette, ItemDef mystery,
             Sprite solvedMark = null)
         {
             Active = this;
+            int myBind = ++bindSerial;
             CancelDragIfActive();
             ClearDebugFx();
             this.board = board;
@@ -270,6 +273,68 @@ namespace DressSort
             combo = 0;
             BuildLanes();
             Refresh();
+
+            // 预热本关可能出现的 Wave-2 ArtCdn 2.5D 烘焙裙包（微信端冷启动异步拉齐后静默无损刷新）
+            if (palette != null && palette.Count > 0)
+            {
+                List<string> cdnIds = null;
+                for (int i = 0; i < palette.Count; i++)
+                {
+                    ItemDef item = palette[i];
+                    if (item == null || string.IsNullOrEmpty(item.id)) continue;
+                    if (!WardrobeStyleCatalog.IsResourcesBoard25D(item.id)
+                        && ArtPackLoader.TryGetBoard25DSpriteCached(item.id) == null)
+                    {
+                        if (cdnIds == null) cdnIds = new List<string>(palette.Count);
+                        cdnIds.Add(item.id);
+                    }
+                }
+                if (cdnIds != null && cdnIds.Count > 0)
+                {
+                    ArtPackLoader.PrewarmBoard25DForItems(cdnIds, () =>
+                    {
+                        if (this == null || myBind != bindSerial || this.board == null) return;
+                        RefreshWave2SpritesInPlace();
+                    });
+                }
+            }
+        }
+
+        void RefreshWave2SpritesInPlace()
+        {
+            if (board == null || palette == null) return;
+            for (int c = 0; c < laneItems.Count && c < board.ColumnCount; c++)
+            {
+                List<Image> views = laneItems[c];
+                IReadOnlyList<int> col = board.Column(c);
+                for (int r = 0; r < views.Count && r < col.Count; r++)
+                {
+                    Image v = views[r];
+                    if (v == null || v.name == "Parcel") continue;
+                    Sprite sp = SpriteFor(col[r]);
+                    if (sp != null) { v.sprite = sp; v.color = Color.white; }
+                }
+            }
+            if (heldItem != null && board.Held != SortBoard.Empty)
+            {
+                Sprite sp = SpriteFor(board.Held);
+                if (sp != null) { heldItem.sprite = sp; heldItem.color = Color.white; }
+            }
+            if (hookItem != null && board.Hook != SortBoard.Empty)
+            {
+                Sprite sp = SpriteFor(board.Hook);
+                if (sp != null) { hookItem.sprite = sp; hookItem.color = Color.white; }
+            }
+            for (int c = 0; c < bubbles.Count && c < board.ColumnCount; c++)
+            {
+                if (bubbles[c] == null) continue;
+                int target = board.TargetOf(c);
+                if (target < 0) continue;
+                Transform iconT = bubbles[c].transform.Find("Icon");
+                Image icon = iconT != null ? iconT.GetComponent<Image>() : null;
+                Sprite sp = SpriteFor(target);
+                if (icon != null && sp != null) { icon.sprite = sp; icon.color = Color.white; }
+            }
         }
 
         /// <summary>挂杆下面到手里那件上沿之间，留给一整列的高度。</summary>
@@ -492,10 +557,13 @@ namespace DressSort
                 new Vector2(size, size));
             bubble.preserveAspect = true;
             bubble.raycastTarget = false;
-            Image icon = UiKit.Icon(bubble.transform, "Icon", SpriteFor(type), new Vector2(0.5f, 0.5f),
+            Sprite targetSp = SpriteFor(type);
+            Image icon = UiKit.Icon(bubble.transform, "Icon", targetSp, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, size * 0.085f), new Vector2(size * 0.62f, size * 0.62f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
+            if (targetSp == null && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
+                ArtPackLoader.BindBoard25DSprite(icon, palette[type].id, palette[type].icon);
             bubbles.Add(bubble);
         }
 
@@ -877,10 +945,16 @@ namespace DressSort
 
         Image SpawnItem(Transform parent, int type, float size)
         {
-            var image = UiKit.Icon(parent, "Item", SpriteFor(type), new Vector2(0.5f, 1f),
+            Sprite sp = SpriteFor(type);
+            var image = UiKit.Icon(parent, "Item", sp, new Vector2(0.5f, 1f),
                 Vector2.zero, new Vector2(size, size));
             image.preserveAspect = true;
             image.raycastTarget = false;
+            if (sp == null && board != null && type != board.MysteryIndex
+                && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
+            {
+                ArtPackLoader.BindBoard25DSprite(image, palette[type].id, palette[type].icon);
+            }
             return image;
         }
 

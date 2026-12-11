@@ -1,0 +1,1146 @@
+{
+  "summary": {
+    "totalDresses": 120,
+    "newDresses": 54,
+    "boardEligibleTotal": 96,
+    "board25dExistingResources": 22,
+    "board25dWave2ArtCdn": 74,
+    "totalHairs": 84,
+    "newHairs": 54,
+    "totalWings": 24,
+    "newWings": 11,
+    "totalQuests": 30,
+    "totalChapters": 10
+  },
+  "board25dWave2Dresses": [
+    {
+      "itemId": "apple_denim",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#6B8FC7",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/apple_denim.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/apple_denim.png"
+    },
+    {
+      "itemId": "hawthorn_jumper",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#C43838",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/hawthorn_jumper.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/hawthorn_jumper.png"
+    },
+    {
+      "itemId": "mint_apron",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#8FD1B5",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/mint_apron.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/mint_apron.png"
+    },
+    {
+      "itemId": "tennis_dress",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#3D8C4A",
+      "pattern": "stripe",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_dress.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_dress.png"
+    },
+    {
+      "itemId": "camellia",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#D1303B",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/camellia.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/camellia.png"
+    },
+    {
+      "itemId": "festival_lantern",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#E04030",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/festival_lantern.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/festival_lantern.png"
+    },
+    {
+      "itemId": "festival_matcha",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#8ABF70",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/festival_matcha.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/festival_matcha.png"
+    },
+    {
+      "itemId": "ruby_heart",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#D12940",
+      "pattern": "heart",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/ruby_heart.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/ruby_heart.png"
+    },
+    {
+      "itemId": "sakura_bloom",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#F0A1B8",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/sakura_bloom.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/sakura_bloom.png"
+    },
+    {
+      "itemId": "peach_dance",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#F0B0C4",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/peach_dance.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/peach_dance.png"
+    },
+    {
+      "itemId": "sapphire_star",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#3059BF",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/sapphire_star.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/sapphire_star.png"
+    },
+    {
+      "itemId": "wisteria_jewel",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#A170D1",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/wisteria_jewel.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/wisteria_jewel.png"
+    },
+    {
+      "itemId": "night_gown",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#1A2B78",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/night_gown.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/night_gown.png"
+    },
+    {
+      "itemId": "ivory_pearl",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#F5E6C7",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/ivory_pearl.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/ivory_pearl.png"
+    },
+    {
+      "itemId": "glacier_gold",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#7DC7E8",
+      "pattern": "lace",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/glacier_gold.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/glacier_gold.png"
+    },
+    {
+      "itemId": "snow_coat",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#F5F2ED",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/snow_coat.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/snow_coat.png"
+    },
+    {
+      "itemId": "camel_cape",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#C4A178",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/camel_cape.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/camel_cape.png"
+    },
+    {
+      "itemId": "maple_coat",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#8A4F29",
+      "pattern": "plaid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/maple_coat.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/maple_coat.png"
+    },
+    {
+      "itemId": "pine_velvet",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#1F6B45",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pine_velvet.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pine_velvet.png"
+    },
+    {
+      "itemId": "sunflower",
+      "silhouette": "lemon_puff",
+      "hexColor": "#F0BF30",
+      "pattern": "solid",
+      "isNew": false,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/sunflower.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/sunflower.png"
+    },
+    {
+      "itemId": "lolita_cream_berry",
+      "displayName": "奶油莓果裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#F48CA8",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_cream_berry.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_cream_berry.png"
+    },
+    {
+      "itemId": "lolita_mint_lace",
+      "displayName": "薄荷蕾丝裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#6FD2BA",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_mint_lace.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_mint_lace.png"
+    },
+    {
+      "itemId": "lolita_sky_bow",
+      "displayName": "天空蝴蝶裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#72B8EE",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_sky_bow.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_sky_bow.png"
+    },
+    {
+      "itemId": "lolita_grape_velvet",
+      "displayName": "葡萄丝绒裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#8B5CC4",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_grape_velvet.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_grape_velvet.png"
+    },
+    {
+      "itemId": "lolita_honey_cake",
+      "displayName": "蜂蜜蛋糕裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#F5B84B",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_honey_cake.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_honey_cake.png"
+    },
+    {
+      "itemId": "lolita_cocoa_ribbon",
+      "displayName": "焦糖丝带裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#8E5A42",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_cocoa_ribbon.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_cocoa_ribbon.png"
+    },
+    {
+      "itemId": "lolita_cherry_heart",
+      "displayName": "樱桃甜心裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#DC3858",
+      "pattern": "heart",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_cherry_heart.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_cherry_heart.png"
+    },
+    {
+      "itemId": "lolita_moon_pearl",
+      "displayName": "月光珍珠裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#E8E2F4",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_moon_pearl.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_moon_pearl.png"
+    },
+    {
+      "itemId": "lolita_ink_rose",
+      "displayName": "墨夜玫瑰裙",
+      "silhouette": "dress_lolita_bell",
+      "hexColor": "#2C2638",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/lolita_ink_rose.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/lolita_ink_rose.png"
+    },
+    {
+      "itemId": "pinafore_sky_denim",
+      "displayName": "蓝空牛仔裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#5D92CC",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_sky_denim.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_sky_denim.png"
+    },
+    {
+      "itemId": "pinafore_berry_check",
+      "displayName": "草莓格纹裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#E86484",
+      "pattern": "gingham",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_berry_check.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_berry_check.png"
+    },
+    {
+      "itemId": "pinafore_lemon_sun",
+      "displayName": "柠檬阳光裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#F4D04E",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_lemon_sun.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_lemon_sun.png"
+    },
+    {
+      "itemId": "pinafore_cocoa_latte",
+      "displayName": "可可拿铁裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#9C6D4E",
+      "pattern": "plaid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_cocoa_latte.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_cocoa_latte.png"
+    },
+    {
+      "itemId": "pinafore_lilac_cat",
+      "displayName": "紫藤猫猫裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#B490E2",
+      "pattern": "polka",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_lilac_cat.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_lilac_cat.png"
+    },
+    {
+      "itemId": "pinafore_coral_peach",
+      "displayName": "珊瑚蜜桃裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#F6866E",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_coral_peach.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_coral_peach.png"
+    },
+    {
+      "itemId": "pinafore_pine_plaid",
+      "displayName": "松绿格纹裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#3B7E5A",
+      "pattern": "plaid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_pine_plaid.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_pine_plaid.png"
+    },
+    {
+      "itemId": "pinafore_navy_school",
+      "displayName": "藏蓝校园裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#2B447E",
+      "pattern": "plaid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_navy_school.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_navy_school.png"
+    },
+    {
+      "itemId": "pinafore_rose_milk",
+      "displayName": "玫瑰奶糖裙",
+      "silhouette": "dress_pinafore_jumper",
+      "hexColor": "#F4A4BA",
+      "pattern": "gingham",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/pinafore_rose_milk.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/pinafore_rose_milk.png"
+    },
+    {
+      "itemId": "tennis_mint_soda",
+      "displayName": "薄荷汽水裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#58CCA8",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_mint_soda.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_mint_soda.png"
+    },
+    {
+      "itemId": "tennis_sakura_pink",
+      "displayName": "樱粉网球裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#F58CAE",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_sakura_pink.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_sakura_pink.png"
+    },
+    {
+      "itemId": "tennis_lemon_spark",
+      "displayName": "柠黄活力裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#F4CC42",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_lemon_spark.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_lemon_spark.png"
+    },
+    {
+      "itemId": "tennis_sky_breeze",
+      "displayName": "海浪天空裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#5EAEE8",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_sky_breeze.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_sky_breeze.png"
+    },
+    {
+      "itemId": "tennis_grape_pop",
+      "displayName": "葡萄气泡裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#9A6EE0",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_grape_pop.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_grape_pop.png"
+    },
+    {
+      "itemId": "tennis_coral_flame",
+      "displayName": "珊瑚红阳裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#F26A56",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_coral_flame.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_coral_flame.png"
+    },
+    {
+      "itemId": "tennis_cream_pearl",
+      "displayName": "奶油象牙裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#F4ECD8",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_cream_pearl.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_cream_pearl.png"
+    },
+    {
+      "itemId": "tennis_navy_star",
+      "displayName": "海军星光裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#264488",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_navy_star.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_navy_star.png"
+    },
+    {
+      "itemId": "tennis_matcha_leaf",
+      "displayName": "抹茶新叶裙",
+      "silhouette": "dress_tennis_pleat",
+      "hexColor": "#72AE58",
+      "pattern": "stripe",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/tennis_matcha_leaf.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/tennis_matcha_leaf.png"
+    },
+    {
+      "itemId": "gown_sakura_ball",
+      "displayName": "樱花舞会裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#F698B8",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_sakura_ball.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_sakura_ball.png"
+    },
+    {
+      "itemId": "gown_glacier_queen",
+      "displayName": "冰雪星光裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#7AC4F2",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_glacier_queen.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_glacier_queen.png"
+    },
+    {
+      "itemId": "gown_wisteria_dream",
+      "displayName": "紫藤花舞裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#AA82E6",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_wisteria_dream.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_wisteria_dream.png"
+    },
+    {
+      "itemId": "gown_sun_amber",
+      "displayName": "琥珀金阳裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#F2B644",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_sun_amber.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_sun_amber.png"
+    },
+    {
+      "itemId": "gown_emerald_sea",
+      "displayName": "海波绿珠裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#38A896",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_emerald_sea.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_emerald_sea.png"
+    },
+    {
+      "itemId": "gown_ruby_star",
+      "displayName": "红珠星芒裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#C82848",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_ruby_star.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_ruby_star.png"
+    },
+    {
+      "itemId": "gown_ivory_angel",
+      "displayName": "象牙云丝裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#F8F2E4",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_ivory_angel.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_ivory_angel.png"
+    },
+    {
+      "itemId": "gown_midnight_gold",
+      "displayName": "星夜金丝裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#232C5C",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_midnight_gold.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_midnight_gold.png"
+    },
+    {
+      "itemId": "gown_peach_blossom",
+      "displayName": "蜜桃花瓣裙",
+      "silhouette": "dress_princess_gown",
+      "hexColor": "#F8A086",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/gown_peach_blossom.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/gown_peach_blossom.png"
+    },
+    {
+      "itemId": "cape_berry_velvet",
+      "displayName": "莓红绒披裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#C83656",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_berry_velvet.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_berry_velvet.png"
+    },
+    {
+      "itemId": "cape_cream_snow",
+      "displayName": "白雪奶绒裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#F2EDE8",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_cream_snow.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_cream_snow.png"
+    },
+    {
+      "itemId": "cape_cocoa_maple",
+      "displayName": "焦糖枫叶裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#94543A",
+      "pattern": "plaid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_cocoa_maple.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_cocoa_maple.png"
+    },
+    {
+      "itemId": "cape_ice_blue",
+      "displayName": "冰蓝雪绒裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#78B8E6",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_ice_blue.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_ice_blue.png"
+    },
+    {
+      "itemId": "cape_pine_forest",
+      "displayName": "松绿绒披裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#2E6A4C",
+      "pattern": "plaid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_pine_forest.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_pine_forest.png"
+    },
+    {
+      "itemId": "cape_plum_night",
+      "displayName": "李紫星绒裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#6A3E86",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_plum_night.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_plum_night.png"
+    },
+    {
+      "itemId": "cape_honey_camel",
+      "displayName": "蜂蜜驼绒裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#D69C56",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_honey_camel.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_honey_camel.png"
+    },
+    {
+      "itemId": "cape_sakura_fluff",
+      "displayName": "樱粉甜绒裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#F4A2BC",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_sakura_fluff.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_sakura_fluff.png"
+    },
+    {
+      "itemId": "cape_ink_gold",
+      "displayName": "墨黑金边裙",
+      "silhouette": "dress_winter_cape",
+      "hexColor": "#282836",
+      "pattern": "solid",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/cape_ink_gold.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/cape_ink_gold.png"
+    },
+    {
+      "itemId": "silk_crimson_cloud",
+      "displayName": "红云绣花裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#D82E42",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_crimson_cloud.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_crimson_cloud.png"
+    },
+    {
+      "itemId": "silk_jade_lotus",
+      "displayName": "荷绿丝绣裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#4EB496",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_jade_lotus.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_jade_lotus.png"
+    },
+    {
+      "itemId": "silk_gold_lantern",
+      "displayName": "金灯绣花裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#EEB43A",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_gold_lantern.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_gold_lantern.png"
+    },
+    {
+      "itemId": "silk_porcelain_blue",
+      "displayName": "蓝花丝绣裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#3C76C2",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_porcelain_blue.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_porcelain_blue.png"
+    },
+    {
+      "itemId": "silk_sakura_fan",
+      "displayName": "樱瓣丝绒裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#F28EB0",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_sakura_fan.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_sakura_fan.png"
+    },
+    {
+      "itemId": "silk_wisteria_mist",
+      "displayName": "紫藤雾花裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#9B74D4",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_wisteria_mist.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_wisteria_mist.png"
+    },
+    {
+      "itemId": "silk_ivory_pearl",
+      "displayName": "月白珠绣裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#F4EFE4",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_ivory_pearl.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_ivory_pearl.png"
+    },
+    {
+      "itemId": "silk_ink_gold",
+      "displayName": "墨黑金绣裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#242232",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_ink_gold.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_ink_gold.png"
+    },
+    {
+      "itemId": "silk_coral_peach",
+      "displayName": "珊瑚花绣裙",
+      "silhouette": "dress_cheongsam_silk",
+      "hexColor": "#F06E62",
+      "pattern": "lace",
+      "isNew": true,
+      "board25dPath": "Assets/DressSort/ArtCdn/Board25D/silk_coral_peach.png",
+      "iconPath": "Assets/DressSort/ArtCdn/Icons/silk_coral_peach.png"
+    }
+  ],
+  "hairBeads": [
+    {
+      "index": 0,
+      "id": "apricot",
+      "displayName": "蜜杏",
+      "swatchHex": "#F4B888",
+      "shadowHex": "#CA865A"
+    },
+    {
+      "index": 1,
+      "id": "milktea",
+      "displayName": "奶茶",
+      "swatchHex": "#CCA27E",
+      "shadowHex": "#9E7454"
+    },
+    {
+      "index": 2,
+      "id": "sakura",
+      "displayName": "樱粉",
+      "swatchHex": "#F49CB8",
+      "shadowHex": "#D06A8E"
+    },
+    {
+      "index": 3,
+      "id": "starblue",
+      "displayName": "星蓝",
+      "swatchHex": "#6EA8DE",
+      "shadowHex": "#467CB8"
+    },
+    {
+      "index": 4,
+      "id": "wisteria",
+      "displayName": "紫藤",
+      "swatchHex": "#C0A2E8",
+      "shadowHex": "#9272C4"
+    },
+    {
+      "index": 5,
+      "id": "mint",
+      "displayName": "薄荷",
+      "swatchHex": "#6EC4B4",
+      "shadowHex": "#46988E"
+    },
+    {
+      "index": 6,
+      "id": "cocoa",
+      "displayName": "墨黑",
+      "swatchHex": "#484458",
+      "shadowHex": "#2B283A"
+    }
+  ],
+  "hairGroups": [
+    {
+      "index": 0,
+      "headModelId": "hair_apricot",
+      "displayName": "甜美侧尾",
+      "isArtCdn": false,
+      "packId": null,
+      "iconPath": null,
+      "variantIds": [
+        "hair_apricot",
+        "hair_milktea",
+        "hair_pink",
+        "hair_denim",
+        "hair_wisteria",
+        "hair_coral",
+        "hair_caramel"
+      ]
+    },
+    {
+      "index": 1,
+      "headModelId": "hair_milktea_long",
+      "displayName": "波浪双结",
+      "isArtCdn": false,
+      "packId": null,
+      "iconPath": null,
+      "variantIds": [
+        "hair_honey_cascade",
+        "hair_milktea_long",
+        "hair_coral_wings",
+        "hair_ice_wave",
+        "hair_grape_gloss",
+        "hair_mint_hook",
+        "hair_navy_curl"
+      ]
+    },
+    {
+      "index": 2,
+      "headModelId": "head_twin_tails",
+      "displayName": "甜心双尾",
+      "isArtCdn": true,
+      "packId": "head_twin_tails",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_twin_tails/head_twin_tails_icon.png",
+      "variantIds": [
+        "hair_cream_twins",
+        "hair_cafe_tails",
+        "hair_twintails_sakura",
+        "hair_twintails_blue",
+        "hair_twintails_lilac",
+        "hair_twintails_mint",
+        "hair_twintails_ink"
+      ]
+    },
+    {
+      "index": 3,
+      "headModelId": "head_double_buns",
+      "displayName": "活力双丸",
+      "isArtCdn": true,
+      "packId": "head_double_buns",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_double_buns/head_double_buns_icon.png",
+      "variantIds": [
+        "hair_peach_bun",
+        "hair_buns_milktea",
+        "hair_buns_sakura",
+        "hair_buns_blue",
+        "hair_buns_lilac",
+        "hair_buns_mint",
+        "hair_buns_ink"
+      ]
+    },
+    {
+      "index": 4,
+      "headModelId": "head_french_bob",
+      "displayName": "法式短发",
+      "isArtCdn": true,
+      "packId": "head_french_bob",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_french_bob/head_french_bob_icon.png",
+      "variantIds": [
+        "hair_bob_apricot",
+        "hair_bob_milktea",
+        "hair_bob_sakura",
+        "hair_sea_bob",
+        "hair_bob_lilac",
+        "hair_bob_mint",
+        "hair_bob_ink"
+      ]
+    },
+    {
+      "index": 5,
+      "headModelId": "head_maple_beret",
+      "displayName": "枫叶贝雷",
+      "isArtCdn": true,
+      "packId": "head_maple_beret",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_maple_beret/head_maple_beret_icon.png",
+      "variantIds": [
+        "hair_beret_apricot",
+        "hair_maple_beret",
+        "hair_beret_sakura",
+        "hair_beret_blue",
+        "hair_beret_lilac",
+        "hair_beret_mint",
+        "hair_beret_ink"
+      ]
+    },
+    {
+      "index": 6,
+      "headModelId": "head_princess_bow",
+      "displayName": "甜结长发",
+      "isArtCdn": true,
+      "packId": "head_princess_bow",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_princess_bow/head_princess_bow_icon.png",
+      "variantIds": [
+        "hair_pbow_apricot",
+        "hair_pbow_milktea",
+        "hair_sakura_bow",
+        "hair_glacier",
+        "hair_pbow_lilac",
+        "hair_pbow_mint",
+        "hair_pbow_ink"
+      ]
+    },
+    {
+      "index": 7,
+      "headModelId": "head_high_pony",
+      "displayName": "高马尾",
+      "isArtCdn": true,
+      "packId": "head_high_pony",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_high_pony/head_high_pony_icon.png",
+      "variantIds": [
+        "hair_tennis_pony",
+        "hair_pony_milktea",
+        "hair_pony_sakura",
+        "hair_pony_blue",
+        "hair_pony_lilac",
+        "hair_pony_mint",
+        "hair_pony_ink"
+      ]
+    },
+    {
+      "index": 8,
+      "headModelId": "head_flower_crown",
+      "displayName": "花环卷发",
+      "isArtCdn": true,
+      "packId": "head_flower_crown",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_flower_crown/head_flower_crown_icon.png",
+      "variantIds": [
+        "hair_flower_apricot",
+        "hair_flower_milktea",
+        "hair_sakura",
+        "hair_flower_blue",
+        "hair_flower_lilac",
+        "hair_matcha",
+        "hair_flower_ink"
+      ]
+    },
+    {
+      "index": 9,
+      "headModelId": "head_twin_braids",
+      "displayName": "甜美双辫",
+      "isArtCdn": true,
+      "packId": "head_twin_braids",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_twin_braids/head_twin_braids_icon.png",
+      "variantIds": [
+        "hair_baguette",
+        "hair_braids_milktea",
+        "hair_braids_sakura",
+        "hair_braids_blue",
+        "hair_lilac_streak",
+        "hair_braids_mint",
+        "hair_braids_ink"
+      ]
+    },
+    {
+      "index": 10,
+      "headModelId": "head_oriental_buns",
+      "displayName": "香鬓双丸",
+      "isArtCdn": true,
+      "packId": "head_oriental_buns",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_oriental_buns/head_oriental_buns_icon.png",
+      "variantIds": [
+        "hair_oriental_apricot",
+        "hair_oriental_milktea",
+        "hair_berry",
+        "hair_oriental_blue",
+        "hair_oriental_lilac",
+        "hair_oriental_mint",
+        "hair_ink"
+      ]
+    },
+    {
+      "index": 11,
+      "headModelId": "head_royal_crown",
+      "displayName": "金冠长卷",
+      "isArtCdn": true,
+      "packId": "head_royal_crown",
+      "iconPath": "Assets/DressSort/ArtCdn/Heads/head_royal_crown/head_royal_crown_icon.png",
+      "variantIds": [
+        "hair_crown_apricot",
+        "hair_tea_crown",
+        "hair_crown_sakura",
+        "hair_crown_blue",
+        "hair_jewel",
+        "hair_crown_mint",
+        "hair_crown_ink"
+      ]
+    }
+  ],
+  "newWings": [
+    {
+      "itemId": "wing_angel_gold",
+      "displayName": "金阳天使翼",
+      "wingModelId": "wing_angel_feather",
+      "hexColor": "#F4CF74",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_angel_feather/wing_angel_feather_icon.png"
+    },
+    {
+      "itemId": "wing_crystal_amethyst",
+      "displayName": "紫璃蝶翼",
+      "wingModelId": "wing_crystal_fairy",
+      "hexColor": "#B488E8",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_crystal_fairy/wing_crystal_fairy_icon.png"
+    },
+    {
+      "itemId": "wing_lolita_rose",
+      "displayName": "玫瑰蝴蝶结",
+      "wingModelId": "wing_lolita_bow",
+      "hexColor": "#F2789C",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_lolita_bow/wing_lolita_bow_icon.png"
+    },
+    {
+      "itemId": "wing_plush_honey",
+      "displayName": "蜂蜜猫背囊",
+      "wingModelId": "wing_plush_bear",
+      "hexColor": "#E2A86E",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_plush_bear/wing_plush_bear_icon.png"
+    },
+    {
+      "itemId": "wing_plush_berry",
+      "displayName": "草莓猫背囊",
+      "wingModelId": "wing_plush_bear",
+      "hexColor": "#F298B2",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_plush_bear/wing_plush_bear_icon.png"
+    },
+    {
+      "itemId": "wing_star_aurora",
+      "displayName": "彩星光环",
+      "wingModelId": "wing_star_halo",
+      "hexColor": "#9CE0F4",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_star_halo/wing_star_halo_icon.png"
+    },
+    {
+      "itemId": "wing_sakura_peach",
+      "displayName": "蜜桃花瓣翼",
+      "wingModelId": "wing_sakura_petal",
+      "hexColor": "#F8A896",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_sakura_petal/wing_sakura_petal_icon.png"
+    },
+    {
+      "itemId": "wing_ice_crystal",
+      "displayName": "冰璃雪花翼",
+      "wingModelId": "wing_ice_snowflake",
+      "hexColor": "#9CD6F8",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_ice_snowflake/wing_ice_snowflake_icon.png"
+    },
+    {
+      "itemId": "wing_butterfly_amber",
+      "displayName": "琥珀蝶披",
+      "wingModelId": "wing_butterfly_cape",
+      "hexColor": "#EEB04A",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_butterfly_cape/wing_butterfly_cape_icon.png"
+    },
+    {
+      "itemId": "wing_cloud_cotton",
+      "displayName": "彩云糖果翼",
+      "wingModelId": "wing_cloud_rainbow",
+      "hexColor": "#F4C4E4",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_cloud_rainbow/wing_cloud_rainbow_icon.png"
+    },
+    {
+      "itemId": "wing_silk_crimson",
+      "displayName": "红金丝带",
+      "wingModelId": "wing_silk_ribbons",
+      "hexColor": "#E2445C",
+      "packId": "wings_wave2",
+      "iconPath": "Assets/DressSort/ArtCdn/Wings/wing_silk_ribbons/wing_silk_ribbons_icon.png"
+    }
+  ],
+  "chapters": [
+    {
+      "chapter": 1,
+      "name": "甜心精品店",
+      "boardThemeIndex": 0,
+      "landmarkPropId": "prop_lucky_cat"
+    },
+    {
+      "chapter": 2,
+      "name": "海滩贝饰店",
+      "boardThemeIndex": 1,
+      "landmarkPropId": "prop_ch2_shell_lamp"
+    },
+    {
+      "chapter": 3,
+      "name": "樱花小花园",
+      "boardThemeIndex": 2,
+      "landmarkPropId": "prop_ch3_sakura_bonsai"
+    },
+    {
+      "chapter": 4,
+      "name": "糖果奶茶店",
+      "boardThemeIndex": 0,
+      "landmarkPropId": "prop_washer_candy"
+    },
+    {
+      "chapter": 5,
+      "name": "校园精品坊",
+      "boardThemeIndex": 4,
+      "landmarkPropId": "prop_ch5_book_stack"
+    },
+    {
+      "chapter": 6,
+      "name": "星月玻璃室",
+      "boardThemeIndex": 3,
+      "landmarkPropId": "prop_ch6_star_globe"
+    },
+    {
+      "chapter": 7,
+      "name": "枫叶绒衣坊",
+      "boardThemeIndex": 4,
+      "landmarkPropId": "prop_dress_mannequin"
+    },
+    {
+      "chapter": 8,
+      "name": "花灯绣衣坊",
+      "boardThemeIndex": 3,
+      "landmarkPropId": "prop_ch8_silk_lantern"
+    },
+    {
+      "chapter": 9,
+      "name": "冰雪云台秀",
+      "boardThemeIndex": 5,
+      "landmarkPropId": "prop_gold_trophy"
+    },
+    {
+      "chapter": 10,
+      "name": "金冠星光台",
+      "boardThemeIndex": 3,
+      "landmarkPropId": "prop_ch10_royal_crown_pillow"
+    }
+  ]
+}

@@ -149,7 +149,7 @@ Shader "DressSort/ComicToon3D"
                     fixed4 hairShdCol = UNITY_ACCESS_INSTANCED_PROP(Props, _HairShadowColor);
                     hairMask = saturate(tex.a * hairRecolorW);
                     float hLum = dot(baseCol, float3(0.299, 0.587, 0.114));
-                    float rel = clamp(hLum / max(hairBaseLuma, 0.35), 0.42, 1.25);
+                    float rel = clamp(hLum / max(hairBaseLuma, 0.20), 0.42, 1.25);
                     float3 dyed = lerp(hairShdCol.rgb, hairDyeCol.rgb, smoothstep(0.60, 1.04, rel));
                     float hi = smoothstep(1.03, 1.22, rel) * 0.12;
                     dyed = saturate(dyed * (0.90 + 0.12 * saturate(rel)) + hi);

@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 去游戏圈发一条帖子，回来领今天抽好的两格奖励，每天一次。转发可以换一次。
-    /// 「去游戏圈」上盖着微信原生的透明按钮，点它直接进游戏圈；切回来时重查发帖数。
+    /// Phase 1 3D 休闲游戏圈弹窗：
+    /// 暖瓷奶油 3D 面板 + 天蓝折耳丝带 + 3D 立体双格礼盘 + 高光泽转发刷新/前往游戏圈/领取大钮。
+    /// 完整保留微信原生透明游戏圈按钮叠加与发帖轮询逻辑。
     /// </summary>
     public class ClubPopup : PopupView
     {
@@ -21,23 +22,80 @@ namespace DressSort
         public Sprite claimReady;
         public Sprite claimDone;
 
+        RectTransform rewardCard;
+        Button refreshButton;
         string block;
         int posts = -1;
         bool asking;
         bool shareBusy;
         Coroutine poll;
         Coroutine shareWatch;
-        Button refreshButton;
+
+        protected override bool BuildUi3D()
+        {
+            var size = new Vector2(880f, 1020f);
+            RectTransform b = BuildShell("游戏圈", size, Ui3DKits.Keys.BtnSky);
+            float top = size.y * 0.5f;
+
+            Image hero = UiKit.Icon(b, "HeroClub", Ui3DKits.GetSprite(Ui3DKits.Keys.IcoClub, false),
+                new Vector2(0.5f, 0.5f), new Vector2(-318f, top - 16f), new Vector2(114f, 114f));
+            hero.preserveAspect = true;
+            hero.raycastTarget = false;
+            Ui3DKits.AddSoftShadow(hero, new Vector2(0f, -4f));
+
+            Ui3DKits.MakeText(b, "Sub", "每天发一条帖子，领取今天的奖励", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, top - 122f), new Vector2(740f, 46f), Ui3DKits.T3, Ui3DKits.CocoaSoft);
+
+            // 今日双格礼盘卡片
+            Image card = Ui3DKits.MakeCreamCard(b, "RewardCard", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 116f), new Vector2(680f, 290f), slotStyle: true);
+            Ui3DKits.AddSoftShadow(card, new Vector2(0f, -5f));
+            rewardCard = card.rectTransform;
+
+            Ui3DKits.MakeText(rewardCard, "CardTitle", "今日专属好礼", new Vector2(0.5f, 1f),
+                new Vector2(0f, -34f), new Vector2(400f, 44f), Ui3DKits.T3, Ui3DKits.Cocoa);
+
+            rewardLabel = Ui3DKits.MakeText(rewardCard, "RewardFallback", "", new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(560f, 48f), Ui3DKits.T3, Ui3DKits.Cocoa);
+            rewardLabel.gameObject.SetActive(false);
+
+            refreshButton = Ui3DKits.MakeJellyButton(b, "RefreshBtn", Ui3DKits.Keys.BtnRose, "转发换一次",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -104f), new Vector2(390f, 84f),
+                Ui3DKits.T2, Color.white, outlineText: true, pressedScale: 0.94f);
+            Ui3DKits.AddSoftShadow(refreshButton.targetGraphic, new Vector2(0f, -4f));
+            Sfx.BindClick(refreshButton, OnRefresh);
+
+            taskLabel = Ui3DKits.MakeText(b, "TaskStatus", "今日发帖  0/1", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -206f), new Vector2(720f, 52f), Ui3DKits.T2, Ui3DKits.Cocoa);
+
+            float btnY = -346f;
+            goButton = Ui3DKits.MakeJellyButton(b, "GoBtn", Ui3DKits.Keys.BtnSky, "去游戏圈",
+                new Vector2(0.5f, 0.5f), new Vector2(-188f, btnY), new Vector2(340f, 104f),
+                34, Color.white, outlineText: true, pressedScale: 0.94f);
+            Ui3DKits.AddSoftShadow(goButton.targetGraphic, new Vector2(0f, -5f));
+
+            claimButton = Ui3DKits.MakeJellyButton(b, "ClaimBtn", Ui3DKits.Keys.BtnMint, "领取",
+                new Vector2(0.5f, 0.5f), new Vector2(188f, btnY), new Vector2(340f, 104f),
+                34, Color.white, outlineText: true, pressedScale: 0.94f);
+            Ui3DKits.AddSoftShadow(claimButton.targetGraphic, new Vector2(0f, -5f));
+            claimLabel = claimButton.GetComponentInChildren<Text>();
+
+            return true;
+        }
 
         protected override void OnOpen()
         {
             WxBridge.EnsurePrivacy(null);
-            goButton.onClick.AddListener(OnGo);
-            claimButton.onClick.AddListener(OnClaim);
-            Text sub = board != null ? board.Find("Sub")?.GetComponent<Text>() : null;
-            if (sub != null)
-                sub.text = "每天发一条帖子，领取今天的奖励";
-            PlaceChrome();
+            if (goButton != null)
+            {
+                goButton.onClick.RemoveAllListeners();
+                Sfx.BindClick(goButton, OnGo);
+            }
+            if (claimButton != null)
+            {
+                claimButton.onClick.RemoveAllListeners();
+                Sfx.BindClick(claimButton, OnClaim);
+            }
             PaintReward();
             Refresh();
             Ask();
@@ -67,7 +125,6 @@ namespace DressSort
             WxBridge.ShowClubButton(WxBridge.ScreenRect((RectTransform)goButton.transform));
         }
 
-        // 发帖后游戏圈那边的统计有延迟，切回来多问几次。
         void OnBack()
         {
             if (this == null) return;
@@ -112,44 +169,24 @@ namespace DressSort
             bool claimed = app.Wardrobe.ClubClaimedToday;
             if (!claimed && posts <= 0 && !string.IsNullOrEmpty(block))
             {
-                taskLabel.text = block;
-                SetCapsule(claimButton, claimLabel, "领取", claimDone, false, true);
+                if (taskLabel != null) taskLabel.text = block;
+                SetJellyState(claimButton, claimLabel, "领取", Ui3DKits.Keys.PanelCream, false, true);
                 return;
             }
             int done = claimed ? 1 : Mathf.Clamp(posts, 0, 1);
-            taskLabel.text = claimed ? "" : "今日发帖  " + done + "/1";
+            if (taskLabel != null)
+                taskLabel.text = claimed ? "今天的奖励已经领走啦" : "今日发帖  " + done + "/1";
             bool ready = !claimed && posts > 0;
-            SetCapsule(claimButton, claimLabel, claimed ? "已领取" : "领取", ready ? claimReady : claimDone, ready,
-                !claimed);
-        }
-
-        void PlaceChrome()
-        {
-            SetY(taskLabel != null ? taskLabel.rectTransform : null, -268f);
-            SetY(goButton != null ? (RectTransform)goButton.transform : null, -368f);
-            SetY(claimButton != null ? (RectTransform)claimButton.transform : null, -368f);
-            if (refreshButton != null || board == null) return;
-            refreshButton = UiKit.Button(board, "转发换一次", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -190f), new Vector2(420f, 84f), Chip.Pink, 30, OnRefresh);
-        }
-
-        static void SetY(RectTransform rect, float y)
-        {
-            if (rect == null) return;
-            Vector2 pos = rect.anchoredPosition;
-            pos.y = y;
-            rect.anchoredPosition = pos;
+            SetJellyState(claimButton, claimLabel, claimed ? "已领取" : "领取",
+                ready ? Ui3DKits.Keys.BtnMint : Ui3DKits.Keys.PanelCream,
+                lightText: ready, interactable: !claimed);
         }
 
         void PaintReward()
         {
             WardrobeService.ClubOffer offer = app.Wardrobe.EnsureClubOffer();
-            if (rewardLabel != null)
-                rewardLabel.gameObject.SetActive(false);
-            Transform card = rewardLabel != null ? rewardLabel.transform.parent : null;
+            Transform card = rewardCard != null ? (Transform)rewardCard : (rewardLabel != null ? rewardLabel.transform.parent : null);
             if (card == null) return;
-            Transform oldEnergy = card.Find("Energy");
-            if (oldEnergy != null) oldEnergy.gameObject.SetActive(false);
             Transform old = card.Find("ClubIcons");
             if (old != null) UiKit.Discard(old);
             if (!offer.ready)
@@ -158,39 +195,31 @@ namespace DressSort
                 return;
             }
 
-            var host = new GameObject("ClubIcons", typeof(RectTransform));
-            host.transform.SetParent(card, false);
-            var hostRect = (RectTransform)host.transform;
-            hostRect.anchorMin = new Vector2(0.5f, 0.5f);
-            hostRect.anchorMax = new Vector2(0.5f, 0.5f);
-            hostRect.pivot = new Vector2(0.5f, 0.5f);
-            hostRect.anchoredPosition = new Vector2(0f, -8f);
-            hostRect.sizeDelta = new Vector2(210f, 160f);
+            RectTransform host = UiKit.Rect(card, "ClubIcons", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -22f), new Vector2(560f, 180f));
 
-            DrawOfferSlot(host.transform, -52f, offer.mat0, offer.count0);
-            DrawOfferSlot(host.transform, 52f, offer.mat1, offer.count1);
+            DrawOfferSlot(host, -138f, offer.mat0, offer.count0);
+            DrawOfferSlot(host, 138f, offer.mat1, offer.count1);
             SyncRefresh(offer);
         }
 
         void DrawOfferSlot(Transform parent, float x, int mat, int count)
         {
             Sprite sprite = mat < 0
-                ? (app.Database != null ? app.Database.iconHomeEnergy : null)
+                ? Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy, app.Database != null ? app.Database.iconHomeEnergy : null, out _)
                 : CraftView.MatIcon(app.Database, mat);
-            DrawSlot(parent, x, sprite, count);
-        }
-
-        static void DrawSlot(Transform parent, float x, Sprite sprite, int count)
-        {
-            Image icon = UiKit.Icon(parent, "Icon", sprite, new Vector2(0.5f, 0.5f),
-                new Vector2(x, 18f), new Vector2(76f, 76f));
+            Image well = Ui3DKits.MakeCreamCard(parent, "Slot", new Vector2(0.5f, 0.5f),
+                new Vector2(x, 0f), new Vector2(210f, 166f), slotStyle: false);
+            Image icon = UiKit.Icon(well.transform, "Icon", sprite, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 20f), new Vector2(92f, 92f));
+            icon.preserveAspect = true;
             if (icon.sprite == null)
             {
                 icon.sprite = UiKit.Circle;
-                icon.color = new Color32(0xF2, 0xC1, 0x4A, 0xFF);
+                icon.color = Ui3DKits.Gold;
             }
-            UiKit.Label(parent, "Count", "×" + count, new Vector2(0.5f, 0.5f),
-                new Vector2(x, -36f), new Vector2(70f, 36f), 28, new Color32(0x3A, 0x1C, 0x35, 0xFF));
+            Ui3DKits.MakeText(well.transform, "Count", "×" + count, new Vector2(0.5f, 0f),
+                new Vector2(0f, 34f), new Vector2(180f, 44f), Ui3DKits.T2, Ui3DKits.Cocoa);
         }
 
         void SyncRefresh(WardrobeService.ClubOffer offer)
@@ -198,10 +227,11 @@ namespace DressSort
             if (refreshButton == null) return;
             bool claimed = app.Wardrobe.ClubClaimedToday;
             refreshButton.gameObject.SetActive(!claimed);
-            refreshButton.interactable = !claimed && !offer.refreshed && !shareBusy;
+            bool canRefresh = !claimed && !offer.refreshed && !shareBusy;
             Text label = refreshButton.GetComponentInChildren<Text>();
-            if (label != null)
-                label.text = offer.refreshed ? "已经换过" : "转发换一次";
+            SetJellyState(refreshButton, label, offer.refreshed ? "已经换过" : "转发换一次",
+                canRefresh ? Ui3DKits.Keys.BtnRose : Ui3DKits.Keys.PanelCream,
+                lightText: canRefresh, interactable: canRefresh);
         }
 
         void OnRefresh()
@@ -242,7 +272,6 @@ namespace DressSort
 
         void OnGo()
         {
-            // 真机上点到的是盖在上面的原生按钮，走不到这里。
             Toast("游戏圈要在微信里打开");
         }
 
@@ -267,17 +296,16 @@ namespace DressSort
         void FlyOffer(WardrobeService.ClubOffer offer)
         {
             var bits = new RewardFly.Bit[2];
-            Transform host = rewardLabel != null ? rewardLabel.transform.parent.Find("ClubIcons") : null;
+            Transform host = rewardCard != null ? rewardCard.Find("ClubIcons") : null;
             int seen = 0;
             if (host != null)
             {
-                for (int i = 0; i < host.childCount && seen < 2; i++)
+                Image[] imgs = host.GetComponentsInChildren<Image>(true);
+                for (int i = 0; i < imgs.Length && seen < 2; i++)
                 {
-                    Transform child = host.GetChild(i);
-                    if (child.name != "Icon") continue;
-                    bits[seen].world = child.position;
-                    Image image = child.GetComponent<Image>();
-                    if (image != null) bits[seen].sprite = image.sprite;
+                    if (imgs[i].gameObject.name != "Icon") continue;
+                    bits[seen].world = imgs[i].transform.position;
+                    bits[seen].sprite = imgs[i].sprite;
                     seen++;
                 }
             }
@@ -293,7 +321,7 @@ namespace DressSort
             if (!placed) bit.world = transform.position;
             if (bit.sprite != null) return;
             bit.sprite = mat < 0
-                ? (app.Database != null ? app.Database.iconHomeEnergy : null)
+                ? Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy, app.Database != null ? app.Database.iconHomeEnergy : null, out _)
                 : CraftView.MatIcon(app.Database, mat);
         }
     }

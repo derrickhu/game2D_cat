@@ -88,13 +88,11 @@ namespace DressSort
             if (frameBg != null)
                 frameBg.gameObject.SetActive(false);
 
-            GameObject prefab = Resources.Load<GameObject>("Prefabs/RewardScreen");
-            hud = prefab != null
-                ? Instantiate(prefab, transform).GetComponent<RewardHud>()
-                : RewardHud.Assemble((RectTransform)transform, app.Database);
+            // 直接装配代码化 3D 休闲领奖页，彻底绕过旧 2D RewardScreen 预制体
+            hud = RewardHud.Assemble((RectTransform)transform, app.Database);
             if (hud == null)
             {
-                Debug.LogError("[一裙又一裙] 领奖预制没有 RewardHud，先跑「重建领奖预制」");
+                Debug.LogError("[一裙又一裙] 领奖页装配失败");
                 return;
             }
 
@@ -134,6 +132,8 @@ namespace DressSort
 
         public override void OnShow()
         {
+            if (hud != null)
+                hud.ApplyChrome(app.Database);
             LevelDef level = app.PendingLevel;
             reward = level != null ? level.reward : null;
             isBlueprint = reward == null && app.PendingNewPrint && level != null && level.blueprint != null;
@@ -424,10 +424,9 @@ namespace DressSort
         {
             ClearPrizes();
             if (isBlueprint && reward != null)
-                SpawnPaper(reward.slot == ItemSlot.Hair ? HairIcon(reward) : reward.ResolveIcon(),
-                    reward.slot == ItemSlot.Hair);
+                SpawnPaper(reward);
             else if (reward != null)
-                SpawnPrize(reward.ResolveIcon(), null, false);
+                SpawnPrizeForItem(reward);
 
             if (reward == null || isBlueprint)
                 SpawnMaterials();
@@ -446,9 +445,10 @@ namespace DressSort
             }
         }
 
-        /// <summary>金边证书纸。裙子铺满纸心，发型小图居中，后面一圈会呼吸的金光。</summary>
-        void SpawnPaper(Sprite icon, bool hair = false)
+        /// <summary>金边证书纸。裙子铺满纸心，发型小图居中，后面一圈会呼吸的金光，支持 Wave-2 零白闪 3D 棚拍图。</summary>
+        void SpawnPaper(ItemDef item)
         {
+            bool hair = item != null && item.slot == ItemSlot.Hair;
             RectTransform sheet = UiKit.Rect(gift, "Blueprint", new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(220f, 286f));
             var prize = new Prize { rect = sheet, card = true };
@@ -471,24 +471,25 @@ namespace DressSort
             }
             else
             {
-                Image rim = UiKit.Slice(sheet, "Rim", UiKit.SoftRect, new Vector2(0.5f, 0.5f),
-                    Vector2.zero, Vector2.zero, new Color(0.93f, 0.72f, 0.22f));
-                Fill(rim.rectTransform, 0f);
-                Image face = UiKit.Slice(sheet, "Face", UiKit.SoftRect, new Vector2(0.5f, 0.5f),
-                    Vector2.zero, Vector2.zero, new Color(1f, 0.97f, 0.91f));
-                Fill(face.rectTransform, 8f);
+                Image cardBg = Ui3DKits.MakeCreamCard(sheet, "Face", new Vector2(0.5f, 0.5f),
+                    Vector2.zero, new Vector2(220f, 286f), slotStyle: true);
+                Fill(cardBg.rectTransform, 0f);
             }
 
-            if (icon != null)
+            if (item != null)
             {
-                Image mark = UiKit.Icon(sheet, "Dress", icon, new Vector2(0.5f, 0.5f),
+                Sprite immediate = hair ? HairIcon(item) : item.ResolveIcon();
+                Image mark = UiKit.Icon(sheet, "Dress", immediate, new Vector2(0.5f, 0.5f),
                     Vector2.zero, Vector2.one * 100f);
+                mark.preserveAspect = true;
+                mark.raycastTarget = false;
                 RectTransform dressRect = mark.rectTransform;
                 // 裙子图标四周有透明边，框画大一点才铺满纸心。发型小图居中，别撑破金边。
-                dressRect.anchorMin = hair ? new Vector2(0.22f, 0.10f) : new Vector2(-0.06f, 0.05f);
-                dressRect.anchorMax = hair ? new Vector2(0.78f, 0.78f) : new Vector2(1.06f, 0.90f);
+                dressRect.anchorMin = hair ? new Vector2(0.16f, 0.10f) : new Vector2(-0.04f, 0.06f);
+                dressRect.anchorMax = hair ? new Vector2(0.84f, 0.80f) : new Vector2(1.04f, 0.90f);
                 dressRect.offsetMin = Vector2.zero;
                 dressRect.offsetMax = Vector2.zero;
+                WardrobeStyleCatalog.BindItemIconZeroFlash(mark, item);
             }
 
             if (Db != null && Db.rewardSparkle != null)
@@ -504,6 +505,24 @@ namespace DressSort
                 }
             }
             prizes.Add(prize);
+        }
+
+        void SpawnPrizeForItem(ItemDef item)
+        {
+            Sprite immediate = item != null ? item.ResolveIcon() : null;
+            Image image = UiKit.Icon(gift, "Prize", immediate, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.one * 200f);
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            Ui3DKits.AddSoftShadow(image, new Vector2(0f, -6f), Ui3DKits.CocoaShadow);
+            if (item != null)
+                WardrobeStyleCatalog.BindItemIconZeroFlash(image, item);
+            if (image.sprite == null)
+            {
+                image.sprite = UiKit.Circle;
+                image.color = Palette.Lemon;
+            }
+            prizes.Add(new Prize { rect = image.rectTransform, card = false });
         }
 
         /// <summary>发型用 Icons/hair_ 小图。物品上的引用有时指到全身头像，这里按文件名取。</summary>
@@ -638,26 +657,43 @@ namespace DressSort
                     doubleButton.gameObject.SetActive(false);
                 return;
             }
+            float y = hud != null ? hud.DoubleButtonBottomY : 320f;
             if (doubleButton == null)
             {
-                const float buttonH = 124f;
-                doubleButton = UiKit.Button(hud.transform, "看广告 材料翻倍", new Vector2(0.5f, 0.204f),
-                    Vector2.zero, new Vector2(580f, buttonH),
-                    AdButton.Face(app.Database), Color.white, 42, OnDoubleMaterials);
-                AdButton.Apply(doubleButton, app.Database);
+                doubleButton = Ui3DKits.MakeJellyButton(hud.transform, "DoubleMatsButton",
+                    Ui3DKits.Keys.BtnEmerald, "看视频 材料翻倍", new Vector2(0.5f, 0f),
+                    new Vector2(0f, y), new Vector2(560f, 98f), Ui3DKits.T2, Color.white,
+                    outlineText: true, pressedScale: 0.93f, onClick: OnDoubleMaterials);
+                Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -6f));
+
+                Sprite adSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay, false);
+                if (adSp != null)
+                {
+                    Image adIcon = UiKit.Icon(doubleButton.transform, "AdIcon", adSp, new Vector2(0f, 0.5f),
+                        new Vector2(74f, 4f), new Vector2(58f, 58f));
+                    adIcon.preserveAspect = true;
+                    adIcon.raycastTarget = false;
+                }
                 Text label = doubleButton.GetComponentInChildren<Text>();
                 if (label != null)
                 {
-                    label.fontStyle = FontStyle.Bold;
+                    label.rectTransform.anchoredPosition = new Vector2(22f, 4f);
+                    label.rectTransform.sizeDelta = new Vector2(436f, 74f);
                     label.alignment = TextAnchor.MiddleCenter;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = Ui3DKits.T3;
+                    label.resizeTextMaxSize = Ui3DKits.T2;
+                    Ui3DKits.AddSoftShadow(label, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
                 }
             }
             else
-                AdButton.Apply(doubleButton, app.Database);
+            {
+                ((RectTransform)doubleButton.transform).anchoredPosition = new Vector2(0f, y);
+            }
             doubleButton.interactable = true;
             Text caption = doubleButton.GetComponentInChildren<Text>();
             if (caption != null)
-                caption.text = "看广告 材料翻倍";
+                caption.text = "看视频 材料翻倍";
             doubleButton.transform.localScale = Vector3.zero;
             doubleButton.gameObject.SetActive(false);
             doubleButton.transform.SetAsLastSibling();
@@ -764,11 +800,11 @@ namespace DressSort
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, 8f);
             rect.localScale = Vector3.zero;
-            label.fontStyle = FontStyle.Bold;
+            label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleCenter;
             label.raycastTarget = false;
             Outline outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.42f, 0.14f, 0.04f, 1f);
+            outline.effectColor = Ui3DKits.CocoaOutline;
             outline.effectDistance = new Vector2(2.5f, -2.5f);
             prize.times = label;
             return label;

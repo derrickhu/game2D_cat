@@ -389,13 +389,20 @@ namespace DressSort
         ItemDef[] PickPalette()
         {
             var pool = new List<ItemDef>();
+            var fallbackPool = new List<ItemDef>();
             List<ItemDef> dresses = app.Database.ItemsInSlot(ItemSlot.Dress);
             for (int i = 0; i < dresses.Count; i++)
             {
                 ItemDef item = dresses[i];
                 if (item == null || !item.boardEligible || item.id == "mystery") continue;
-                pool.Add(item);
+                // 优先抽取首发 Resources/Board25D 同步精灵裙，确保活动衣架零白闪即时出图
+                if (WardrobeStyleCatalog.IsResourcesBoard25D(item.id) || item.ResolveIcon() != null)
+                    pool.Add(item);
+                else
+                    fallbackPool.Add(item);
             }
+            if (pool.Count < PackBoard.MaxColors)
+                pool.AddRange(fallbackPool);
             for (int i = pool.Count - 1; i > 0; i--)
             {
                 int j = Random.Range(0, i + 1);

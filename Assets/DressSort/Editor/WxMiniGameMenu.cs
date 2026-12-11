@@ -50,8 +50,10 @@ namespace DressSort.EditorTools
         {
             if (!Prepare()) return;
             PackAndVerifyUi3DAtlasBeforeExport();
+            ArtPackBuilder.BuildAllArtPacks();
             Debug.Log("[一裙又一裙] 开始转换微信小游戏，第一次编 WASM 可能要十几分钟。产物在 wechat-minigame/minigame/");
             object result = InvokeWx("WeChatWASM.WXConvertCore", "DoExport", new object[] { true });
+            ArtPackBuilder.SyncShadowMirror();
             bool ok = VerifyExportedAppId();
             PatchLoadingVideo();
             bool sizeOk = VerifyDataFileSizeGate(out long dataBytes);
@@ -80,6 +82,7 @@ namespace DressSort.EditorTools
             }
             SpriteImportSettings.EnsureUi3DCoreAtlas();
             Dress3DAssetImporter.EnsureBoard25DImportSettings();
+            Dress3DAssetImporter.EnsureArtCdnImportSettings();
             BuildTarget wxTarget = BuildTarget.WebGL;
             try
             {

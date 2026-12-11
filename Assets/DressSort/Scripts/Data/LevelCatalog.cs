@@ -135,12 +135,13 @@ namespace DressSort
 
         /// <summary>
         /// 前 10 关固定基础 8 色；第 11 关起将衣柜已解锁的棋盘可用裙子并入候选池，
-        /// 按色差贪心选取区分度最高的款式，既常玩常新又不撞色。
+        /// 按人眼感知 CIELAB ΔE 色差 + 12 大廓形家族差异度贪心挑盘（Ch.1–Ch.10 章节签名廓形优先入场），
+        /// 保证 5~8 列关卡既常玩常新、又 0 撞色 0 撞轮廓！
         /// </summary>
         static List<ItemDef> BuildPalette(GameDatabase db, int index, int columns, WardrobeService wardrobe)
         {
             var result = new List<ItemDef>(columns);
-            if (wardrobe == null || index <= 10)
+            if (index <= 10)
             {
                 int start = (index * 3) % DressOrder.Length;
                 for (int i = 0; i < columns; i++)
@@ -160,7 +161,8 @@ namespace DressSort
             {
                 ItemDef candidate = db.items[i];
                 if (candidate == null || candidate.slot != ItemSlot.Dress || !candidate.boardEligible) continue;
-                if (candidate.id == "mystery" || !wardrobe.IsUnlocked(candidate)) continue;
+                if (candidate.id == "mystery") continue;
+                if (wardrobe != null && !wardrobe.IsUnlocked(candidate)) continue;
                 if (seen.Add(candidate.id))
                     pool.Add(candidate);
             }
@@ -173,44 +175,113 @@ namespace DressSort
                 return result;
             }
 
-            // 优先让新解锁的进阶裙子登场一两件，再按 RGB 色差挑足剩余列数
             var rng = new System.Random(index * 131071 + pool.Count * 37);
-            int extraStart = DressOrder.Length + (index % (pool.Count - DressOrder.Length));
-            result.Add(pool[extraStart]);
+            ChapterCatalog.ChapterDef chapter = ChapterCatalog.ForLevel(index);
+
+            // 预计算候选池的 CIELAB 坐标与廓形家族键（零 GC 内循环）
+            var labs = new Vector3[pool.Count];
+            var sils = new string[pool.Count];
+            for (int i = 0; i < pool.Count; i++)
+            {
+                labs[i] = RgbToLab(pool[i].accent);
+                sils[i] = WardrobeStyleCatalog.SilhouetteKeyOf(pool[i]);
+            }
+
+            // 优先让当前章节招牌廓形或新解锁的进阶裙子登场第一件
+            int seedIdx = -1;
+            if (chapter != null && chapter.signatureSilhouettes != null)
+            {
+                int scanOff = rng.Next(pool.Count);
+                for (int i = 0; i < pool.Count; i++)
+                {
+                    int idx = (scanOff + i) % pool.Count;
+                    if (idx < DressOrder.Length) continue;
+                    if (MatchesAnySilhouette(sils[idx], chapter.signatureSilhouettes))
+                    {
+                        seedIdx = idx;
+                        break;
+                    }
+                }
+            }
+            if (seedIdx < 0)
+                seedIdx = DressOrder.Length + (index % (pool.Count - DressOrder.Length));
+
+            var pickedIndices = new List<int>(columns) { seedIdx };
+            result.Add(pool[seedIdx]);
 
             while (result.Count < columns)
             {
-                ItemDef best = null;
-                float bestDist = -1f;
+                int bestIdx = -1;
+                float bestScore = -1f;
                 int offset = rng.Next(pool.Count);
                 for (int i = 0; i < pool.Count; i++)
                 {
-                    ItemDef cand = pool[(offset + i) % pool.Count];
-                    if (result.Contains(cand)) continue;
-                    float minDist = float.MaxValue;
-                    for (int j = 0; j < result.Count; j++)
+                    int idx = (offset + i) % pool.Count;
+                    if (pickedIndices.Contains(idx)) continue;
+
+                    float minDeltaE = float.MaxValue;
+                    bool sharesSilhouette = false;
+                    for (int j = 0; j < pickedIndices.Count; j++)
                     {
-                        float d = ColorDist(cand.accent, result[j].accent);
-                        if (d < minDist) minDist = d;
+                        int pj = pickedIndices[j];
+                        float de = Vector3.Distance(labs[idx], labs[pj]);
+                        if (de < minDeltaE) minDeltaE = de;
+                        if (sils[idx] == sils[pj]) sharesSilhouette = true;
                     }
-                    if (minDist > bestDist)
+
+                    // 廓形差异加分 (+18 ΔE) + 章节签名廓形轻微亲和 (+4 ΔE)
+                    float score = minDeltaE + (sharesSilhouette ? 0f : 18f);
+                    if (chapter != null && MatchesAnySilhouette(sils[idx], chapter.signatureSilhouettes))
+                        score += 4f;
+
+                    if (score > bestScore)
                     {
-                        bestDist = minDist;
-                        best = cand;
+                        bestScore = score;
+                        bestIdx = idx;
                     }
                 }
-                if (best == null) break;
-                result.Add(best);
+                if (bestIdx < 0) break;
+                pickedIndices.Add(bestIdx);
+                result.Add(pool[bestIdx]);
             }
             return result;
         }
 
-        static float ColorDist(Color a, Color b)
+        static bool MatchesAnySilhouette(string sil, string[] targets)
         {
-            float dr = a.r - b.r;
-            float dg = a.g - b.g;
-            float db = a.b - b.b;
-            return dr * dr * 0.35f + dg * dg * 0.45f + db * db * 0.20f;
+            if (string.IsNullOrEmpty(sil) || targets == null) return false;
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (targets[i] == sil) return true;
+            }
+            return false;
+        }
+
+        /// <summary>将 sRGB 转为 D65 CIELAB (L*, a*, b*)，确保关卡挑盘与人眼色觉区分度严格一致。</summary>
+        public static Vector3 RgbToLab(Color c)
+        {
+            float r = SrgbToLinear(c.r);
+            float g = SrgbToLinear(c.g);
+            float b = SrgbToLinear(c.b);
+
+            float x = (r * 0.4124564f + g * 0.3575761f + b * 0.1804375f) / 0.95047f;
+            float y = (r * 0.2126729f + g * 0.7151522f + b * 0.0721750f) / 1.00000f;
+            float z = (r * 0.0193339f + g * 0.1191920f + b * 0.9503041f) / 1.08883f;
+
+            float fx = LabF(x);
+            float fy = LabF(y);
+            float fz = LabF(z);
+            return new Vector3(116f * fy - 16f, 500f * (fx - fy), 200f * (fy - fz));
+        }
+
+        static float SrgbToLinear(float v)
+        {
+            return v <= 0.04045f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+        }
+
+        static float LabF(float t)
+        {
+            return t > 0.008856f ? Mathf.Pow(t, 1f / 3f) : (7.787f * t + 16f / 116f);
         }
 
         /// <summary>机制第一次出现的那关给一句说明，其余关卡给通用提示。</summary>

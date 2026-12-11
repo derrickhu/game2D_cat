@@ -152,23 +152,29 @@ namespace DressSort
         public Sprite dressupTabOn;
         public Sprite dressupStarChip;
 
-        /// <summary>第 1–10 关第一张，11–20 第二张，以后每 10 关加一张。</summary>
-        public Sprite BoardBgFor(int levelIndex) => PickByBand(boardBgs, levelIndex, ActiveBg);
+        /// <summary>第 1–100 关保持经典 20 关一换景；第 101 关起严格遵循 10 大章节主题景别，每 50 关联动日/暮色温！</summary>
+        public Sprite BoardBgFor(int levelIndex) => PickBoardTheme(boardBgs, levelIndex, ActiveBg);
 
         public Sprite BoardHangerFor(int levelIndex)
         {
-            Sprite hanger = PickByBand(boardHangers, levelIndex, null);
+            Sprite hanger = PickBoardTheme(boardHangers, levelIndex, null);
             return hanger != null ? hanger : iconHanger;
         }
 
-        public Sprite BoardRodFor(int levelIndex) => PickByBand(boardRods, levelIndex, gameRod);
+        public Sprite BoardRodFor(int levelIndex) => PickBoardTheme(boardRods, levelIndex, gameRod);
 
-        Sprite PickByBand(List<Sprite> list, int levelIndex, Sprite fallback)
+        public ChapterCatalog.ChapterDef ChapterFor(int levelIndex) => ChapterCatalog.ForLevel(levelIndex);
+
+        public Color BoardTintFor(int levelIndex) => ChapterCatalog.AtmosphereTintForLevel(levelIndex);
+
+        Sprite PickBoardTheme(List<Sprite> list, int levelIndex, Sprite fallback)
         {
             if (list == null || list.Count == 0)
                 return fallback;
-            int band = (Mathf.Max(1, levelIndex) - 1) / Mathf.Max(1, boardBgBand);
-            Sprite picked = list[band % list.Count];
+            int idx = levelIndex <= ChapterCatalog.LevelsPerChapter
+                ? (Mathf.Max(1, levelIndex) - 1) / Mathf.Max(1, boardBgBand)
+                : ChapterCatalog.ForLevel(levelIndex).boardThemeIndex;
+            Sprite picked = list[idx % list.Count];
             return picked != null ? picked : fallback;
         }
 

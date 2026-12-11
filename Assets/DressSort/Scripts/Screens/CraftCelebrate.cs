@@ -118,6 +118,10 @@ namespace DressSort
             Vector2 pictureSize = item.slot == ItemSlot.Dress ? new Vector2(400f, 480f) : new Vector2(360f, 360f);
             Image icon = UiKit.Icon(hoop, "Picture", pictureSprite, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -24f), pictureSize);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item);
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -6f), Ui3DKits.CocoaShadow);
             picture = icon.rectTransform;
             picture.localScale = Vector3.zero;
             hoop.localScale = Vector3.zero;
@@ -141,45 +145,44 @@ namespace DressSort
             wordRect.sizeDelta = Vector2.zero;
             caption = words.GetComponent<CanvasGroup>();
             caption.alpha = 0f;
-            Text title = UiKit.Label(wordRect, "Title", "做好啦", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 520f), new Vector2(640f, 90f), 68, CraftView.Cocoa);
-            title.fontStyle = FontStyle.Bold;
-            CraftView.AddRim(title, Cream, 3f);
-            Text kind = UiKit.Label(wordRect, "Kind", KindOf(item), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 432f), new Vector2(640f, 48f), 32, new Color(0.72f, 0.28f, 0.38f));
-            kind.fontStyle = FontStyle.Bold;
-            CraftView.AddRim(kind);
-            Text name = UiKit.Label(stage, "Name", item.displayName, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -460f), new Vector2(760f, 64f), 44, CraftView.Cocoa);
-            name.fontStyle = FontStyle.Bold;
-            CraftView.AddRim(name, Cream, 2.5f);
+            Text title = Ui3DKits.MakeText(wordRect, "Title", "做好啦", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 496f), new Vector2(640f, 88f), 60, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            Ui3DKits.AddSoftShadow(title, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
+
+            Text kind = Ui3DKits.MakeText(wordRect, "Kind", KindOf(item), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 418f), new Vector2(640f, 48f), Ui3DKits.T2, Ui3DKits.Gold,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+
+            Text name = Ui3DKits.MakeText(stage, "Name", item.displayName, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -438f), new Vector2(760f, 64f), 44, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            Ui3DKits.AddSoftShadow(name, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
             nameGroup = name.gameObject.AddComponent<CanvasGroup>();
             nameGroup.alpha = 0f;
 
-            wearButton = Pill(transform, "现在换上", new Vector2(0f, -560f), new Vector2(560f, 116f),
-                db != null ? db.craftBtnMint : null, Color.white, 44, () => onWear?.Invoke());
+            wearButton = Ui3DKits.MakeJellyButton(stage, "WearButton", Ui3DKits.Keys.BtnMint, "现在换上",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -552f), new Vector2(520f, 104f),
+                Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f,
+                onClick: () => onWear?.Invoke());
+            Ui3DKits.AddSoftShadow(wearButton.targetGraphic, new Vector2(0f, -6f));
             wearRect = (RectTransform)wearButton.transform;
-            wearRect.SetParent(stage, false);
-            wearRect.anchoredPosition = new Vector2(0f, -590f);
-            Text wearLabel = wearButton.GetComponentInChildren<Text>();
-            wearLabel.fontStyle = FontStyle.Bold;
-            wearLabel.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-            CraftView.AddRim(wearLabel, new Color(0.18f, 0.42f, 0.28f));
             wearRect.localScale = Vector3.zero;
             wearButton.interactable = false;
             KeepColor(wearButton);
 
-            keepButton = Pill(transform, "先放衣柜", new Vector2(0f, -680f), new Vector2(420f, 92f),
-                db != null ? db.dressupBtnCream : null, CraftView.Cocoa, 36, () => onKeep?.Invoke());
+            keepButton = Ui3DKits.MakeJellyButton(stage, "KeepButton", Ui3DKits.Keys.BtnCocoa, "先放衣柜",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -672f), new Vector2(400f, 86f),
+                Ui3DKits.T2, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.93f,
+                onClick: () => onKeep?.Invoke());
+            Ui3DKits.AddSoftShadow(keepButton.targetGraphic, new Vector2(0f, -5f));
             keepRect = (RectTransform)keepButton.transform;
-            keepRect.SetParent(stage, false);
-            keepRect.anchoredPosition = new Vector2(0f, -720f);
-            Text keepLabel = keepButton.GetComponentInChildren<Text>();
-            keepLabel.fontStyle = FontStyle.Bold;
-            keepLabel.rectTransform.anchoredPosition = new Vector2(0f, 4f);
             keepRect.localScale = Vector3.zero;
             keepButton.interactable = false;
             KeepColor(keepButton);
+
+            // 整体自适应安全区，防止 720×1280 短屏下按钮贴底截断
+            Ui3DKits.FitBoardToSafeArea(stage, new Vector2(920f, 1340f), 40f);
         }
 
         void Update()

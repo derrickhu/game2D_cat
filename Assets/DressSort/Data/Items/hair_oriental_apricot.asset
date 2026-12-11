@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b087983e010c9483cb7da0ebf73a9ba9, type: 3}
+  m_Name: hair_oriental_apricot
+  m_EditorClassIdentifier: 
+  id: hair_oriental_apricot
+  displayName: "\u871C\u674F\u9999\u9B13"
+  slot: 2
+  icon: {fileID: 0}
+  worn: {fileID: 0}
+  wornBack: {fileID: 0}
+  boardEligible: 0
+  accent: {r: 0.956863, g: 0.721569, b: 0.533333, a: 1}
+  unlockedFromStart: 0
+  layeredWithHair: 0

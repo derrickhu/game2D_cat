@@ -5,17 +5,18 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 通关排行榜：前三名挂金银铜花结，自己那一行钉在底部，列表滚到哪都看得见。
-    /// 真机还没授权昵称时，底部多一个「使用微信昵称头像上榜」，上面盖微信原生按钮。
+    /// Phase 1 3D 休闲通关排行榜弹窗：
+    /// 暖瓷奶油 3D 面板 + 耀金折耳丝带 + prop_gold_trophy_ui 英雄奖杯摆件 + 金银铜前三名高光行 + 底部个人置顶卡。
+    /// 真机未授权昵称时，保留微信原生透明授权按钮叠加与隐私授权闭环。
     /// </summary>
     public class RankPopup : PopupView
     {
         public RectTransform viewport;
         public RectTransform content;
-        public float authSpace = 190f;
+        public float authSpace = 128f;
         public RankRowView rowPrefab;
         public RankRowView mineRow;
-        public float rowStep = 150f;
+        public float rowStep = 136f;
         public Text statusLabel;
         public Button retryButton;
         public Button authButton;
@@ -28,23 +29,92 @@ namespace DressSort
         bool failed;
         bool authWait;
 
+        protected override bool BuildUi3D()
+        {
+            var size = new Vector2(920f, 1320f);
+            RectTransform b = BuildShell("排行榜", size, Ui3DKits.Keys.BtnGold);
+            float top = size.y * 0.5f;
+
+            // 左上英雄 3D 奖杯摆件（优先加载 ArtCdn prop_gold_trophy_ui，回退 ico_rank）
+            Ui3DKits.MakeHeroPropAccent(b, "HeroTrophy", new Vector2(0.5f, 0.5f),
+                new Vector2(-334f, top - 16f), new Vector2(126f, 126f),
+                "prop_gold_trophy", "props_meta", Ui3DKits.Keys.IcoRank);
+
+            Ui3DKits.MakeText(b, "Sub", "按累计通关数排行", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, top - 116f), new Vector2(760f, 44f), Ui3DKits.T3, Ui3DKits.CocoaSoft);
+
+            // 排行榜滚动视口
+            var vpGo = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
+                typeof(ScrollRect));
+            vpGo.transform.SetParent(b, false);
+            viewport = (RectTransform)vpGo.transform;
+            viewport.anchorMin = new Vector2(0.5f, 0f);
+            viewport.anchorMax = new Vector2(0.5f, 1f);
+            viewport.pivot = new Vector2(0.5f, 0.5f);
+            viewport.sizeDelta = new Vector2(828f, 0f);
+            viewport.offsetMin = new Vector2(-414f, 326f);
+            viewport.offsetMax = new Vector2(414f, -158f);
+            vpGo.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+
+            content = UiKit.Rect(viewport, "Content", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(828f, 0f));
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+
+            var sr = vpGo.GetComponent<ScrollRect>();
+            sr.content = content;
+            sr.viewport = viewport;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+            sr.scrollSensitivity = 36f;
+
+            rowPrefab = RankRowView.Assemble(content, "RowTemplate", 804f, 122f);
+            rowPrefab.gameObject.SetActive(false);
+
+            statusLabel = Ui3DKits.MakeText(viewport, "Status", "排行榜加载中…", new Vector2(0.5f, 0.55f),
+                Vector2.zero, new Vector2(740f, 64f), Ui3DKits.T2, Ui3DKits.CocoaSoft);
+            retryButton = Ui3DKits.MakeJellyButton(viewport, "Retry", Ui3DKits.Keys.BtnSky, "重新加载",
+                new Vector2(0.5f, 0.42f), Vector2.zero, new Vector2(260f, 82f),
+                Ui3DKits.T2, Color.white, outlineText: true, pressedScale: 0.93f);
+            retryButton.gameObject.SetActive(false);
+
+            // 底部置顶个人行
+            mineRow = RankRowView.Assemble(b, "MineRow", 812f, 126f);
+            var mineRt = (RectTransform)mineRow.transform;
+            mineRt.anchorMin = mineRt.anchorMax = new Vector2(0.5f, 0f);
+            mineRt.pivot = new Vector2(0.5f, 0.5f);
+            mineRt.anchoredPosition = new Vector2(0f, 238f);
+
+            // 底部微信头像昵称授权钮（仅真机未授权时显示）
+            authButton = Ui3DKits.MakeJellyButton(b, "AuthBtn", Ui3DKits.Keys.BtnMint, "使用微信昵称头像上榜",
+                new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(560f, 96f),
+                32, Color.white, outlineText: true, pressedScale: 0.94f);
+            Ui3DKits.AddSoftShadow(authButton.targetGraphic, new Vector2(0f, -4f));
+
+            return true;
+        }
+
         protected override void OnOpen()
         {
             if (rowPrefab != null) rowPrefab.gameObject.SetActive(false);
-            retryButton.onClick.AddListener(Reload);
-            bool askProfile = WxBridge.CanAskProfile && !RankService.HasProfile;
-            authButton.gameObject.SetActive(askProfile);
-            if (!askProfile && viewport != null)
+            if (retryButton != null)
             {
-                // 不用授权时把自己那行和列表一起往下挪，底部不留空。
+                retryButton.onClick.RemoveAllListeners();
+                Sfx.BindClick(retryButton, Reload);
+            }
+            bool askProfile = WxBridge.CanAskProfile && !RankService.HasProfile;
+            if (authButton != null)
+                authButton.gameObject.SetActive(askProfile);
+            if (!askProfile && viewport != null && mineRow != null)
+            {
                 var mine = (RectTransform)mineRow.transform;
                 mine.anchoredPosition -= new Vector2(0f, authSpace);
                 viewport.offsetMin -= new Vector2(0f, authSpace);
             }
-            if (askProfile)
+            if (askProfile && authButton != null)
             {
-                authButton.onClick.AddListener(OnAuthTap);
-                // 点开排行榜这一下就要把隐私弹窗调起来，晚了就不算用户点击。
+                authButton.onClick.RemoveAllListeners();
+                Sfx.BindClick(authButton, OnAuthTap);
                 WxBridge.EnsurePrivacy(null);
                 StartCoroutine(PlaceWhenReady());
             }
@@ -69,9 +139,13 @@ namespace DressSort
 
         void SetStatus(string text, bool retry)
         {
-            statusLabel.gameObject.SetActive(!string.IsNullOrEmpty(text));
-            statusLabel.text = text;
-            retryButton.gameObject.SetActive(retry);
+            if (statusLabel != null)
+            {
+                statusLabel.gameObject.SetActive(!string.IsNullOrEmpty(text));
+                statusLabel.text = text;
+            }
+            if (retryButton != null)
+                retryButton.gameObject.SetActive(retry);
         }
 
         void Reload()
@@ -81,16 +155,16 @@ namespace DressSort
             SetStatus("排行榜加载中…", false);
             FillMine(null);
             if (!Application.isPlaying) return;
-            RankService.Load(app.Wardrobe.LevelsCleared, (board, err) =>
+            RankService.Load(app.Wardrobe.LevelsCleared, (boardData, err) =>
             {
                 if (this == null) return;
-                if (board == null)
+                if (boardData == null)
                 {
                     failed = true;
                     Debug.LogWarning("[Rank] " + err);
                     SetStatus("网络不太好，排行榜没拉下来", true);
                 }
-                data = board;
+                data = boardData;
                 Fill();
             });
         }
@@ -116,7 +190,7 @@ namespace DressSort
                 if (Application.isPlaying) Destroy(child);
                 else DestroyImmediate(child);
             }
-            RankRow[] list = data.List;
+            RankRow[] list = data.List ?? new RankRow[0];
             content.sizeDelta = new Vector2(content.sizeDelta.x, list.Length * rowStep + 16f);
             for (int i = 0; i < list.Length; i++)
             {
@@ -135,6 +209,7 @@ namespace DressSort
 
         void FillMine(RankRow mine)
         {
+            if (mineRow == null) return;
             if (mine == null)
             {
                 mine = new RankRow
@@ -193,11 +268,10 @@ namespace DressSort
                 return;
             }
             WxBridge.HideProfileButton();
-            authButton.gameObject.SetActive(false);
+            if (authButton != null) authButton.gameObject.SetActive(false);
             Reload();
         }
 
-        // 微信的失败分三种：之前点过拒绝、后台隐私指引没声明「用户信息」、其它。
         void AuthFailed(string err)
         {
             string e = err.ToLowerInvariant();

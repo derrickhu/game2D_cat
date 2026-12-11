@@ -155,6 +155,9 @@ namespace DressSort
         string loadedDressArchetype;
         string loadedHairArchetype;
         string loadedWingArchetype;
+        int dressReqSerial;
+        int hairReqSerial;
+        int wingReqSerial;
 
         // 互动旋转与灵动待机状态机
         enum IdleFlourish { None = 0, HeadTilt = 1, CuteWave = 2, SkirtSway = 3, HappyBounce = 4 }
@@ -728,6 +731,79 @@ namespace DressSort
 
         void EquipDress(ItemDef dress)
         {
+            int req = ++dressReqSerial;
+            if (WardrobeStyleCatalog.TryGetArtCdnDressVisual(dress, out WardrobeStyleCatalog.DressVisual cdnVis))
+            {
+                bool appliedSync = false;
+                ArtPackLoader.LoadDress3DAssets(cdnVis.silhouetteId, assets =>
+                {
+                    if (this == null || req != dressReqSerial || dressMat == null) return;
+                    if (!assets.IsValid)
+                    {
+                        EquipStarterDress(dress);
+                        return;
+                    }
+                    appliedSync = true;
+                    ApplyArtCdnDressAssets(assets, cdnVis);
+                });
+                // 若 WeChat 端正在异步下载新廓形包且当前尚无任何衣服，先穿基础同系廓形过渡，绝不出现裸模/白块！
+                if (!appliedSync && activeDressGo == null)
+                    EquipStarterDress(dress);
+                return;
+            }
+            EquipStarterDress(dress);
+        }
+
+        void ApplyArtCdnDressAssets(ArtPackLoader.Dress3DAssets assets, WardrobeStyleCatalog.DressVisual vis)
+        {
+            string archetype = "cdn_" + vis.silhouetteId;
+            if (loadedDressArchetype != archetype || activeDressGo == null)
+            {
+                if (activeDressGo != null) SafeDestroy(activeDressGo);
+                activeDressGo = MountSkinnedPartFromPrefab(assets.modelPrefab, dressMat, "Pelvis");
+                loadedDressArchetype = archetype;
+            }
+
+            if (torsoInnerGo != null)
+                torsoInnerGo.SetActive(activeDressGo == null);
+            if (upperArmsGo != null)
+                upperArmsGo.SetActive(activeDressGo == null || vis.sleeveless);
+
+            dressMat.mainTexture = assets.albedoTex != null ? assets.albedoTex : Texture2D.whiteTexture;
+            dressMat.SetFloat("_UseMaskTint", 0.0f);
+            dressMat.SetColor("_Color", Color.white);
+            if (vis.useOriginalTex)
+            {
+                dressMat.SetFloat("_HairRecolorWeight", 0.0f);
+            }
+            else
+            {
+                ComputeCandyDressDye(vis.tintColor, out Color dyeMain, out Color dyeShd);
+                dressMat.SetFloat("_HairRecolorWeight", 1.0f);
+                dressMat.SetFloat("_HairBaseLuma", BaseLumaForArtCdnDress(vis.silhouetteId));
+                dressMat.SetColor("_HairDyeColor", dyeMain);
+                dressMat.SetColor("_HairShadowColor", dyeShd);
+            }
+            if (directWorldMode)
+                dressMat.SetFloat("_OutlineWidth", 0.0042f);
+        }
+
+        static float BaseLumaForArtCdnDress(string silhouetteId)
+        {
+            switch (silhouetteId)
+            {
+                case "dress_lolita_bell":     return 0.691f;
+                case "dress_pinafore_jumper": return 0.752f;
+                case "dress_tennis_pleat":    return 0.759f;
+                case "dress_princess_gown":   return 0.710f;
+                case "dress_winter_cape":     return 0.290f;
+                case "dress_cheongsam_silk":  return 0.783f;
+                default:                      return 0.750f;
+            }
+        }
+
+        void EquipStarterDress(ItemDef dress)
+        {
             ResolveDressStyle(dress, out string archetypeKey, out bool sleeveless,
                 out string texPath, out bool useMaskTint, out Color fabricCol, out Color trimCol, out Color accentCol);
 
@@ -754,19 +830,54 @@ namespace DressSort
 
             Texture2D tex = Resources.Load<Texture2D>(texPath);
             dressMat.mainTexture = tex != null ? tex : Texture2D.whiteTexture;
+            dressMat.SetFloat("_HairRecolorWeight", 0.0f);
             dressMat.SetFloat("_UseMaskTint", useMaskTint ? 1.0f : 0.0f);
             dressMat.SetColor("_Color", fabricCol);
             dressMat.SetColor("_TrimColor", trimCol);
             dressMat.SetColor("_AccentColor", accentCol);
         }
 
+        static void ComputeCandyDressDye(Color accent, out Color dyeMain, out Color dyeShadow)
+        {
+            Color.RGBToHSV(accent, out float h, out float s, out float v);
+            float sMain = s < 0.08f ? s : Mathf.Clamp(s * 1.06f, 0.22f, 0.90f);
+            float vMain = v < 0.28f
+                ? Mathf.Clamp(v * 1.18f, 0.22f, 0.38f)
+                : Mathf.Clamp(Mathf.Lerp(v, 0.94f, 0.14f), 0.42f, 0.97f);
+            dyeMain = Color.HSVToRGB(h, sMain, vMain);
+            float hShift = (h < 0.16f || h > 0.88f) ? -0.02f : 0.02f;
+            dyeShadow = Color.HSVToRGB(Mathf.Repeat(h + hShift, 1f),
+                s < 0.08f ? Mathf.Max(s, 0.12f) : Mathf.Clamp(sMain * 1.12f, 0.26f, 0.94f),
+                Mathf.Clamp(vMain * 0.72f, 0.14f, 0.78f));
+        }
+
         void EquipHair(ItemDef hair)
         {
+            int req = ++hairReqSerial;
             string id = hair != null && !string.IsNullOrEmpty(hair.id) ? hair.id : "hair_apricot";
-            if (!HairCatalog.TryGetValue(id, out HairDyeSpec spec))
-                spec = HairCatalog["hair_apricot"];
+            WardrobeStyleCatalog.TryGetHairDye(id, out WardrobeStyleCatalog.HairDyeVisual hv);
 
-            string archetype = spec.headArch;
+            if (hv.isArtCdn)
+            {
+                bool appliedSync = false;
+                ArtPackLoader.LoadHeadAssets(hv.headModelId, assets =>
+                {
+                    if (this == null || req != hairReqSerial || hairMat == null) return;
+                    if (!assets.IsValid)
+                    {
+                        EquipStarterHairFallback(hv);
+                        return;
+                    }
+                    appliedSync = true;
+                    ApplyLoadedHeadAssets(assets, hv);
+                });
+                // 若 WeChat 端正在异步下载头模且当前尚未挂头，先用基础头模+目标发色过渡，0 无头闪烁！
+                if (!appliedSync && activeHairGo == null)
+                    EquipStarterHairFallback(hv);
+                return;
+            }
+
+            string archetype = hv.headModelId;
             if (loadedHairArchetype != archetype || activeHairGo == null)
             {
                 if (activeHairGo != null) SafeDestroy(activeHairGo);
@@ -778,19 +889,57 @@ namespace DressSort
             if (hTex != null) hairMat.mainTexture = hTex;
             Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + archetype);
             if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
+            ApplyHairDyeParams(hv);
+        }
 
+        void ApplyLoadedHeadAssets(ArtPackLoader.HeadAssets assets, WardrobeStyleCatalog.HairDyeVisual hv)
+        {
+            string archetype = "cdn_" + hv.headModelId;
+            if (loadedHairArchetype != archetype || activeHairGo == null)
+            {
+                if (activeHairGo != null) SafeDestroy(activeHairGo);
+                activeHairGo = MountSkinnedPartFromPrefab(assets.modelPrefab, hairMat, "Head");
+                loadedHairArchetype = archetype;
+            }
+
+            if (assets.albedoTex != null) hairMat.mainTexture = assets.albedoTex;
+            if (assets.exprTex != null) hairMat.SetTexture("_FaceExprTex", assets.exprTex);
+            ApplyHairDyeParams(hv);
+        }
+
+        void EquipStarterHairFallback(WardrobeStyleCatalog.HairDyeVisual hv)
+        {
+            const string fallbackArch = "hair_apricot";
+            if (loadedHairArchetype != fallbackArch || activeHairGo == null)
+            {
+                if (activeHairGo != null) SafeDestroy(activeHairGo);
+                activeHairGo = MountSkinnedPart(ResBase + "Models/" + fallbackArch, hairMat);
+                loadedHairArchetype = fallbackArch;
+            }
+            Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + fallbackArch);
+            if (hTex != null) hairMat.mainTexture = hTex;
+            Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + fallbackArch);
+            if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
+            ApplyHairDyeParams(hv);
+        }
+
+        void ApplyHairDyeParams(WardrobeStyleCatalog.HairDyeVisual hv)
+        {
             hairMat.SetColor("_Color", Color.white);
             hairMat.SetFloat("_UseMaskTint", 0.0f);
             hairMat.SetFloat("_SubPartMode", 0.0f);
-            hairMat.SetFloat("_HairRecolorWeight", spec.weight);
-            hairMat.SetFloat("_HairBaseLuma", spec.baseLuma);
-            hairMat.SetColor("_HairDyeColor", spec.dyeColor);
-            hairMat.SetColor("_HairShadowColor", spec.shadowColor);
+            hairMat.SetFloat("_HairRecolorWeight", hv.useOriginalTex ? 0.0f : 1.0f);
+            hairMat.SetFloat("_HairBaseLuma", hv.baseLuma);
+            hairMat.SetColor("_HairDyeColor", hv.dyeMain);
+            hairMat.SetColor("_HairShadowColor", hv.dyeShadow);
+            if (directWorldMode)
+                hairMat.SetFloat("_OutlineWidth", 0.0032f);
             ApplyFaceCell(activeFaceCell);
         }
 
         void EquipWings(ItemDef wingItem)
         {
+            int req = ++wingReqSerial;
             if (wingItem == null)
             {
                 if (activeWingGo != null) activeWingGo.SetActive(false);
@@ -798,10 +947,28 @@ namespace DressSort
             }
 
             string id = !string.IsNullOrEmpty(wingItem.id) ? wingItem.id : "wing_aqua";
-            bool isWarm = id.Contains("rose") || id.Contains("sakura") || id.Contains("plum")
-                || id.Contains("sunflower") || id.Contains("cocoa") || id.Contains("pearl");
-            string archetype = isWarm ? "wing_rose" : "wing_aqua";
+            WardrobeStyleCatalog.TryGetWingVisual(id, out WardrobeStyleCatalog.WingVisual wv);
 
+            if (wv.isArtCdn)
+            {
+                bool appliedSync = false;
+                ArtPackLoader.LoadWingAssets(wv.wingModelId, assets =>
+                {
+                    if (this == null || req != wingReqSerial || wingMat == null) return;
+                    if (!assets.IsValid)
+                    {
+                        EquipStarterWingFallback(wingItem);
+                        return;
+                    }
+                    appliedSync = true;
+                    ApplyLoadedWingAssets(assets, wv);
+                });
+                if (!appliedSync && activeWingGo == null)
+                    EquipStarterWingFallback(wingItem);
+                return;
+            }
+
+            string archetype = wv.wingModelId;
             if (loadedWingArchetype != archetype || activeWingGo == null)
             {
                 if (activeWingGo != null) SafeDestroy(activeWingGo);
@@ -812,9 +979,44 @@ namespace DressSort
 
             Texture2D wTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (wTex != null) wingMat.mainTexture = wTex;
+            wingMat.SetColor("_Color", wv.useOriginalTex ? Color.white : wv.tintColor);
+        }
+
+        void ApplyLoadedWingAssets(ArtPackLoader.WingAssets assets, WardrobeStyleCatalog.WingVisual wv)
+        {
+            string archetype = "cdn_" + wv.wingModelId;
+            if (loadedWingArchetype != archetype || activeWingGo == null)
+            {
+                if (activeWingGo != null) SafeDestroy(activeWingGo);
+                activeWingGo = MountSkinnedPartFromPrefab(assets.modelPrefab, wingMat, "Chest");
+                loadedWingArchetype = archetype;
+            }
+            if (activeWingGo != null) activeWingGo.SetActive(true);
+            if (assets.albedoTex != null) wingMat.mainTexture = assets.albedoTex;
+            wingMat.SetColor("_Color", wv.useOriginalTex ? Color.white : wv.tintColor);
+            if (directWorldMode)
+                wingMat.SetFloat("_OutlineWidth", 0.0042f);
+        }
+
+        void EquipStarterWingFallback(ItemDef wingItem)
+        {
+            string id = wingItem != null && !string.IsNullOrEmpty(wingItem.id) ? wingItem.id : "wing_aqua";
+            bool isWarm = id.Contains("rose") || id.Contains("sakura") || id.Contains("plum")
+                || id.Contains("sunflower") || id.Contains("cocoa") || id.Contains("pearl")
+                || id.Contains("amber") || id.Contains("crimson") || id.Contains("peach") || id.Contains("honey");
+            string archetype = isWarm ? "wing_rose" : "wing_aqua";
+            if (loadedWingArchetype != archetype || activeWingGo == null)
+            {
+                if (activeWingGo != null) SafeDestroy(activeWingGo);
+                activeWingGo = MountSkinnedPart(ResBase + "Models/" + archetype, wingMat);
+                loadedWingArchetype = archetype;
+            }
+            if (activeWingGo != null) activeWingGo.SetActive(true);
+            Texture2D wTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
+            if (wTex != null) wingMat.mainTexture = wTex;
             Color tint = (id == "wing_aqua" || id == "wing_rose")
                 ? Color.white
-                : Color.Lerp(Color.white, wingItem.accent, 0.48f);
+                : Color.Lerp(Color.white, wingItem != null ? wingItem.accent : Color.white, 0.48f);
             wingMat.SetColor("_Color", tint);
         }
 
@@ -823,47 +1025,77 @@ namespace DressSort
         /// </summary>
         GameObject MountSkinnedPart(string resPath, Material mat)
         {
-            if (boneMap.Count == 0 && heroInstance != null)
-                CacheSkeleton(heroInstance.transform);
             GameObject prefab = Resources.Load<GameObject>(resPath);
-            if (prefab == null) return null;
+            return MountSkinnedPartFromPrefab(prefab, mat, "Pelvis");
+        }
+
+        GameObject MountSkinnedPartFromPrefab(GameObject prefab, Material mat, string fallbackBoneName)
+        {
+            if (prefab == null || heroInstance == null) return null;
+            if (boneMap.Count == 0)
+                CacheSkeleton(heroInstance.transform);
 
             GameObject temp = Instantiate(prefab);
             SkinnedMeshRenderer srcSmr = temp.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            if (srcSmr == null || srcSmr.sharedMesh == null)
+            if (srcSmr != null && srcSmr.sharedMesh != null)
+            {
+                EnsureOutlineTangentsRuntime(srcSmr.sharedMesh);
+
+                var partGo = new GameObject(srcSmr.gameObject.name);
+                partGo.transform.SetParent(heroInstance.transform, false);
+                var dstSmr = partGo.AddComponent<SkinnedMeshRenderer>();
+                dstSmr.sharedMesh = srcSmr.sharedMesh;
+                dstSmr.sharedMaterial = mat;
+                dstSmr.localBounds = srcSmr.localBounds;
+                dstSmr.updateWhenOffscreen = true;
+
+                Transform[] srcBones = srcSmr.bones;
+                var remapped = new Transform[srcBones.Length];
+                for (int i = 0; i < srcBones.Length; i++)
+                {
+                    string bn = srcBones[i] != null ? srcBones[i].name : null;
+                    if (!string.IsNullOrEmpty(bn) && boneMap.TryGetValue(bn, out Transform targetBone))
+                        remapped[i] = targetBone;
+                    else if (!string.IsNullOrEmpty(fallbackBoneName) && boneMap.TryGetValue(fallbackBoneName, out Transform fb))
+                        remapped[i] = fb;
+                    else
+                        remapped[i] = heroInstance.transform;
+                }
+                dstSmr.bones = remapped;
+                if (srcSmr.rootBone != null && boneMap.TryGetValue(srcSmr.rootBone.name, out Transform rb))
+                    dstSmr.rootBone = rb;
+                else if (boneMap.TryGetValue("Pelvis", out Transform pelvis))
+                    dstSmr.rootBone = pelvis;
+
+                SafeDestroy(temp);
+                return partGo;
+            }
+
+            // 兼容静态无骨骼挂件（如单件背饰/头冠），直接精准挂载到对应目标骨骼！
+            MeshFilter srcMf = temp.GetComponentInChildren<MeshFilter>(true);
+            if (srcMf == null || srcMf.sharedMesh == null)
             {
                 SafeDestroy(temp);
                 return null;
             }
 
-            EnsureOutlineTangentsRuntime(srcSmr.sharedMesh);
+            EnsureOutlineTangentsRuntime(srcMf.sharedMesh);
+            Transform attachBone = (!string.IsNullOrEmpty(fallbackBoneName) && boneMap.TryGetValue(fallbackBoneName, out Transform b))
+                ? b
+                : heroInstance.transform;
 
-            var partGo = new GameObject(srcSmr.gameObject.name);
-            partGo.transform.SetParent(heroInstance.transform, false);
-            var dstSmr = partGo.AddComponent<SkinnedMeshRenderer>();
-            dstSmr.sharedMesh = srcSmr.sharedMesh;
-            dstSmr.sharedMaterial = mat;
-            dstSmr.localBounds = srcSmr.localBounds;
-            dstSmr.updateWhenOffscreen = true;
-
-            Transform[] srcBones = srcSmr.bones;
-            var remapped = new Transform[srcBones.Length];
-            for (int i = 0; i < srcBones.Length; i++)
-            {
-                string bn = srcBones[i] != null ? srcBones[i].name : null;
-                if (!string.IsNullOrEmpty(bn) && boneMap.TryGetValue(bn, out Transform targetBone))
-                    remapped[i] = targetBone;
-                else
-                    remapped[i] = heroInstance.transform;
-            }
-            dstSmr.bones = remapped;
-            if (srcSmr.rootBone != null && boneMap.TryGetValue(srcSmr.rootBone.name, out Transform rb))
-                dstSmr.rootBone = rb;
-            else if (boneMap.TryGetValue("Pelvis", out Transform pelvis))
-                dstSmr.rootBone = pelvis;
-
+            var staticGo = new GameObject(srcMf.gameObject.name, typeof(MeshFilter), typeof(MeshRenderer));
+            staticGo.transform.SetParent(attachBone, false);
+            staticGo.transform.localPosition = Vector3.zero;
+            staticGo.transform.localRotation = Quaternion.identity;
+            staticGo.transform.localScale = Vector3.one;
+            staticGo.GetComponent<MeshFilter>().sharedMesh = srcMf.sharedMesh;
+            var mr = staticGo.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
             SafeDestroy(temp);
-            return partGo;
+            return staticGo;
         }
 
         public string DebugSummary()

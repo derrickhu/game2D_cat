@@ -124,8 +124,8 @@ namespace DressSort
         void Build(GameDatabase database, RectTransform safe)
         {
             db = database;
-            Mystery = Res("mystery");
-            Crown = Res("crown");
+            Mystery = Resources.Load<Sprite>("Dress3D/Board25D/prop_mystery_box") ?? Res("mystery");
+            Crown = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoCrown, false) ?? Res("crown");
             Check = db != null && db.packCheck != null ? db.packCheck : null;
             seatSprite = Res("seat");
             laneSprite = Res("lane");
@@ -184,8 +184,14 @@ namespace DressSort
             machine.pivot = new Vector2(0.5f, 0f);
             machine.anchoredPosition = new Vector2(0f, -MachineFloor);
 
-            washer = UiKit.Icon(machine, "Washer", Res("washer"), new Vector2(0.5f, 0f),
-                new Vector2(-300f, 139f), new Vector2(220f, 278f));
+            Sprite washerFallback = Res("washer");
+            washer = UiKit.Icon(machine, "Washer", washerFallback, new Vector2(0.5f, 0f),
+                new Vector2(-300f, 142f), new Vector2(240f, 286f));
+            washer.preserveAspect = true;
+            washer.raycastTarget = false;
+            Ui3DKits.AddSoftShadow(washer, new Vector2(0f, -6f), Ui3DKits.CocoaShadow);
+            ArtPackLoader.BindPropUiSprite(washer, "prop_washer_candy", washerFallback);
+
             gate = UiKit.Icon(machine, "Gate", Res("gate"), new Vector2(0.5f, 0f),
                 new Vector2(30f, 164f), new Vector2(240f, 327f));
             for (int i = 0; i < queue.Length; i++)
@@ -193,6 +199,11 @@ namespace DressSort
                 queue[i] = UiKit.Icon(gate.transform, "Queue_" + i, Mystery, new Vector2(0.5f, 0f),
                     QueueSlot(i), new Vector2(96f, 96f));
             }
+
+            // 右侧柜台 3D 配送车微缩摆件（与左洗衣机呼应，避让右上重开按钮与微信胶囊）
+            Ui3DKits.MakeHeroPropAccent(machine, "VanAccent", new Vector2(0.5f, 0f),
+                new Vector2(336f, 108f), new Vector2(182f, 152f),
+                "prop_delivery_van", ArtPackLoader.PackPropsMeta, Ui3DKits.Keys.IcoEvent);
         }
 
         /// <summary>门里排队的第 i 个（0 是最下面、下一件要落的）。</summary>
@@ -205,12 +216,12 @@ namespace DressSort
             return gate.rectTransform.TransformPoint(new Vector3(0f, -gate.rectTransform.rect.height * 0.5f + 40f, 0f));
         }
 
-        /// <summary>屏幕顶上被刘海和胶囊占掉以后，洗衣机和门按剩下的高度缩一点。</summary>
+        /// <summary>屏幕顶上被刘海、胶囊和顶栏计数胶囊占掉以后，洗衣机和门按剩下的净空等比缩放，留出清晰空气感。</summary>
         void FitMachine()
         {
             if (machine == null) return;
-            float room = MachineFloor - ScreenFit.TopPad - 12f;
-            float scale = Mathf.Clamp(room / 340f, 0.62f, 1f);
+            float room = MachineFloor - (ScreenFit.TopPad + 114f);
+            float scale = Mathf.Clamp(room / 335f, 0.60f, 1f);
             machine.localScale = new Vector3(1f, scale, 1f);
             if (washer != null) washer.rectTransform.localScale = new Vector3(scale, 1f, 1f);
             if (gate != null) gate.rectTransform.localScale = new Vector3(scale, 1f, 1f);
@@ -227,11 +238,11 @@ namespace DressSort
 
         void BuildLanes()
         {
-            Sprite lockSprite = db != null ? db.packLock : null;
-            Sprite adSprite = db != null ? db.packAd : null;
+            Sprite lockSprite = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock") ?? (db != null ? db.packLock : null);
+            Sprite adSprite = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay, false) ?? (db != null ? db.packAd : null);
             for (int i = 0; i < PackBoard.ColumnCount; i++)
             {
-                Image face = UiKit.Icon(transform, "Lane_" + i, laneSprite != null ? laneSprite : UiKit.Rounded,
+                Image face = UiKit.Icon(transform, "Lane_" + i, laneSprite != null ? laneSprite : Ui3DKits.GetSprite(Ui3DKits.Keys.CardSlot, false) ?? UiKit.Rounded,
                     new Vector2(0.5f, 1f), Vector2.zero, new Vector2(LaneW, LaneH));
                 face.preserveAspect = false;
                 face.type = Image.Type.Sliced;
@@ -247,15 +258,15 @@ namespace DressSort
                 stacks[i] = UiKit.Stretch(face.transform, "Stack");
 
                 lockIcons[i] = UiKit.Icon(face.transform, "Lock", lockSprite, new Vector2(0.5f, 1f),
-                    new Vector2(0f, -70f), new Vector2(70f, 84f));
-                lockLabels[i] = UiKit.Label(face.transform, "LockText", "", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, -30f), new Vector2(LaneW, 360f), 30, Color.white);
+                    new Vector2(0f, -70f), new Vector2(76f, 84f));
+                lockIcons[i].preserveAspect = true;
+                lockLabels[i] = Ui3DKits.MakeText(face.transform, "LockText", "", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, -30f), new Vector2(LaneW, 360f), 30, Color.white,
+                    TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
                 lockLabels[i].lineSpacing = 0.92f;
-                var rim = lockLabels[i].gameObject.AddComponent<Outline>();
-                rim.effectColor = new Color(0.25f, 0.18f, 0.2f, 0.55f);
-                rim.effectDistance = new Vector2(2f, -2f);
                 adBadges[i] = UiKit.Icon(face.transform, "Ad", adSprite, new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 130f), new Vector2(64f, 70f));
+                    new Vector2(0f, 130f), new Vector2(68f, 68f));
+                adBadges[i].preserveAspect = true;
                 readyMarks[i] = UiKit.Icon(face.transform, "Ready", Check, new Vector2(0.5f, 1f),
                     new Vector2(0f, -36f), new Vector2(76f, 82f));
                 readyMarks[i].enabled = false;
@@ -341,7 +352,8 @@ namespace DressSort
             carBody.rectTransform.anchorMax = Vector2.one;
             carBody.rectTransform.offsetMin = Vector2.zero;
             carBody.rectTransform.offsetMax = Vector2.zero;
-            driverKey = UiKit.Icon(carBody.transform, "Key", db != null ? db.gameKey : null, new Vector2(0f, 0f),
+            Sprite keySprite = Resources.Load<Sprite>("Dress3D/Board25D/prop_wing_key") ?? (db != null ? db.gameKey : null);
+            driverKey = UiKit.Icon(carBody.transform, "Key", keySprite, new Vector2(0f, 0f),
                 Vector2.zero, new Vector2(60f, 60f));
             for (int i = 0; i < seats.Length; i++)
             {
@@ -502,65 +514,49 @@ namespace DressSort
 
         void BuildButtons()
         {
-            boardButton = ActionButton("上车", db != null ? db.packBtn : null, -250f, Color.white);
-            refillButton = ActionButton("补充", db != null ? db.packRefill : null, 250f, Cocoa);
+            boardButton = ActionButton("上车", Ui3DKits.Keys.BtnGold, -238f, Color.white);
+            refillButton = ActionButton("补充", Ui3DKits.Keys.BtnSky, 238f, Color.white);
         }
 
-        Button ActionButton(string caption, Sprite sprite, float x, Color ink)
+        Button ActionButton(string caption, string spriteKey, float x, Color ink)
         {
-            Image face = UiKit.Icon(transform, "Btn_" + caption, sprite, new Vector2(0.5f, 0f),
-                new Vector2(x, ButtonY), new Vector2(330f, 150f));
-            face.preserveAspect = true;
-            if (face.sprite == null) face.sprite = UiKit.Rounded;
-            Text label = UiKit.Label(face.transform, "Text", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 4f), new Vector2(320f, 72f), 48, ink);
-            if (ink == Color.white)
-            {
-                var shadow = label.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = Shade;
-                shadow.effectDistance = new Vector2(0f, -3f);
-            }
-            face.raycastTarget = true;
-            var button = face.gameObject.AddComponent<Button>();
-            button.targetGraphic = face;
-            button.transition = Selectable.Transition.None;
-            PressScale.Attach(button, 0.92f);
+            Button button = Ui3DKits.MakeJellyButton(transform, "Btn_" + caption, spriteKey, caption,
+                new Vector2(0.5f, 0f), new Vector2(x, ButtonY), new Vector2(368f, 114f),
+                44, ink, outlineText: true, pressedScale: 0.92f);
+            Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -6f));
+            Text label = button.GetComponentInChildren<Text>();
+            if (label != null)
+                Ui3DKits.AddSoftShadow(label, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
             return button;
         }
 
         void BuildToast()
         {
-            toastPlate = UiKit.Icon(transform, "Toast", UiKit.Rounded, new Vector2(0.5f, 1f), Vector2.zero,
-                new Vector2(640f, 64f));
-            toastPlate.type = Image.Type.Sliced;
-            toastPlate.preserveAspect = false;
-            toastPlate.color = new Color(0.29f, 0.15f, 0.17f, 0.82f);
-            toastLabel = UiKit.Label(toastPlate.transform, "Text", "", new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(620f, 60f), 30, Color.white);
+            toastPlate = Ui3DKits.MakeCreamCard(transform, "Toast", new Vector2(0.5f, 1f), Vector2.zero,
+                new Vector2(640f, 72f), slotStyle: false);
+            Ui3DKits.AddSoftShadow(toastPlate, new Vector2(0f, -5f));
+            toastLabel = Ui3DKits.MakeText(toastPlate.transform, "Text", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(608f, 56f), Ui3DKits.T3, Ui3DKits.Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
             toastPlate.gameObject.SetActive(false);
         }
 
         void BuildTop(RectTransform safe)
         {
             topBar = UiKit.Stretch(safe != null ? safe : (RectTransform)transform, "PackTop");
-            Image back = UiKit.Icon(topBar, "Back", db != null ? db.dressupBack : null,
-                new Vector2(0f, 1f), new Vector2(84f, -60f), new Vector2(96f, 104f));
-            back.raycastTarget = true;
-            backButton = back.gameObject.AddComponent<Button>();
-            backButton.targetGraphic = back;
-            backButton.transition = Selectable.Transition.None;
-            PressScale.Attach(backButton, 0.9f);
+            backButton = Ui3DKits.MakeBackButton(topBar, new Vector2(0f, 1f), new Vector2(96f, -50f));
 
-            restartButton = UiKit.Button(topBar, "重开", new Vector2(1f, 1f), new Vector2(-96f, -150f),
-                new Vector2(140f, 68f), Chip.White, 30, () => { });
-            restartButton.onClick.RemoveAllListeners();
-            PressScale.Attach(restartButton, 0.9f);
+            // 居中 3D 顶栏计数胶囊（右沿 <= 680px，彻底避让微信右上胶囊并与下方挂架留足间距）
+            Image playsPill = Ui3DKits.MakeHudPill(topBar, "PlaysPill", new Vector2(0.5f, 1f),
+                new Vector2(0f, -50f), new Vector2(276f, 74f), Ui3DKits.Keys.IcoEvent,
+                "今日 0/2", Ui3DKits.T3, out playsLabel, out _, Ui3DKits.CreamLight, Ui3DKits.Keys.PillHud);
+            Ui3DKits.AddSoftShadow(playsPill, new Vector2(0f, -5f));
 
-            playsLabel = UiKit.Label(topBar, "Plays", "", new Vector2(0.5f, 1f), new Vector2(0f, -60f),
-                new Vector2(320f, 56f), 32, Cocoa);
-            var playsRim = playsLabel.gameObject.AddComponent<Outline>();
-            playsRim.effectColor = new Color(1f, 0.96f, 0.93f, 0.95f);
-            playsRim.effectDistance = new Vector2(2f, -2f);
+            // 重开钮放在胶囊下方安全位（y = -148）
+            restartButton = Ui3DKits.MakeJellyButton(topBar, "Restart", Ui3DKits.Keys.BtnCocoa, "重开",
+                new Vector2(1f, 1f), new Vector2(-96f, -148f), new Vector2(146f, 68f),
+                Ui3DKits.T3, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.92f);
+            Ui3DKits.AddSoftShadow(restartButton.targetGraphic, new Vector2(0f, -4f));
         }
 
         public void SetPlays(int used, int total)
@@ -575,8 +571,8 @@ namespace DressSort
             FitMachine();
             PlaceLanes();
             float pad = ScreenFit.BottomPad;
-            if (boardButton != null) ((RectTransform)boardButton.transform).anchoredPosition = new Vector2(-250f, ButtonY + pad);
-            if (refillButton != null) ((RectTransform)refillButton.transform).anchoredPosition = new Vector2(250f, ButtonY + pad);
+            if (boardButton != null) ((RectTransform)boardButton.transform).anchoredPosition = new Vector2(-238f, ButtonY + pad);
+            if (refillButton != null) ((RectTransform)refillButton.transform).anchoredPosition = new Vector2(238f, ButtonY + pad);
             if (track != null) track.anchoredPosition = new Vector2(0f, TrackY + pad);
             if (carRoot != null) carRoot.anchoredPosition = new Vector2(carRoot.anchoredPosition.x, CarFloor + pad);
             if (toastPlate != null)
@@ -595,16 +591,16 @@ namespace DressSort
         {
             if (button == null) return;
             var image = button.targetGraphic as Image;
-            if (image != null) image.color = on ? Color.white : new Color(0.66f, 0.64f, 0.66f, 1f);
+            if (image != null) image.color = on ? Color.white : new Color(0.76f, 0.72f, 0.74f, 0.94f);
         }
 
         void LateUpdate()
         {
             if (boardButton != null)
             {
-                var press = boardButton.GetComponent<PressScale>();
-                if (press != null)
-                    press.Rest = boardHot ? 1.04f + Mathf.Sin(Time.unscaledTime * 6f) * 0.05f : 1f;
+                var squish = boardButton.GetComponent<Ui3DPressSquish>();
+                if (squish != null)
+                    squish.RestScale = boardHot ? 1.035f + Mathf.Sin(Time.unscaledTime * 5.6f) * 0.04f : 1f;
             }
             if (gate != null && queue != null)
             {
@@ -673,8 +669,8 @@ namespace DressSort
         {
             RectTransform rect = toastPlate.rectTransform;
             float t = 0f;
-            toastPlate.color = new Color(0.29f, 0.15f, 0.17f, 0.82f);
-            toastLabel.color = Color.white;
+            toastPlate.color = Color.white;
+            toastLabel.color = Ui3DKits.Cocoa;
             while (t < 0.2f)
             {
                 t += Time.deltaTime;
@@ -688,8 +684,8 @@ namespace DressSort
             {
                 t += Time.deltaTime;
                 float a = 1f - t / 0.25f;
-                toastPlate.color = new Color(0.29f, 0.15f, 0.17f, 0.82f * a);
-                toastLabel.color = new Color(1f, 1f, 1f, a);
+                toastPlate.color = new Color(1f, 1f, 1f, a);
+                toastLabel.color = new Color(Ui3DKits.Cocoa.r, Ui3DKits.Cocoa.g, Ui3DKits.Cocoa.b, a);
                 yield return null;
             }
             toastPlate.gameObject.SetActive(false);
@@ -720,7 +716,7 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 暗底 + 转动的光 + 标题条 + 奖励一排 + 两个按钮。primary 是金色按钮，ad 带视频角标。
+        /// 3D 休闲风活动结算/救援弹窗：暖瓷奶油 3D 面板 + 顶部丝带标题 + 旋转金芒 + 奖励槽 + 高光泽 3D 果冻按钮。
         /// 任一按钮按下都先关掉弹窗再回调。
         /// </summary>
         public IEnumerator Popup(string title, string sub, List<PopupItem> items, string primary, UnityAction onPrimary,
@@ -729,75 +725,99 @@ namespace DressSort
             RectTransform layer = UiKit.Stretch(popupLayer, "Popup");
             layer.SetAsLastSibling();
             Image dim = layer.gameObject.AddComponent<Image>();
-            dim.color = new Color(0.12f, 0.06f, 0.08f, 0f);
+            dim.color = new Color(0.16f, 0.08f, 0.11f, 0f);
             dim.raycastTarget = true;
 
-            RectTransform card = UiKit.Rect(layer, "Card", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(860f, 760f));
+            var boardSize = new Vector2(860f, 680f);
+            RectTransform card = UiKit.Rect(layer, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, boardSize);
             Image glow = null;
             if (rays && db != null && db.rewardRays != null)
             {
-                glow = UiKit.Icon(card, "Rays", db.rewardRays, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f),
-                    new Vector2(1100f, 1100f));
-                glow.color = new Color(1f, 0.93f, 0.6f, 0.75f);
+                glow = UiKit.Icon(card, "Rays", db.rewardRays, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f),
+                    new Vector2(1060f, 1060f));
+                glow.color = new Color(1f, 0.93f, 0.6f, 0.72f);
+                glow.raycastTarget = false;
             }
-            Image plate = UiKit.Icon(card, "Plate", UiKit.Rounded, new Vector2(0.5f, 0.5f), new Vector2(0f, -30f),
-                new Vector2(780f, 520f));
-            plate.type = Image.Type.Sliced;
-            plate.preserveAspect = false;
-            plate.color = new Color(1f, 0.97f, 0.93f, 1f);
-            var plateRim = plate.gameObject.AddComponent<Outline>();
-            plateRim.effectColor = Cocoa;
-            plateRim.effectDistance = new Vector2(4f, -4f);
 
-            Image ribbon = UiKit.Icon(card, "Ribbon", db != null ? db.rewardRibbon : null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 250f), new Vector2(700f, 170f));
-            if (ribbon.sprite == null)
-            {
-                ribbon.sprite = UiKit.Rounded;
-                ribbon.type = Image.Type.Sliced;
-                ribbon.color = new Color(0.93f, 0.33f, 0.4f, 1f);
-                ribbon.rectTransform.sizeDelta = new Vector2(600f, 110f);
-            }
-            Text head = UiKit.Label(ribbon.transform, "Title", title, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f),
-                new Vector2(680f, 90f), 56, Color.white);
-            var headShadow = head.gameObject.AddComponent<Outline>();
-            headShadow.effectColor = new Color(0.45f, 0.08f, 0.16f, 0.9f);
-            headShadow.effectDistance = new Vector2(3f, -3f);
+            Image plate = Ui3DKits.MakeCreamCard(card, "Plate", new Vector2(0.5f, 0.5f), Vector2.zero,
+                boardSize, slotStyle: false);
+            plate.raycastTarget = true;
+            Ui3DKits.AddSoftShadow(plate, new Vector2(0f, -10f));
 
-            Text subLabel = UiKit.Label(card, "Sub", sub ?? "", new Vector2(0.5f, 0.5f), new Vector2(0f, 120f),
-                new Vector2(720f, 60f), 34, Cocoa);
+            // 顶部高光泽丝带标题（胜利走耀金，堵车救援走玫瑰粉）
+            string ribKey = rays ? Ui3DKits.Keys.BtnGold : Ui3DKits.Keys.BtnRose;
+            Image tailL = UiKit.Icon(card, "TailL", Ui3DKits.FallbackPill, new Vector2(0.5f, 0.5f),
+                new Vector2(-264f, boardSize.y * 0.5f - 14f), new Vector2(104f, 54f));
+            tailL.color = rays ? new Color32(0xD8, 0x86, 0x16, 0xFF) : new Color32(0xC8, 0x2F, 0x62, 0xFF);
+            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 10f);
+            tailL.raycastTarget = false;
+
+            Image tailR = UiKit.Icon(card, "TailR", Ui3DKits.FallbackPill, new Vector2(0.5f, 0.5f),
+                new Vector2(264f, boardSize.y * 0.5f - 14f), new Vector2(104f, 54f));
+            tailR.color = tailL.color;
+            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -10f);
+            tailR.raycastTarget = false;
+
+            Image ribbon = UiKit.Rect(card, "Ribbon", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, boardSize.y * 0.5f - 2f), new Vector2(560f, 106f)).gameObject.AddComponent<Image>();
+            ribbon.raycastTarget = false;
+            Ui3DKits.ApplySprite(ribbon, ribKey, new Vector2(560f, 106f), null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(ribbon, new Vector2(0f, -6f));
+
+            Text head = Ui3DKits.MakeText(ribbon.transform, "Title", title, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f), new Vector2(520f, 76f), Ui3DKits.T0, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            head.resizeTextForBestFit = true;
+            head.resizeTextMinSize = Ui3DKits.T2;
+            head.resizeTextMaxSize = Ui3DKits.T0;
+
+            Text subLabel = Ui3DKits.MakeText(card, "Sub", sub ?? "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 174f), new Vector2(760f, 68f), Ui3DKits.T2, Ui3DKits.Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+            subLabel.resizeTextForBestFit = true;
+            subLabel.resizeTextMinSize = Ui3DKits.T4;
+            subLabel.resizeTextMaxSize = Ui3DKits.T2;
 
             var pops = new List<RectTransform>();
             int n = items != null ? items.Count : 0;
-            float pitch = n > 3 ? 170f : 200f;
-            for (int i = 0; i < n; i++)
+            if (n > 0)
             {
-                float x = (i - (n - 1) * 0.5f) * pitch;
-                Image disc = UiKit.Icon(card, "Item_" + i, UiKit.Circle, new Vector2(0.5f, 0.5f), new Vector2(x, -10f),
-                    new Vector2(150f, 150f));
-                disc.color = new Color(1f, 0.9f, 0.8f, 1f);
-                UiKit.Icon(disc.transform, "Icon", items[i].Icon, new Vector2(0.5f, 0.5f), new Vector2(0f, 6f),
-                    new Vector2(118f, 118f));
-                Text count = UiKit.Label(disc.transform, "Count", "×" + items[i].Count, new Vector2(0.5f, 0f),
-                    new Vector2(0f, -10f), new Vector2(150f, 50f), 40, Cocoa);
-                var countRim = count.gameObject.AddComponent<Outline>();
-                countRim.effectColor = Color.white;
-                countRim.effectDistance = new Vector2(2f, -2f);
-                disc.rectTransform.localScale = Vector3.zero;
-                pops.Add(disc.rectTransform);
+                float pitch = n > 3 ? 172f : 206f;
+                for (int i = 0; i < n; i++)
+                {
+                    float x = (i - (n - 1) * 0.5f) * pitch;
+                    Image slot = Ui3DKits.MakeCreamCard(card, "Item_" + i, new Vector2(0.5f, 0.5f),
+                        new Vector2(x, 8f), new Vector2(156f, 168f), slotStyle: true);
+                    Ui3DKits.AddSoftShadow(slot, new Vector2(0f, -4f));
+                    Image ico = UiKit.Icon(slot.transform, "Icon", items[i].Icon, new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, 16f), new Vector2(102f, 102f));
+                    ico.preserveAspect = true;
+                    ico.raycastTarget = false;
+                    Ui3DKits.MakeText(slot.transform, "Count", "×" + items[i].Count, new Vector2(0.5f, 0f),
+                        new Vector2(0f, 26f), new Vector2(142f, 44f), Ui3DKits.T2, Ui3DKits.Cocoa,
+                        TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+                    slot.rectTransform.localScale = Vector3.zero;
+                    pops.Add(slot.rectTransform);
+                }
+            }
+            else
+            {
+                // 无材料列表（例如全送达或堵车救援）时展示 3D 甜心配送车摆件，消除中部空白感
+                Image van = Ui3DKits.MakeHeroPropAccent(card, "HeroVan", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 12f), new Vector2(210f, 176f),
+                    "prop_delivery_van", ArtPackLoader.PackPropsMeta, Ui3DKits.Keys.IcoEvent);
+                van.rectTransform.localScale = Vector3.zero;
+                pops.Add(van.rectTransform);
             }
 
             bool closed = false;
-            UnityAction close = () =>
-            {
-                closed = true;
-            };
+            UnityAction close = () => { closed = true; };
             float by = -210f;
             Button main = null, side = null;
             if (!string.IsNullOrEmpty(ad))
             {
-                side = PopupButton(card, ad, new Vector2(-180f, by), AdButton.Face(db), Cocoa, true);
-                main = PopupButton(card, primary, new Vector2(180f, by), db != null ? db.rewardBtn : null, Cocoa, false);
+                side = PopupButton(card, ad, new Vector2(-190f, by), Ui3DKits.Keys.BtnEmerald, Color.white, true);
+                main = PopupButton(card, primary, new Vector2(190f, by), Ui3DKits.Keys.BtnGold, Color.white, false);
                 Sfx.BindClick(side, () =>
                 {
                     close();
@@ -806,7 +826,7 @@ namespace DressSort
             }
             else
             {
-                main = PopupButton(card, primary, new Vector2(0f, by), db != null ? db.rewardBtn : null, Cocoa, false);
+                main = PopupButton(card, primary, new Vector2(0f, by), Ui3DKits.Keys.BtnGold, Color.white, false);
             }
             Sfx.BindClick(main, () =>
             {
@@ -814,28 +834,28 @@ namespace DressSort
                 onPrimary?.Invoke();
             });
 
+            Ui3DKits.FitBoardToSafeArea(card, boardSize, 76f);
+            Vector3 targetScale = card.localScale;
             card.localScale = Vector3.zero;
             float t = 0f;
-            while (t < 0.32f)
+            while (t < 0.30f)
             {
                 t += Time.deltaTime;
-                float k = t / 0.32f;
-                dim.color = new Color(0.12f, 0.06f, 0.08f, 0.62f * Mathf.Clamp01(k * 1.6f));
-                card.localScale = Vector3.one * Mathf.Max(0.01f, Ease.OutBack(k, 1.9f));
+                float k = t / 0.30f;
+                dim.color = new Color(0.16f, 0.08f, 0.11f, 0.62f * Mathf.Clamp01(k * 1.6f));
+                card.localScale = targetScale * Mathf.Max(0.01f, Ease.OutBack(k, 1.9f));
                 yield return null;
             }
-            card.localScale = Vector3.one;
+            card.localScale = targetScale;
             for (int i = 0; i < pops.Count; i++)
                 StartCoroutine(PopIn(pops[i], i * 0.09f));
 
+            var mainSquish = main != null ? main.GetComponent<Ui3DPressSquish>() : null;
             while (!closed)
             {
                 if (glow != null) glow.rectTransform.Rotate(0f, 0f, -24f * Time.deltaTime);
-                if (main != null)
-                {
-                    float s = 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.035f;
-                    main.transform.localScale = Vector3.one * s;
-                }
+                if (mainSquish != null)
+                    mainSquish.RestScale = 1f + Mathf.Sin(Time.unscaledTime * 4.8f) * 0.03f;
                 yield return null;
             }
 
@@ -844,32 +864,39 @@ namespace DressSort
             {
                 t += Time.deltaTime;
                 float k = 1f - t / 0.16f;
-                card.localScale = Vector3.one * Mathf.Max(0.01f, k);
-                dim.color = new Color(0.12f, 0.06f, 0.08f, 0.62f * k);
+                card.localScale = targetScale * Mathf.Max(0.01f, k);
+                dim.color = new Color(0.16f, 0.08f, 0.11f, 0.62f * k);
                 yield return null;
             }
             UiKit.Discard(layer);
         }
 
-        Button PopupButton(RectTransform parent, string caption, Vector2 at, Sprite sprite, Color ink, bool adBadge)
+        Button PopupButton(RectTransform parent, string caption, Vector2 at, string spriteKey, Color ink, bool adBadge)
         {
-            Image face = UiKit.Icon(parent, "Btn_" + caption, sprite, new Vector2(0.5f, 0.5f), at, new Vector2(320f, 130f));
-            face.preserveAspect = true;
-            if (face.sprite == null) face.sprite = UiKit.Rounded;
-            face.raycastTarget = true;
-            Text label = UiKit.Label(face.transform, "Text", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(adBadge ? 22f : 0f, 4f), new Vector2(300f, 64f), 40, ink);
-            if (ink == Color.white)
+            Button button = Ui3DKits.MakeJellyButton(parent, "Btn_" + caption, spriteKey, caption,
+                new Vector2(0.5f, 0.5f), at, new Vector2(344f, 102f), Ui3DKits.T1, ink,
+                outlineText: true, pressedScale: 0.92f);
+            Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -6f));
+            Text label = button.GetComponentInChildren<Text>();
+            if (label != null)
             {
-                var shadow = label.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = Shade;
-                shadow.effectDistance = new Vector2(0f, -3f);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = Ui3DKits.T3;
+                label.resizeTextMaxSize = Ui3DKits.T1;
+                if (adBadge)
+                {
+                    Sprite adSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay, false);
+                    if (adSp != null)
+                    {
+                        Image ico = UiKit.Icon(button.transform, "AdIcon", adSp, new Vector2(0f, 0.5f),
+                            new Vector2(54f, 4f), new Vector2(54f, 54f));
+                        ico.preserveAspect = true;
+                        ico.raycastTarget = false;
+                        label.rectTransform.anchoredPosition = new Vector2(24f, 4f);
+                        label.rectTransform.sizeDelta = new Vector2(246f, 70f);
+                    }
+                }
             }
-            var button = face.gameObject.AddComponent<Button>();
-            button.targetGraphic = face;
-            button.transition = Selectable.Transition.None;
-            if (adBadge)
-                AdButton.Apply(button, db);
             return button;
         }
 

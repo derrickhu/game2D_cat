@@ -32,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_CS = ROOT / "Assets/DressSort/Scripts/Platform/CdnManifest.cs"
 CDN_OUT = ROOT / "Library/CdnOut/StreamingAssets"
 ARTPACKS_DIR = CDN_OUT / "ArtPacks"
+SHADOW_ARTPACKS_DIR = ROOT / "wechat-minigame/cdn_artpacks"
+ARTCDN_SRC_DIR = ROOT / "Assets/DressSort/ArtCdn"
 WX_KIT_CONFIG = ROOT / "wechat-minigame/minigame/wx-game-kit/config.json"
 WX_GAME_JS = ROOT / "wechat-minigame/minigame/game.js"
 WEBGL_DIR = ROOT / "wechat-minigame/webgl"
@@ -238,13 +240,42 @@ def parse_manifest_rels() -> list[str]:
     return [m.group(2) for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', text)]
 
 
-def collect_local_artpacks() -> tuple[list[Path], Path | None]:
-    """扫描 Library/CdnOut/StreamingAssets/ArtPacks/ 下的 *.bundle 和 ArtPackManifest.json。"""
-    if not ARTPACKS_DIR.is_dir():
-        return [], None
-    bundles = sorted(p for p in ARTPACKS_DIR.glob("*.bundle") if p.is_file())
-    manifest = ARTPACKS_DIR / "ArtPackManifest.json"
-    return bundles, (manifest if manifest.is_file() else None)
+def resolve_artpacks_dir() -> Path | None:
+    """自动选择最新的有效 ArtPacks 产物目录（兼容主仓 Library/CdnOut 与影子导出回传 wechat-minigame/cdn_artpacks）。"""
+    candidates: list[tuple[float, Path]] = []
+    for d in (ARTPACKS_DIR, SHADOW_ARTPACKS_DIR):
+        if not d.is_dir():
+            continue
+        manifest = d / "ArtPackManifest.json"
+        bundles = list(d.glob("*.bundle"))
+        if bundles or manifest.is_file():
+            mtime = manifest.stat().st_mtime if manifest.is_file() else max(b.stat().st_mtime for b in bundles)
+            # 优先有真实 bundle 的目录；同有 bundle 时取更新的那个
+            score = (1e12 if bundles else 0.0) + mtime
+            candidates.append((score, d))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    return candidates[0][1]
+
+
+def collect_local_artpacks() -> tuple[list[Path], Path | None, Path | None]:
+    """扫描最新 ArtPacks 目录下的 *.bundle 和 ArtPackManifest.json。"""
+    active_dir = resolve_artpacks_dir()
+    if active_dir is None:
+        return [], None, None
+    bundles = sorted(p for p in active_dir.glob("*.bundle") if p.is_file())
+    manifest = active_dir / "ArtPackManifest.json"
+    return bundles, (manifest if manifest.is_file() else None), active_dir
+
+
+def has_artcdn_source_assets() -> bool:
+    if not ARTCDN_SRC_DIR.is_dir():
+        return False
+    for p in ARTCDN_SRC_DIR.rglob("*"):
+        if p.is_file() and p.suffix.lower() in (".fbx", ".png", ".jpg"):
+            return True
+    return False
 
 
 def detect_wx_cdn_bundle() -> Path | None:
@@ -320,11 +351,19 @@ def main() -> int:
                 missing_manifest.append(rel)
 
     # 2. 检查 ArtPacks/*.bundle + ArtPackManifest.json（共享前缀下 ArtPacks/）
-    artpack_bundles, artpack_manifest = collect_local_artpacks()
+    artpack_bundles, artpack_manifest, artpack_dir = collect_local_artpacks()
+    if has_artcdn_source_assets() and not artpack_bundles:
+        print(
+            "!! [FATAL ArtPacks 门禁拦截] 检测到 Assets/DressSort/ArtCdn/ 已有 Phase 1 资产，但本地未找到任何已构建的 *.bundle！\n"
+            "!! 请先运行 ArtPackBuilder.BuildAllArtPacks()（或重新执行 WxMiniGameMenu.ConvertNow 影子导出）再同步 CDN！",
+            file=sys.stderr,
+        )
+        return 3
     missing_artpacks: list[Path] = []
     manifest_dirty = False
     if artpack_bundles or artpack_manifest is not None:
-        print(f"[CDN 预检] 本地 ArtPacks: {len(artpack_bundles)} 个 .bundle" + (" + ArtPackManifest.json" if artpack_manifest else ""))
+        rel_dir = artpack_dir.relative_to(ROOT) if artpack_dir is not None else Path("ArtPacks")
+        print(f"[CDN 预检] 本地 ArtPacks ({rel_dir}): {len(artpack_bundles)} 个 .bundle" + (" + ArtPackManifest.json" if artpack_manifest else ""))
 
         def check_artpack(path: Path) -> tuple[Path, bool]:
             rel = f"ArtPacks/{path.name}"

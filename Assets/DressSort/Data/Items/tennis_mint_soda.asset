@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b087983e010c9483cb7da0ebf73a9ba9, type: 3}
+  m_Name: tennis_mint_soda
+  m_EditorClassIdentifier: 
+  id: tennis_mint_soda
+  displayName: "\u8584\u8377\u6C7D\u6C34\u88D9"
+  slot: 0
+  icon: {fileID: 0}
+  worn: {fileID: 0}
+  wornBack: {fileID: 0}
+  boardEligible: 1
+  accent: {r: 0.345098, g: 0.800000, b: 0.658824, a: 1}
+  unlockedFromStart: 0
+  layeredWithHair: 1

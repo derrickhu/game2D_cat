@@ -21,6 +21,7 @@ namespace DressSort.EditorTools
     public class Dress3DAssetImporter : AssetPostprocessor
     {
         const string Root3D = "Assets/DressSort/Resources/Dress3D/";
+        const string ArtCdnRoot = "Assets/DressSort/ArtCdn/";
         const string ArtPacksRoot = "Assets/DressSort/ArtPacks/";
         const string ModelsRoot = Root3D + "Models/";
         const string BoardModelsRoot = Root3D + "BoardModels/";
@@ -34,9 +35,13 @@ namespace DressSort.EditorTools
         {
             if (path.StartsWith(ModelsRoot, StringComparison.Ordinal))
                 return true;
+            if (path.StartsWith(ArtCdnRoot, StringComparison.Ordinal))
+            {
+                return path.Contains("/Heads/") || path.Contains("/Wings/") || path.Contains("/Dresses/") || path.Contains("/Models/");
+            }
             if (path.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
             {
-                return path.Contains("/Models/") || path.Contains("/Heads/") || path.Contains("/Wings/");
+                return path.Contains("/Models/") || path.Contains("/Heads/") || path.Contains("/Wings/") || path.Contains("/Dresses/");
             }
             return false;
         }
@@ -48,7 +53,8 @@ namespace DressSort.EditorTools
                 || path.StartsWith(PropsRoot, StringComparison.Ordinal)
                 || path.StartsWith(StagesRoot, StringComparison.Ordinal))
                 return true;
-            if (path.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
+            if (path.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
+                || path.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
             {
                 return !IsRiggedModelPath(path);
             }
@@ -58,7 +64,32 @@ namespace DressSort.EditorTools
         static bool IsManaged3DTexturePath(string path)
         {
             return path.StartsWith(Root3D, StringComparison.Ordinal)
+                || path.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
                 || path.StartsWith(ArtPacksRoot, StringComparison.Ordinal);
+        }
+
+        static bool IsManagedSpriteTexture(string path, out int spriteMaxSize)
+        {
+            if (path.StartsWith(Board25DRoot, StringComparison.Ordinal))
+            {
+                spriteMaxSize = 512;
+                return true;
+            }
+            if (path.StartsWith(ArtCdnRoot, StringComparison.Ordinal))
+            {
+                if (path.Contains("/Board25D/") || path.EndsWith("_ui.png", StringComparison.OrdinalIgnoreCase))
+                {
+                    spriteMaxSize = 512;
+                    return true;
+                }
+                if (path.EndsWith("_icon.png", StringComparison.OrdinalIgnoreCase) || path.Contains("/Icons/"))
+                {
+                    spriteMaxSize = 256;
+                    return true;
+                }
+            }
+            spriteMaxSize = 0;
+            return false;
         }
 
         void OnPreprocessModel()
@@ -109,29 +140,39 @@ namespace DressSort.EditorTools
 
         static void Compute3DTextureSpec(string path, out bool isAlphaMaskTex, out int expectedMaxSize, out TextureWrapMode expectedWrap)
         {
-            // hair_*.png 与 Textures/dress_*.png 的 Alpha 通道均存储「纯头发/纯主布料换色遮罩」，
+            // hair_*.png、ArtCdn/Heads/*/*_albedo.png 与 3D 裙子 *_albedo.png 的 Alpha 通道均存储「纯头发/纯主布料换色遮罩」，
             // 严禁开启 alphaIsTransparency，防止 Unity 颜色膨胀导致发色渗脸或布料色渗入纯白领结！
-            bool isHairMask = path.Contains("/hair_") && !path.Contains("/expr_");
-            bool isDressMask = path.Contains("/dress_") && !path.StartsWith(Board25DRoot, StringComparison.Ordinal);
-            isAlphaMaskTex = isHairMask || isDressMask;
+            bool isStarterHairMask = path.Contains("/hair_") && !path.Contains("/expr_");
+            bool isArtCdnHeadMask = path.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
+                && path.Contains("/Heads/")
+                && path.EndsWith("_albedo.png", StringComparison.OrdinalIgnoreCase);
+            bool isArtCdnDressMask = path.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
+                && path.Contains("/Dresses/")
+                && path.EndsWith("_albedo.png", StringComparison.OrdinalIgnoreCase);
+            bool isDressMask = (path.Contains("/dress_") && !path.StartsWith(Board25DRoot, StringComparison.Ordinal) && !path.Contains("/Board25D/"))
+                || isArtCdnDressMask;
+            isAlphaMaskTex = isStarterHairMask || isArtCdnHeadMask || isDressMask;
 
             bool isStageOrTrim = path.StartsWith(StagesRoot, StringComparison.Ordinal)
                 || path.Contains("/room_")
                 || path.Contains("/board_room_")
                 || path.Contains("/rack_");
             bool isPropTex = path.StartsWith(PropsRoot, StringComparison.Ordinal)
+                || path.Contains("/Props/")
                 || path.Contains("/prop_");
             bool hiRes = isDressMask
+                || isArtCdnHeadMask
                 || isStageOrTrim
                 || isPropTex
+                || path.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
                 || path.EndsWith("body_skin.png", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("face_atlas.png", StringComparison.OrdinalIgnoreCase)
                 || path.Contains("/face_")
                 || path.Contains("/expr_")
                 || path.Contains("/tpl_")
                 || path.Contains("/wing_");
-            // Unity 绝不会把 512px 源图放大到 1024px，因此 max=1024 可原生保真 512px 与 1024px 道具/场景/裙子贴图
-            expectedMaxSize = isHairMask ? 2048 : (hiRes ? 1024 : 512);
+            // Unity 绝不会把 512px 源图放大到 1024px；starter 双头保 2048px，ArtCdn 全量 3D 贴图锁 1024px ASTC_4x4 Q100
+            expectedMaxSize = isStarterHairMask ? 2048 : (hiRes ? 1024 : 512);
             expectedWrap = isStageOrTrim ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
         }
 
@@ -141,15 +182,15 @@ namespace DressSort.EditorTools
 
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = false;
-            Compute3DTextureSpec(assetPath, out bool isHairMaskTex, out int expectedMaxSize, out TextureWrapMode expectedWrap);
-            // hair_*.png 的 Alpha 通道存储「纯头发换色遮罩 (HairMask)」，严禁开启 alphaIsTransparency，
+            Compute3DTextureSpec(assetPath, out bool isAlphaMaskTex, out int expectedMaxSize, out TextureWrapMode expectedWrap);
+            // hair_*.png 与 ArtCdn/Heads/*_albedo.png 的 Alpha 通道存储「纯头发换色遮罩 (HairMask)」，严禁开启 alphaIsTransparency，
             // 否则 Unity 导入器会对 alpha=0 的脸部像素执行 RGB 颜色膨胀导致发色渗脸！
-            ti.alphaIsTransparency = !isHairMaskTex;
+            ti.alphaIsTransparency = !isAlphaMaskTex;
             ti.filterMode = FilterMode.Bilinear;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
 
-            if (assetPath.StartsWith(Board25DRoot, StringComparison.Ordinal))
+            if (IsManagedSpriteTexture(assetPath, out int spriteMaxSize))
             {
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
@@ -159,7 +200,7 @@ namespace DressSort.EditorTools
                 ti.mipmapEnabled = false;
                 ti.filterMode = FilterMode.Bilinear;
                 ti.wrapMode = TextureWrapMode.Clamp;
-                ti.maxTextureSize = 512;
+                ti.maxTextureSize = spriteMaxSize;
                 var ts = new TextureImporterSettings();
                 ti.ReadTextureSettings(ts);
                 ts.spriteMeshType = SpriteMeshType.FullRect;
@@ -168,6 +209,7 @@ namespace DressSort.EditorTools
             else if (assetPath.StartsWith(TexturesRoot, StringComparison.Ordinal)
                 || assetPath.StartsWith(PropsRoot, StringComparison.Ordinal)
                 || assetPath.StartsWith(StagesRoot, StringComparison.Ordinal)
+                || assetPath.StartsWith(ArtCdnRoot, StringComparison.Ordinal)
                 || assetPath.StartsWith(ArtPacksRoot, StringComparison.Ordinal))
             {
                 ti.textureType = TextureImporterType.Default;
@@ -285,8 +327,137 @@ namespace DressSort.EditorTools
             EnsureModelsImportedWithRig();
             EnsureHairMaskImportSettings();
             EnsureBoard25DImportSettings();
+            EnsureArtCdnImportSettings();
             SpriteImportSettings.EnsureUi3DCoreAtlas();
             SpriteAtlasUtility.PackAllAtlases(EditorUserBuildSettings.activeBuildTarget);
+        }
+
+        [MenuItem("一裙又一裙/CDN 资源/校准 ArtCdn 全量模型与贴图导入 (ASTC 4x4 Q100)", priority = 52)]
+        public static void EnsureArtCdnImportSettings()
+        {
+            string artCdnDir = ArtCdnRoot.TrimEnd('/');
+            if (!AssetDatabase.IsValidFolder(artCdnDir)) return;
+
+            int modelFixed = 0;
+            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { artCdnDir });
+            foreach (string guid in modelGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (mi == null) continue;
+
+                ModelImporterAnimationType expectedAnim = IsRiggedModelPath(path)
+                    ? ModelImporterAnimationType.Generic
+                    : ModelImporterAnimationType.None;
+                if (mi.animationType != expectedAnim
+                    || !mi.isReadable
+                    || mi.materialImportMode != ModelImporterMaterialImportMode.None
+                    || mi.importNormals != ModelImporterNormals.Import)
+                {
+                    mi.animationType = expectedAnim;
+                    mi.isReadable = true;
+                    mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                    mi.importNormals = ModelImporterNormals.Import;
+                    mi.importTangents = ModelImporterTangents.None;
+                    mi.SaveAndReimport();
+                    modelFixed++;
+                }
+            }
+
+            int texFixed = 0;
+            string[] texGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { artCdnDir });
+            foreach (string guid in texGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                var wx = ti.GetPlatformTextureSettings("WeixinMiniGame");
+                if (IsManagedSpriteTexture(path, out int spriteMaxSize))
+                {
+                    var ts = new TextureImporterSettings();
+                    ti.ReadTextureSettings(ts);
+                    bool mismatch = ti.textureType != TextureImporterType.Sprite
+                        || ti.spriteImportMode != SpriteImportMode.Single
+                        || ts.spriteMeshType != SpriteMeshType.FullRect
+                        || !ti.sRGBTexture
+                        || !ti.alphaIsTransparency
+                        || ti.mipmapEnabled
+                        || ti.filterMode != FilterMode.Bilinear
+                        || ti.wrapMode != TextureWrapMode.Clamp
+                        || ti.maxTextureSize != spriteMaxSize
+                        || !wx.overridden
+                        || wx.format != TextureImporterFormat.ASTC_4x4
+                        || wx.compressionQuality != 100
+                        || wx.maxTextureSize != spriteMaxSize;
+                    if (!mismatch) continue;
+
+                    ti.textureType = TextureImporterType.Sprite;
+                    ti.spriteImportMode = SpriteImportMode.Single;
+                    ti.spritePixelsPerUnit = 100f;
+                    ti.sRGBTexture = true;
+                    ti.alphaIsTransparency = true;
+                    ti.mipmapEnabled = false;
+                    ti.filterMode = FilterMode.Bilinear;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.maxTextureSize = spriteMaxSize;
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                    ti.ReadTextureSettings(ts);
+                    ts.spriteMeshType = SpriteMeshType.FullRect;
+                    ti.SetTextureSettings(ts);
+
+                    wx.overridden = true;
+                    wx.maxTextureSize = spriteMaxSize;
+                    wx.format = TextureImporterFormat.ASTC_4x4;
+                    wx.textureCompression = TextureImporterCompression.CompressedHQ;
+                    wx.compressionQuality = 100;
+                    ti.SetPlatformTextureSettings(wx);
+                    ti.SaveAndReimport();
+                    texFixed++;
+                }
+                else
+                {
+                    Compute3DTextureSpec(path, out bool isAlphaMask, out int expectedMaxSize, out TextureWrapMode expectedWrap);
+                    bool expectedAlphaTrans = !isAlphaMask;
+                    bool mismatch = ti.textureType != TextureImporterType.Default
+                        || !ti.sRGBTexture
+                        || ti.alphaIsTransparency != expectedAlphaTrans
+                        || !ti.mipmapEnabled
+                        || ti.mipmapFilter != TextureImporterMipFilter.KaiserFilter
+                        || ti.filterMode != FilterMode.Trilinear
+                        || ti.anisoLevel != 4
+                        || ti.maxTextureSize != expectedMaxSize
+                        || ti.wrapMode != expectedWrap
+                        || !wx.overridden
+                        || wx.format != TextureImporterFormat.ASTC_4x4
+                        || wx.compressionQuality != 100
+                        || wx.maxTextureSize != expectedMaxSize;
+                    if (!mismatch) continue;
+
+                    ti.textureType = TextureImporterType.Default;
+                    ti.sRGBTexture = true;
+                    ti.alphaIsTransparency = expectedAlphaTrans;
+                    ti.mipmapEnabled = true;
+                    ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.anisoLevel = 4;
+                    ti.maxTextureSize = expectedMaxSize;
+                    ti.wrapMode = expectedWrap;
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+
+                    wx.overridden = true;
+                    wx.maxTextureSize = expectedMaxSize;
+                    wx.format = TextureImporterFormat.ASTC_4x4;
+                    wx.textureCompression = TextureImporterCompression.CompressedHQ;
+                    wx.compressionQuality = 100;
+                    ti.SetPlatformTextureSettings(wx);
+                    ti.SaveAndReimport();
+                    texFixed++;
+                }
+            }
+
+            if (modelFixed > 0 || texFixed > 0)
+                Debug.Log($"[ArtCdn Importer] 已自动校准 {modelFixed}/{modelGuids.Length} 个 FBX 与 {texFixed}/{texGuids.Length} 张贴图（WeixinMiniGame ASTC_4x4 Q100 / HairMask Alpha / Sprite Mip=0）");
         }
 
         [MenuItem("一裙又一裙/3D 纸娃娃 PoC/校准 Board25D 精灵导入 (512 ASTC 4x4)", priority = 46)]

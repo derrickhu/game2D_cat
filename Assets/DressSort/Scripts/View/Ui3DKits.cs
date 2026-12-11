@@ -30,11 +30,13 @@ namespace DressSort
         // ------------------------------------------------------------ 统一 3D 休闲糖果色板（严禁纯黑 #000000）
         public static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
         public static readonly Color CocoaSoft = new Color32(0x6D, 0x42, 0x49, 0xFF);
+        public static readonly Color CocoaMuted = new Color32(0x7A, 0x4D, 0x55, 0xFF);
         public static readonly Color CreamLight = new Color32(0xFF, 0xF9, 0xF2, 0xFF);
         public static readonly Color CreamWarm = new Color32(0xFD, 0xF1, 0xE3, 0xFF);
         public static readonly Color Champagne = new Color32(0xE8, 0xC9, 0x9B, 0xFF);
         public static readonly Color Mint = new Color32(0x24, 0xC7, 0x96, 0xFF);
         public static readonly Color Rose = new Color32(0xFF, 0x5A, 0x8A, 0xFF);
+        public static readonly Color RosePink = new Color32(0xFF, 0x5A, 0x8A, 0xFF);
         public static readonly Color Gold = new Color32(0xFF, 0xB8, 0x30, 0xFF);
         public static readonly Color Emerald = new Color32(0x18, 0xC9, 0x7E, 0xFF);
         public static readonly Color Sky = new Color32(0x4D, 0xB8, 0xFF, 0xFF);
@@ -256,7 +258,7 @@ namespace DressSort
             }
         }
 
-        static Sprite FallbackPill
+        public static Sprite FallbackPill
         {
             get
             {
@@ -266,7 +268,7 @@ namespace DressSort
             }
         }
 
-        static Sprite FallbackCard
+        public static Sprite FallbackCard
         {
             get
             {
@@ -276,7 +278,7 @@ namespace DressSort
             }
         }
 
-        static Sprite FallbackCircle
+        public static Sprite FallbackCircle
         {
             get
             {
@@ -423,11 +425,12 @@ namespace DressSort
 
         // ------------------------------------------------------------ 高光泽 3D 控件构建器
 
-        /// <summary>构建高光泽 3D 糖果果冻按钮（支持可选左侧 3D 图标、保证 >=56px 热区、附 0.94x 按压弹性）。</summary>
+        /// <summary>构建高光泽 3D 糖果果冻按钮（支持可选左侧 3D 图标、保证 >=56px 热区、附 0.94x 按压弹性与点击回调）。</summary>
         public static Button MakeJellyButton(Transform parent, string name, string buttonKey, string caption,
             Vector2 anchor, Vector2 offset, Vector2 size, int fontSize, Color textColor,
             string leadingIconKey = null, float iconSize = 0f, bool outlineText = true,
-            float pressedScale = 0.94f, Sprite legacyFallback = null)
+            float pressedScale = 0.94f, Sprite legacyFallback = null,
+            UnityEngine.Events.UnityAction onClick = null)
         {
             Vector2 safeSize = new Vector2(Mathf.Max(MinTouchSize, size.x), Mathf.Max(MinTouchSize, size.y));
             RectTransform rect = UiKit.Rect(parent, name, anchor, offset, safeSize);
@@ -463,6 +466,8 @@ namespace DressSort
             button.targetGraphic = face;
             button.transition = Selectable.Transition.None;
             Ui3DPressSquish.Attach(button, pressedScale);
+            if (onClick != null)
+                Sfx.BindClick(button, onClick);
             return button;
         }
 
@@ -613,6 +618,212 @@ namespace DressSort
         }
 
         static bool IsLightColor(Color c) => (c.r * 0.299f + c.g * 0.587f + c.b * 0.114f) > 0.62f;
+
+        // ------------------------------------------------------------ Phase 1 Meta 3D UI 通用构件
+
+        /// <summary>
+        /// 统一将任意居中弹窗底板适配到 720x1280 与 1170x2532 安全区内（严格避让顶栏微信胶囊与底部 Home Indicator）。
+        /// </summary>
+        public static void FitBoardToSafeArea(RectTransform board, Vector2 boardSize, float topOverflow = 88f)
+        {
+            if (board == null) return;
+            float canvasW = ScreenFit.CanvasW > 100f ? ScreenFit.CanvasW : ScreenFit.DesignW;
+            float canvasH = ScreenFit.CanvasH > 100f ? ScreenFit.CanvasH : ScreenFit.DesignH;
+            float availW = Mathf.Max(640f, canvasW - 44f);
+            float availH = Mathf.Max(880f, canvasH - ScreenFit.TopPad - ScreenFit.BottomPad - 36f);
+            float totalW = boardSize.x + 28f;
+            float totalH = boardSize.y + topOverflow + 28f;
+            float scale = Mathf.Min(1f, availW / totalW, availH / totalH);
+            board.localScale = new Vector3(scale, scale, 1f);
+            float yBias = (ScreenFit.BottomPad - ScreenFit.TopPad) * 0.35f - topOverflow * 0.32f * scale;
+            board.anchoredPosition = new Vector2(0f, yBias);
+        }
+
+        /// <summary>统一高光泽 3D 宝石红关闭按钮（×，78x78 热区 >=56px，带果冻按压回弹）。</summary>
+        public static Button MakeCloseButton(Transform parent, Vector2 anchor, Vector2 offset,
+            UnityEngine.Events.UnityAction onClose = null)
+        {
+            Button btn = MakeJellyButton(parent, "Close", Keys.BtnRose, "×", anchor, offset,
+                new Vector2(78f, 78f), 42, Color.white, outlineText: true, pressedScale: 0.90f);
+            AddSoftShadow(btn.targetGraphic, new Vector2(0f, -4f));
+            if (onClose != null)
+                Sfx.BindClick(btn, onClose);
+            return btn;
+        }
+
+        /// <summary>统一高光泽 3D 返回胶囊按钮（144x72 热区，零字形缺失，严格避让微信左上安全区）。</summary>
+        public static Button MakeBackButton(Transform parent, Vector2 anchor, Vector2 offset,
+            UnityEngine.Events.UnityAction onBack = null)
+        {
+            Button btn = MakeJellyButton(parent, "Back", Keys.BtnCocoa, "返回", anchor, offset,
+                new Vector2(142f, 74f), T2, CreamLight, outlineText: true, pressedScale: 0.92f);
+            AddSoftShadow(btn.targetGraphic, new Vector2(0f, -4f));
+            if (onBack != null)
+                Sfx.BindClick(btn, onBack);
+            return btn;
+        }
+
+        /// <summary>
+        /// 统一 3D 休闲弹窗壳：暖可可半透遮罩 + 暖瓷奶油 3D 面板 + 顶部高光泽丝带标题 + 宝石红 × 关闭钮 + 浮动提示条。
+        /// 严禁使用死灰/暗紫生硬矩形。
+        /// </summary>
+        public static RectTransform MakeModalShell(Transform parent, string name, string title,
+            Vector2 boardSize, string ribbonKey, out Button closeButton, out Text titleLabel,
+            out Image headerRibbon, out Image toastPlate, out Text toastLabel)
+        {
+            RectTransform root = UiKit.Stretch(parent, name);
+            var dim = root.gameObject.AddComponent<Image>();
+            dim.color = ModalDim;
+            dim.raycastTarget = true;
+
+            Image boardImg = MakeCreamCard(root, "Board", new Vector2(0.5f, 0.5f), Vector2.zero, boardSize, false);
+            boardImg.raycastTarget = true;
+            AddSoftShadow(boardImg, new Vector2(0f, -10f), new Color(0.24f, 0.11f, 0.15f, 0.48f));
+            RectTransform board = boardImg.rectTransform;
+
+            // 内部淡暖奶油高光框，增强立体画框层次
+            Image innerWell = UiKit.Slice(board, "InnerTint", FallbackCard, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -14f), new Vector2(boardSize.x - 56f, boardSize.y - 84f),
+                new Color(1f, 0.96f, 0.91f, 0.45f));
+            innerWell.raycastTarget = false;
+
+            float top = boardSize.y * 0.5f;
+            float ribbonW = Mathf.Min(boardSize.x * 0.72f, 560f);
+            float ribbonH = 104f;
+            // 丝带底层左右折耳装饰（暖金/玫瑰深调）
+            Image tailL = UiKit.Icon(board, "RibbonTailL", FallbackPill, new Vector2(0.5f, 0.5f),
+                new Vector2(-ribbonW * 0.48f, top - 16f), new Vector2(96f, 56f));
+            tailL.color = ribbonKey == Keys.BtnGold ? new Color32(0xD8, 0x86, 0x16, 0xFF)
+                : ribbonKey == Keys.BtnSky ? new Color32(0x28, 0x84, 0xD8, 0xFF)
+                : new Color32(0xC8, 0x2F, 0x62, 0xFF);
+            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 10f);
+            tailL.raycastTarget = false;
+
+            Image tailR = UiKit.Icon(board, "RibbonTailR", FallbackPill, new Vector2(0.5f, 0.5f),
+                new Vector2(ribbonW * 0.48f, top - 16f), new Vector2(96f, 56f));
+            tailR.color = tailL.color;
+            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -10f);
+            tailR.raycastTarget = false;
+
+            RectTransform ribRect = UiKit.Rect(board, "TitleRibbon", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, top - 2f), new Vector2(ribbonW, ribbonH));
+            headerRibbon = ribRect.gameObject.AddComponent<Image>();
+            headerRibbon.raycastTarget = false;
+            ApplySprite(headerRibbon, string.IsNullOrEmpty(ribbonKey) ? Keys.BtnGold : ribbonKey,
+                new Vector2(ribbonW, ribbonH), null, preserveAspect: false);
+            AddSoftShadow(headerRibbon, new Vector2(0f, -6f));
+
+            titleLabel = MakeText(ribRect, "Title", title, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: CocoaOutline);
+            AddSoftShadow(titleLabel, new Vector2(0f, -3f), CocoaShadow);
+
+            closeButton = MakeCloseButton(board, new Vector2(0.5f, 0.5f),
+                new Vector2(boardSize.x * 0.5f - 28f, top - 26f));
+
+            toastPlate = MakeCreamCard(root, "Toast", new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(720f, 88f), slotStyle: false);
+            AddSoftShadow(toastPlate, new Vector2(0f, -6f));
+            toastLabel = MakeText(toastPlate.transform, "Text", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(676f, 68f), T2, Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
+            toastLabel.resizeTextForBestFit = true;
+            toastLabel.resizeTextMinSize = MinFontSize;
+            toastLabel.resizeTextMaxSize = T2;
+            toastPlate.gameObject.SetActive(false);
+
+            FitBoardToSafeArea(board, boardSize, 76f);
+            return board;
+        }
+
+        /// <summary>
+        /// 零白闪绑定 ArtCdn/Props/&lt;propId&gt;/&lt;propId&gt;_ui.png 或 Resources/Dress3D/Board25D/&lt;propId&gt;，
+        /// 统一走 ArtPackLoader.BindPropUiSprite（支持 Editor 0ms 直读、ForceAssetBundlesInEditor 与 WeChat WebGL 按需包 0.18s 淡入），
+        /// 离线/缺图时安全回退 Ui3DCore。
+        /// </summary>
+        public static Image MakeHeroPropAccent(Transform parent, string name, Vector2 anchor, Vector2 offset,
+            Vector2 size, string propId, string packId = "props_meta", string fallbackUiKey = null)
+        {
+            Sprite fallback = !string.IsNullOrEmpty(fallbackUiKey) ? GetSprite(fallbackUiKey, false) : null;
+            Image img = UiKit.Icon(parent, name, fallback, anchor, offset, size);
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            AddSoftShadow(img, new Vector2(0f, -5f), new Color(0.29f, 0.15f, 0.17f, 0.30f));
+
+            if (!string.IsNullOrEmpty(propId))
+                ArtPackLoader.BindPropUiSprite(img, propId, fallback);
+            return img;
+        }
+
+        /// <summary>绑定 ArtCdn 图标（头模/翅膀/裙子 256² 棚拍图）到已有 Image，绝不闪白块。</summary>
+        public static void BindArtCdnIcon(Image target, string packId, string spriteName,
+            string editorAssetPath, Sprite immediateFallback)
+        {
+            if (target == null) return;
+            string lookup = !string.IsNullOrEmpty(spriteName) ? spriteName : editorAssetPath;
+            ArtPackLoader.BindSpriteZeroFlash(target, packId, lookup, immediateFallback);
+        }
+
+        public static Sprite LoadArtCdnSpriteEditor(string assetPath)
+        {
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(assetPath))
+                return UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+#endif
+            return null;
+        }
+
+        /// <summary>构建试衣间双排发型选择器第 2 排的 3D 糖果发色珠（立体高光珠 + 选中耀金光环 + 锁态小徽章）。</summary>
+        public static Button MakeColorBead(Transform parent, string name, Vector2 anchor, Vector2 offset,
+            float beadSize, Color swatchColor, out Image activeRing, out Image swatchFill, out Image lockBadge)
+        {
+            float hitSize = Mathf.Max(MinTouchSize, beadSize + 18f);
+            RectTransform root = UiKit.Rect(parent, name, anchor, offset, new Vector2(hitSize, hitSize));
+            var hit = root.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            hit.raycastTarget = true;
+
+            activeRing = UiKit.Icon(root, "Ring", FallbackCircle, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(beadSize + 14f, beadSize + 14f));
+            activeRing.color = Gold;
+            activeRing.raycastTarget = false;
+            var ringOl = activeRing.gameObject.AddComponent<Outline>();
+            ringOl.effectColor = CocoaOutline;
+            ringOl.effectDistance = new Vector2(2f, -2f);
+            activeRing.gameObject.SetActive(false);
+
+            Image rim = UiKit.Icon(root, "Rim", FallbackCircle, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(beadSize + 4f, beadSize + 4f));
+            rim.color = CreamLight;
+            rim.raycastTarget = false;
+            AddSoftShadow(rim, new Vector2(0f, -3f), CocoaShadow);
+
+            swatchFill = UiKit.Icon(root, "Fill", FallbackCircle, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(beadSize - 6f, beadSize - 6f));
+            swatchFill.color = swatchColor;
+            swatchFill.raycastTarget = false;
+
+            // 顶部月牙镜面高光，营造糖果软胶珠立体质感
+            Image gloss = UiKit.Icon(root, "Gloss", FallbackCircle, new Vector2(0.5f, 0.5f),
+                new Vector2(-beadSize * 0.14f, beadSize * 0.18f), new Vector2(beadSize * 0.34f, beadSize * 0.22f));
+            gloss.color = new Color(1f, 1f, 1f, 0.55f);
+            gloss.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+            gloss.raycastTarget = false;
+
+            Sprite lockSp = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock");
+            lockBadge = UiKit.Icon(root, "Lock", lockSp != null ? lockSp : FallbackCircle,
+                new Vector2(1f, 0f), new Vector2(-12f, 12f), new Vector2(30f, 30f));
+            lockBadge.color = lockSp != null ? Color.white : Cocoa;
+            lockBadge.preserveAspect = true;
+            lockBadge.raycastTarget = false;
+            lockBadge.gameObject.SetActive(false);
+
+            var btn = root.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
+            Ui3DPressSquish.Attach(btn, 0.90f);
+            return btn;
+        }
     }
 
     /// <summary>

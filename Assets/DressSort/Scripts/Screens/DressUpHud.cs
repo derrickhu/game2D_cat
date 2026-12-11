@@ -5,17 +5,26 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 装扮页预制：试衣间底图、人偶槽、顶栏，和底部带蕾丝边的衣柜面板（页签 + 可滚动卡片 + 保存）。
-    /// 由「一裙又一裙/重建装扮预制」生成，在预制里改位置即可，DressUpPanel 只填数据。
+    /// 3D 休闲风试衣间装扮页 HUD（Royal Match / 潮流盲盒展示台质感）：
+    /// - 上半屏 55% 全透明，透出实时 3D 精品屋与 3D 换装人偶；
+    /// - 顶栏左上返回 + 星级胶囊（严格避让微信右上胶囊），次排左「换舞台」右「拍大片」；
+    /// - 下半屏 45% 暖瓷奶油 3D 抽屉：3D 分段页签 + 120 裙 / 24 翅 4 列网格 + 标志性【双排 3D 选发器】（上排 12 尊雕塑 3D 头模卡 + 下排 7 颗高光泽 3D 发色糖珠）+ 底部玫瑰/薄荷 3D 行动按钮！
+    /// 保留全部历史公共字段与方法签名以 100% 兼容 DressUpPanel / DressUpPrefabBuilder。
     /// </summary>
     public class DressUpHud : MonoBehaviour
     {
         public const int Columns = 4;
-        public const int MaxSlots = 96;
-        public const float CardW = 196f;
-        public const float CardH = 211f;
-        public const float GapX = 24f;
+        public const int MaxSlots = 160;
+        public const float CardW = 204f;
+        public const float CardH = 212f;
+        public const float GapX = 20f;
         public const float GapY = 16f;
+
+        const float BasePanelH = 856f;
+        const float HairCardW = 222f;
+        const float HairCardH = 184f;
+        const float HairGapX = 16f;
+        const float HairGapY = 14f;
 
         public static readonly ItemSlot[] TabOrder =
         {
@@ -24,7 +33,6 @@ namespace DressSort
 
         static readonly string[] TabNames = { "裙子", "发型", "翅膀" };
         static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        static readonly Color TabIdle = new Color32(0xF6, 0xE4, 0xDA, 0xFF);
 
         public Image backdrop;
         public RectTransform topBar;
@@ -53,6 +61,26 @@ namespace DressSort
         public Sprite cardLockSprite;
         public Sprite lockIconSprite;
 
+        // Phase 1 双排 3D 选发器（12 尊雕塑头模卡 + 7 颗高光泽发色糖珠）
+        public RectTransform hairDualRoot;
+        public ScrollRect hairGroupScroll;
+        public RectTransform hairGroupContent;
+        public Image[] hairGroupFaces;
+        public Image[] hairGroupSelected;
+        public Image[] hairGroupIcons;
+        public Text[] hairGroupNames;
+        public Image[] hairGroupLocks;
+        public Button[] hairGroupButtons;
+
+        public Button[] hairBeadButtons;
+        public Image[] hairBeadRings;
+        public Image[] hairBeadFills;
+        public Image[] hairBeadLocks;
+        public Text[] hairBeadLabels;
+
+        RectTransform drawerInner;
+        float currentBottomPad;
+
         public static DressUpHud Assemble(RectTransform parent, GameDatabase db)
         {
             var go = new GameObject("DressUpScreen", typeof(RectTransform), typeof(DressUpHud));
@@ -63,64 +91,70 @@ namespace DressSort
             return hud;
         }
 
+        public float DrawerBottomPad => currentBottomPad;
+        public RectTransform DrawerInner => drawerInner != null ? drawerInner : (panel != null ? panel.rectTransform : null);
+
         void BuildChildren(GameDatabase db)
         {
-            const float panelH = 860f;
-            const float laceH = 120f;
-
-            // 底图比屏幕高，底边压到面板下面，地毯中心正好落在面板上沿附近。
+            // 保留 backdrop 引用（默认隐藏以透出 Mode B 真 3D 精品屋）
             backdrop = UiKit.Icon(transform, "Backdrop", db != null ? db.dressupBg : null,
-                new Vector2(0.5f, 0f), new Vector2(0f, 460f + 960f), new Vector2(1080f, 1920f));
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 1920f));
+            Stretch(backdrop.rectTransform);
             backdrop.preserveAspect = false;
             backdrop.raycastTarget = false;
+            backdrop.gameObject.SetActive(false);
 
-            // 鞋底停在蕾丝边上方，长裙的脚才不会被衣柜面板挡住。
+            // 3D 人偶展示区锚点（稳立于底部衣柜抽屉上方）
             dollSlot = UiKit.Rect(transform, "DollSlot", new Vector2(0.5f, 0f),
-                new Vector2(0f, 930f + 389f), new Vector2(620f, 778f));
+                new Vector2(0f, 920f + 380f), new Vector2(620f, 778f));
 
-            panel = UiKit.Icon(transform, "Panel", db != null ? db.dressupPanel : null,
-                new Vector2(0.5f, 0f), new Vector2(0f, panelH * 0.5f), new Vector2(1080f, panelH));
-            panel.preserveAspect = false;
+            // 底部 45% 暖瓷奶油 3D 抽屉
+            currentBottomPad = Mathf.Max(0f, ScreenFit.BottomPad * 0.72f);
+            float panelH = BasePanelH + currentBottomPad;
+            panel = Ui3DKits.MakeCreamCard(transform, "Panel", new Vector2(0.5f, 0f),
+                new Vector2(0f, panelH * 0.5f - 18f), new Vector2(1064f, panelH + 36f), slotStyle: false);
             panel.raycastTarget = true;
-            var pr = panel.rectTransform;
-            pr.anchorMin = new Vector2(0f, 0f);
-            pr.anchorMax = new Vector2(1f, 0f);
-            pr.sizeDelta = new Vector2(0f, panelH);
+            Ui3DKits.AddSoftShadow(panel, new Vector2(0f, 8f), new Color(0.28f, 0.14f, 0.18f, 0.24f));
 
-            float trackY = panelH - laceH - 22f - 48f;
-            Image track = Capsule(panel.transform, "TabTrack", db != null ? db.dressupTabTrack : null,
-                new Vector2(0f, trackY - panelH * 0.5f), new Vector2(900f, 96f));
-            track.raycastTarget = false;
+            // 内部布局锚点容器（自动上移 currentBottomPad，安全避让底部 Home Indicator）
+            drawerInner = UiKit.Rect(panel.transform, "DrawerInner", new Vector2(0.5f, 0f),
+                new Vector2(0f, currentBottomPad + 18f + BasePanelH * 0.5f), new Vector2(1040f, BasePanelH));
+
+            // 顶部小装饰拉手条
+            Image handle = UiKit.Slice(drawerInner, "Handle", Ui3DKits.FallbackPill,
+                new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(118f, 10f),
+                new Color32(0xE8, 0xCE, 0xBE, 0xFF));
+            handle.raycastTarget = false;
+
+            // 1. 三枚高光泽 3D 分类分段胶囊（裙子 / 发型 / 翅膀）
             tabPills = new Image[3];
             tabLabels = new Text[3];
             tabButtons = new Button[3];
+            const float tabY = 782f - BasePanelH * 0.5f;
             for (int i = 0; i < 3; i++)
             {
-                float x = (i - 1) * 290f;
-                RectTransform hit = UiKit.Rect(track.transform, "Tab_" + i, new Vector2(0.5f, 0.5f),
-                    new Vector2(x, 0f), new Vector2(280f, 96f));
-                var hitImage = hit.gameObject.AddComponent<Image>();
-                hitImage.color = new Color(1f, 1f, 1f, 0f);
-                tabPills[i] = Capsule(hit, "Pill", db != null ? db.dressupTabOn : null,
-                    new Vector2(0f, 2f), new Vector2(276f, 80f));
-                tabPills[i].raycastTarget = false;
-                tabLabels[i] = Label(hit, TabNames[i], new Vector2(0f, 5f), new Vector2(276f, 70f), 36, TabIdle);
-                tabButtons[i] = MakeHit(hitImage);
+                float x = (i - 1) * 320f;
+                Button tabBtn = Ui3DKits.MakeJellyButton(drawerInner, "Tab_" + i, Ui3DKits.Keys.PanelCream,
+                    TabNames[i], new Vector2(0.5f, 0.5f), new Vector2(x, tabY),
+                    new Vector2(298f, 82f), Ui3DKits.T2, Cocoa, outlineText: false, pressedScale: 0.94f);
+                Ui3DKits.AddSoftShadow(tabBtn.targetGraphic, new Vector2(0f, -4f));
+                tabButtons[i] = tabBtn;
+                tabPills[i] = tabBtn.targetGraphic as Image;
+                tabLabels[i] = tabBtn.GetComponentInChildren<Text>();
             }
 
-            const float saveH = 116f;
-            float saveY = 44f + saveH * 0.5f;
-            float viewTop = trackY - 48f - 18f;
-            float viewBottom = saveY + saveH * 0.5f + 16f;
+            // 2. 常规 4 列滚动网格（裙子 120 件 / 翅膀 24 件）
+            const float viewBottom = 134f;
+            const float viewTop = 726f;
+            float viewW = Columns * CardW + (Columns - 1) * GapX + 28f;
 
             var vpGo = new GameObject("Shelf", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
                 typeof(ScrollRect));
-            vpGo.transform.SetParent(panel.transform, false);
+            vpGo.transform.SetParent(drawerInner, false);
             var vp = (RectTransform)vpGo.transform;
             vp.anchorMin = new Vector2(0.5f, 0f);
             vp.anchorMax = new Vector2(0.5f, 0f);
             vp.pivot = new Vector2(0.5f, 0f);
-            float viewW = Columns * CardW + (Columns - 1) * GapX + 24f;
             vp.sizeDelta = new Vector2(viewW, viewTop - viewBottom);
             vp.anchoredPosition = new Vector2(0f, viewBottom);
             vpGo.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
@@ -135,55 +169,290 @@ namespace DressSort
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Elastic;
-            scroll.scrollSensitivity = 30f;
+            scroll.scrollSensitivity = 32f;
 
-            cardSprite = db != null ? db.dressupCard : null;
-            cardLockSprite = db != null ? db.dressupCardLock : null;
-            lockIconSprite = db != null && db.gameLock != null ? db.gameLock : (db != null ? db.iconLock : null);
+            cardSprite = Ui3DKits.GetSprite(Ui3DKits.Keys.CardSlot, false) ?? (db != null ? db.dressupCard : null);
+            cardLockSprite = cardSprite;
+            lockIconSprite = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock")
+                ?? (db != null && db.gameLock != null ? db.gameLock : (db != null ? db.iconLock : null));
             faces = new Image[0];
             selected = new Image[0];
             icons = new Image[0];
             cardButtons = new Button[0];
-            Sprite onSprite = db != null ? db.dressupCardOn : null;
-            EnsureCards(12);
-            if (onSprite != null)
+            EnsureCards(16);
+            LayoutCards(12);
+
+            // 3. 旗舰【双排 3D 选发器】（仅在发型页签显示：上排 12 尊雕塑头模 + 下排 7 颗高光泽发色糖珠）
+            BuildHairDualSelector(viewBottom, viewTop);
+
+            // 4. 底部高光泽 3D 保存 / 获取途径 CTA
+            saveButton = Ui3DKits.MakeJellyButton(drawerInner, "Save", Ui3DKits.Keys.BtnRose, "保存搭配",
+                new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(460f, 96f),
+                Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f);
+            Ui3DKits.AddSoftShadow(saveButton.targetGraphic, new Vector2(0f, -6f));
+            saveButton.gameObject.AddComponent<Ui3DBreathe>();
+            saveLabel = saveButton.GetComponentInChildren<Text>();
+            if (saveLabel != null)
             {
-                for (int i = 0; i < selected.Length; i++)
-                    if (selected[i] != null && selected[i].sprite == null)
-                        selected[i].sprite = onSprite;
+                saveLabel.resizeTextForBestFit = true;
+                saveLabel.resizeTextMinSize = Ui3DKits.T4;
+                saveLabel.resizeTextMaxSize = Ui3DKits.T1;
+                Ui3DKits.AddSoftShadow(saveLabel, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
             }
-            LayoutCards(8);
 
-            Image save = Capsule(panel.transform, "Save", db != null ? db.dressupSave : null,
-                new Vector2(0f, saveY - panelH * 0.5f), new Vector2(440f, saveH));
-            saveLabel = Label(save.transform, "保存搭配", new Vector2(0f, 7f), new Vector2(420f, 80f), 42,
-                Color.white);
-            var shadow = saveLabel.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.29f, 0.08f, 0.14f, 0.7f);
-            shadow.effectDistance = new Vector2(0f, -3f);
-            saveButton = MakeHit(save);
-
+            // 5. 顶栏（严格左上排布：返回钮 + 星级胶囊 <= 420px，右侧 60% 完整留白给微信胶囊！）
             topBar = UiKit.Stretch(transform, "TopBar");
-            Image back = UiKit.Icon(topBar, "Back", db != null ? db.dressupBack : null,
-                new Vector2(0f, 1f), new Vector2(40f + 52f, -40f - 56f), new Vector2(104f, 112f));
-            backButton = MakeHit(back);
+            backButton = Ui3DKits.MakeBackButton(topBar, new Vector2(0f, 1f), new Vector2(96f, -58f));
 
-            Image chip = Capsule(topBar, "StarChip", db != null ? db.dressupStarChip : null, Vector2.zero,
-                new Vector2(210f, 90f));
-            var cr = chip.rectTransform;
-            cr.anchorMin = cr.anchorMax = new Vector2(1f, 1f);
-            cr.anchoredPosition = new Vector2(-40f - 105f, -40f - 56f);
-            chip.raycastTarget = false;
-            starLabel = Label(chip.transform, "0", new Vector2(28f, 3f), new Vector2(120f, 70f), 40, Color.white);
+            Image starPill = Ui3DKits.MakeHudPill(topBar, "StarChip", new Vector2(0f, 1f),
+                new Vector2(296f, -58f), new Vector2(218f, 74f), Ui3DKits.Keys.IcoStar,
+                "0", Ui3DKits.T2, out starLabel, out _, Ui3DKits.CreamLight, Ui3DKits.Keys.PillHud);
+            Ui3DKits.AddSoftShadow(starPill, new Vector2(0f, -5f));
 
             EnsureTopExtras(db);
             ShowTab(ItemSlot.Dress);
         }
 
+        void BuildHairDualSelector(float viewBottom, float viewTop)
+        {
+            float totalH = viewTop - viewBottom;
+            hairDualRoot = UiKit.Rect(drawerInner, "HairDualRoot", new Vector2(0.5f, 0f),
+                new Vector2(0f, viewBottom + totalH * 0.5f), new Vector2(996f, totalH));
+
+            // 下排：7 颗 3D 高光泽糖果发色珠托盘（150px 高，固定停靠底边，零毫秒换发色）
+            const float beadBarH = 148f;
+            Image beadBar = Ui3DKits.MakeCreamCard(hairDualRoot, "HairBeadBar", new Vector2(0.5f, 0f),
+                new Vector2(0f, beadBarH * 0.5f), new Vector2(986f, beadBarH), slotStyle: false);
+            beadBar.raycastTarget = true;
+            Ui3DKits.AddSoftShadow(beadBar, new Vector2(0f, -4f));
+
+            Image beadWell = UiKit.Slice(beadBar.transform, "BeadWell", Ui3DKits.FallbackPill,
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(948f, 118f),
+                new Color(1f, 0.94f, 0.89f, 0.72f));
+            beadWell.raycastTarget = false;
+
+            int beadCount = WardrobeStyleCatalog.HairBeads.Length;
+            hairBeadButtons = new Button[beadCount];
+            hairBeadRings = new Image[beadCount];
+            hairBeadFills = new Image[beadCount];
+            hairBeadLocks = new Image[beadCount];
+            hairBeadLabels = new Text[beadCount];
+
+            const float beadPitch = 132f;
+            for (int b = 0; b < beadCount; b++)
+            {
+                var bead = WardrobeStyleCatalog.HairBeads[b];
+                float x = (b - (beadCount - 1) * 0.5f) * beadPitch;
+                Button btn = Ui3DKits.MakeColorBead(beadBar.transform, "Bead_" + b,
+                    new Vector2(0.5f, 0.5f), new Vector2(x, 20f), 66f, bead.swatchColor,
+                    out Image ring, out Image fill, out Image lockImg);
+                Text lbl = Ui3DKits.MakeText(beadBar.transform, "BeadName_" + b, bead.displayName,
+                    new Vector2(0.5f, 0f), new Vector2(x, 32f), new Vector2(124f, 36f),
+                    Ui3DKits.T4, Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+                hairBeadButtons[b] = btn;
+                hairBeadRings[b] = ring;
+                hairBeadFills[b] = fill;
+                hairBeadLocks[b] = lockImg;
+                hairBeadLabels[b] = lbl;
+            }
+
+            // 上排：12 尊雕塑 3D 头模画廊（4 列 × 3 排，可流畅上下滑选）
+            float groupVpH = totalH - beadBarH - 12f;
+            float groupVpW = Columns * HairCardW + (Columns - 1) * HairGapX + 24f;
+            var vpGo = new GameObject("HairGroups", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
+                typeof(ScrollRect));
+            vpGo.transform.SetParent(hairDualRoot, false);
+            var vp = (RectTransform)vpGo.transform;
+            vp.anchorMin = new Vector2(0.5f, 1f);
+            vp.anchorMax = new Vector2(0.5f, 1f);
+            vp.pivot = new Vector2(0.5f, 1f);
+            vp.anchoredPosition = Vector2.zero;
+            vp.sizeDelta = new Vector2(groupVpW, groupVpH);
+            vpGo.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+
+            int groupCount = WardrobeStyleCatalog.HairGroups.Length;
+            int rows = Mathf.CeilToInt(groupCount / (float)Columns);
+            float contentH = 18f + rows * HairCardH + (rows - 1) * HairGapY;
+            hairGroupContent = UiKit.Rect(vp, "GroupCards", new Vector2(0.5f, 1f), Vector2.zero,
+                new Vector2(groupVpW, contentH));
+            hairGroupContent.pivot = new Vector2(0.5f, 1f);
+            hairGroupContent.anchoredPosition = Vector2.zero;
+
+            hairGroupScroll = vpGo.GetComponent<ScrollRect>();
+            hairGroupScroll.content = hairGroupContent;
+            hairGroupScroll.viewport = vp;
+            hairGroupScroll.horizontal = false;
+            hairGroupScroll.vertical = true;
+            hairGroupScroll.movementType = ScrollRect.MovementType.Elastic;
+            hairGroupScroll.scrollSensitivity = 32f;
+
+            hairGroupFaces = new Image[groupCount];
+            hairGroupSelected = new Image[groupCount];
+            hairGroupIcons = new Image[groupCount];
+            hairGroupNames = new Text[groupCount];
+            hairGroupLocks = new Image[groupCount];
+            hairGroupButtons = new Button[groupCount];
+
+            for (int g = 0; g < groupCount; g++)
+            {
+                int col = g % Columns;
+                int row = g / Columns;
+                float x = (col - (Columns - 1) * 0.5f) * (HairCardW + HairGapX);
+                float y = -8f - HairCardH * 0.5f - row * (HairCardH + HairGapY);
+
+                RectTransform cell = UiKit.Rect(hairGroupContent, "Head_" + g, new Vector2(0.5f, 1f),
+                    new Vector2(x, y), new Vector2(HairCardW, HairCardH));
+                var hit = cell.gameObject.AddComponent<Image>();
+                hit.color = new Color(1f, 1f, 1f, 0f);
+                hit.raycastTarget = true;
+
+                // 选中耀金光晕外框
+                Image sel = UiKit.Rect(cell, "Selected", new Vector2(0.5f, 0.5f), Vector2.zero,
+                    new Vector2(HairCardW + 10f, HairCardH + 10f)).gameObject.AddComponent<Image>();
+                sel.raycastTarget = false;
+                Ui3DKits.ApplySprite(sel, Ui3DKits.Keys.BtnGold, new Vector2(HairCardW + 10f, HairCardH + 10f),
+                    null, preserveAspect: false);
+                sel.gameObject.SetActive(false);
+                hairGroupSelected[g] = sel;
+
+                Image face = Ui3DKits.MakeCreamCard(cell, "Face", new Vector2(0.5f, 0.5f), Vector2.zero,
+                    new Vector2(HairCardW, HairCardH), slotStyle: true);
+                face.raycastTarget = false;
+                hairGroupFaces[g] = face;
+
+                Image ico = UiKit.Icon(cell, "Icon", null, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f),
+                    new Vector2(108f, 108f));
+                ico.preserveAspect = true;
+                ico.raycastTarget = false;
+                hairGroupIcons[g] = ico;
+
+                Text nameLbl = Ui3DKits.MakeText(cell, "Name", WardrobeStyleCatalog.HairGroups[g].displayName,
+                    new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(HairCardW - 26f, 36f),
+                    Ui3DKits.T4, Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+                nameLbl.resizeTextForBestFit = true;
+                nameLbl.resizeTextMinSize = Ui3DKits.MinFontSize;
+                nameLbl.resizeTextMaxSize = Ui3DKits.T4;
+                hairGroupNames[g] = nameLbl;
+
+                Image lockImg = UiKit.Icon(cell, "Lock", lockIconSprite ?? Ui3DKits.FallbackCircle,
+                    new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(36f, 36f));
+                lockImg.preserveAspect = true;
+                lockImg.raycastTarget = false;
+                lockImg.gameObject.SetActive(false);
+                hairGroupLocks[g] = lockImg;
+
+                Button btn = cell.gameObject.AddComponent<Button>();
+                btn.targetGraphic = hit;
+                btn.transition = Selectable.Transition.None;
+                Ui3DPressSquish.Attach(btn, 0.93f);
+                hairGroupButtons[g] = btn;
+            }
+
+            hairDualRoot.gameObject.SetActive(false);
+        }
+
+        public void ApplyResponsiveChrome()
+        {
+            currentBottomPad = Mathf.Max(0f, ScreenFit.BottomPad * 0.72f);
+            float panelH = BasePanelH + currentBottomPad;
+            if (panel != null)
+            {
+                panel.rectTransform.anchoredPosition = new Vector2(0f, panelH * 0.5f - 18f);
+                panel.rectTransform.sizeDelta = new Vector2(1064f, panelH + 36f);
+            }
+            if (drawerInner != null)
+                drawerInner.anchoredPosition = new Vector2(0f, currentBottomPad + 18f + BasePanelH * 0.5f);
+            if (dollSlot != null)
+                dollSlot.anchoredPosition = new Vector2(0f, panelH + 360f);
+        }
+
+        public void SetHairDualMode(bool active)
+        {
+            if (scroll != null)
+                scroll.gameObject.SetActive(!active);
+            if (hairDualRoot != null)
+                hairDualRoot.gameObject.SetActive(active);
+        }
+
+        public void WireHairDual(UnityAction<int> onHeadGroup, UnityAction<int> onColorBead)
+        {
+            if (hairGroupButtons != null)
+            {
+                for (int i = 0; i < hairGroupButtons.Length; i++)
+                {
+                    int idx = i;
+                    Sfx.BindSilent(hairGroupButtons[i], () => onHeadGroup?.Invoke(idx));
+                }
+            }
+            if (hairBeadButtons != null)
+            {
+                for (int i = 0; i < hairBeadButtons.Length; i++)
+                {
+                    int idx = i;
+                    Sfx.BindSilent(hairBeadButtons[i], () => onColorBead?.Invoke(idx));
+                }
+            }
+        }
+
+        public void PaintHairGroup(int groupIndex, Sprite immediateFallback, string headModelId,
+            bool isArtCdn, string displayName, bool anyUnlocked, bool isSelected)
+        {
+            if (hairGroupFaces == null || groupIndex < 0 || groupIndex >= hairGroupFaces.Length) return;
+            if (hairGroupSelected[groupIndex] != null)
+                hairGroupSelected[groupIndex].gameObject.SetActive(isSelected);
+            if (hairGroupFaces[groupIndex] != null)
+                hairGroupFaces[groupIndex].color = isSelected
+                    ? new Color32(0xFF, 0xFB, 0xEE, 0xFF)
+                    : (anyUnlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
+            if (hairGroupNames[groupIndex] != null)
+            {
+                hairGroupNames[groupIndex].text = displayName;
+                hairGroupNames[groupIndex].color = anyUnlocked || isSelected ? Cocoa : Ui3DKits.CocoaMuted;
+            }
+            if (hairGroupLocks[groupIndex] != null)
+                hairGroupLocks[groupIndex].gameObject.SetActive(!anyUnlocked);
+
+            Image ico = hairGroupIcons[groupIndex];
+            if (ico != null)
+            {
+                if (isArtCdn)
+                {
+                    ArtPackLoader.BindHeadIcon(ico, headModelId, immediateFallback);
+                }
+                else
+                {
+                    ico.sprite = immediateFallback;
+                    ico.enabled = immediateFallback != null;
+                }
+                ico.color = anyUnlocked
+                    ? Color.white
+                    : (isSelected ? new Color(0.95f, 0.93f, 0.97f, 0.95f) : new Color(0.74f, 0.70f, 0.78f, 0.78f));
+            }
+        }
+
+        public void PaintHairBead(int beadIndex, bool unlocked, bool isSelected)
+        {
+            if (hairBeadRings == null || beadIndex < 0 || beadIndex >= hairBeadRings.Length) return;
+            if (hairBeadRings[beadIndex] != null)
+                hairBeadRings[beadIndex].gameObject.SetActive(isSelected);
+            if (hairBeadLocks[beadIndex] != null)
+                hairBeadLocks[beadIndex].gameObject.SetActive(!unlocked);
+            if (hairBeadLabels[beadIndex] != null)
+                hairBeadLabels[beadIndex].color = isSelected
+                    ? new Color32(0xB8, 0x2A, 0x5A, 0xFF)
+                    : (unlocked ? Cocoa : Ui3DKits.CocoaMuted);
+            if (hairBeadButtons[beadIndex] != null)
+            {
+                var squish = hairBeadButtons[beadIndex].GetComponent<Ui3DPressSquish>();
+                if (squish != null) squish.RestScale = isSelected ? 1.10f : 1f;
+            }
+        }
+
         public void EnsureTopExtras(GameDatabase db)
         {
             if (lockIconSprite == null && db != null)
-                lockIconSprite = db.gameLock != null ? db.gameLock : db.iconLock;
+                lockIconSprite = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock")
+                    ?? (db.gameLock != null ? db.gameLock : db.iconLock);
             if (saveLabel == null && saveButton != null)
                 saveLabel = saveButton.GetComponentInChildren<Text>();
 
@@ -194,14 +463,18 @@ namespace DressSort
                 if (existing != null) stageButton = existing.GetComponent<Button>();
                 if (stageButton == null)
                 {
-                    Sprite pill = db != null && db.dressupBtnCream != null ? db.dressupBtnCream : UiKit.Rounded;
-                    Image face = Capsule(host, "StageBtn", pill, Vector2.zero, new Vector2(216f, 76f));
-                    RectTransform rt = face.rectTransform;
-                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                    rt.anchoredPosition = new Vector2(40f + 108f, -188f);
-                    stageLabel = Label(face.transform, "★ 换舞台", new Vector2(0f, 3f), new Vector2(198f, 58f), 28, Cocoa);
-                    stageButton = MakeHit(face);
-                    PressScale.Attach(stageButton, 0.92f);
+                    // 次排左：高光泽耀金「换舞台」（避让顶部返回与星级胶囊）
+                    stageButton = Ui3DKits.MakeJellyButton(host, "StageBtn", Ui3DKits.Keys.BtnGold, "舞台·秀台",
+                        new Vector2(0f, 1f), new Vector2(138f, -152f), new Vector2(228f, 72f),
+                        Ui3DKits.T4, Color.white, outlineText: true, pressedScale: 0.92f);
+                    Ui3DKits.AddSoftShadow(stageButton.targetGraphic, new Vector2(0f, -5f));
+                    stageLabel = stageButton.GetComponentInChildren<Text>();
+                    if (stageLabel != null)
+                    {
+                        stageLabel.resizeTextForBestFit = true;
+                        stageLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
+                        stageLabel.resizeTextMaxSize = Ui3DKits.T4;
+                    }
                 }
             }
             if (stageLabel == null && stageButton != null)
@@ -213,14 +486,12 @@ namespace DressSort
                 if (existing != null) showcaseButton = existing.GetComponent<Button>();
                 if (showcaseButton == null)
                 {
-                    Sprite pill = db != null && db.dressupBtnPeach != null ? db.dressupBtnPeach : UiKit.Rounded;
-                    Image face = Capsule(host, "ShowcaseBtn", pill, Vector2.zero, new Vector2(216f, 76f));
-                    RectTransform rt = face.rectTransform;
-                    rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
-                    rt.anchoredPosition = new Vector2(-40f - 108f, -188f);
-                    showcaseLabel = Label(face.transform, "拍大片", new Vector2(0f, 3f), new Vector2(198f, 58f), 28, Cocoa);
-                    showcaseButton = MakeHit(face);
-                    PressScale.Attach(showcaseButton, 0.92f);
+                    // 次排右：高光泽玫瑰粉「拍大片」（位于微信胶囊正下方安全位 y = -152）
+                    showcaseButton = Ui3DKits.MakeJellyButton(host, "ShowcaseBtn", Ui3DKits.Keys.BtnRose, "拍大片",
+                        new Vector2(1f, 1f), new Vector2(-132f, -152f), new Vector2(216f, 72f),
+                        Ui3DKits.T3, Color.white, outlineText: true, pressedScale: 0.92f);
+                    Ui3DKits.AddSoftShadow(showcaseButton.targetGraphic, new Vector2(0f, -5f));
+                    showcaseLabel = showcaseButton.GetComponentInChildren<Text>();
                 }
             }
             if (showcaseLabel == null && showcaseButton != null)
@@ -230,71 +501,52 @@ namespace DressSort
         public void SetShowcaseBadge(bool showDot)
         {
             if (showcaseButton == null) return;
-            Transform found = showcaseButton.transform.Find("RedDot");
-            if (!showDot)
-            {
-                if (found != null) found.gameObject.SetActive(false);
-                return;
-            }
-            Image dot = found != null ? found.GetComponent<Image>() : null;
-            Sprite pillSprite = UiKit.Skin != null ? UiKit.Skin.dressupSave : null;
-            if (dot == null)
-            {
-                dot = UiKit.Slice(showcaseButton.transform, "RedDot", pillSprite, new Vector2(1f, 1f),
-                    new Vector2(-18f, -4f), new Vector2(88f, 40f),
-                    pillSprite != null ? Color.white : new Color32(0xFF, 0x3B, 0x5C, 0xFF));
-                dot.raycastTarget = false;
-                Text t = UiKit.Label(dot.transform, "Text", "送礼", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 3f), new Vector2(80f, 32f), 20, Color.white);
-                t.raycastTarget = false;
-                var sh = t.gameObject.AddComponent<Shadow>();
-                sh.effectColor = new Color(0.28f, 0.08f, 0.14f, 0.75f);
-                sh.effectDistance = new Vector2(0f, -2f);
-            }
-            if (pillSprite != null)
-            {
-                dot.color = Color.white;
-                UiKit.FitPill(dot, pillSprite, 40f);
-            }
-            dot.gameObject.SetActive(true);
-            dot.transform.SetAsLastSibling();
+            Ui3DKits.ApplyBadge(showcaseButton.transform, showDot, showDot ? "送礼" : null,
+                new Vector2(82f, 34f));
         }
 
-        public void SetSaveCaption(string text, Sprite pill, float width, int fontSize, bool darkInk = false)
+        public void SetSaveJelly(string text, string spriteKey, float width, int fontSize, bool darkInk = false)
         {
             if (saveButton == null) return;
             if (saveLabel == null)
                 saveLabel = saveButton.GetComponentInChildren<Text>();
             RectTransform rt = saveButton.transform as RectTransform;
             if (rt != null)
-                rt.sizeDelta = new Vector2(width, 116f);
+                rt.sizeDelta = new Vector2(width, 96f);
             Image img = saveButton.targetGraphic as Image;
-            if (img != null && pill != null)
-                UiKit.FitPill(img, pill, 116f);
+            if (img != null)
+                Ui3DKits.ApplySprite(img, spriteKey, new Vector2(width, 96f), null, preserveAspect: false);
             if (saveLabel != null)
             {
                 saveLabel.text = text;
-                saveLabel.fontSize = fontSize;
+                saveLabel.fontSize = Mathf.Max(Ui3DKits.MinFontSize, fontSize);
                 saveLabel.fontStyle = FontStyle.Normal;
                 saveLabel.color = darkInk ? Cocoa : Color.white;
-                var sh = saveLabel.GetComponent<Shadow>();
+                Outline ol = saveLabel.GetComponent<Outline>();
+                if (ol != null) ol.enabled = !darkInk;
+                Shadow sh = saveLabel.GetComponent<Shadow>();
                 if (sh != null) sh.enabled = !darkInk;
-                saveLabel.rectTransform.sizeDelta = new Vector2(width - 40f, 84f);
+                saveLabel.rectTransform.sizeDelta = new Vector2(width - 42f, 74f);
                 saveLabel.resizeTextForBestFit = true;
-                saveLabel.resizeTextMinSize = 24;
-                saveLabel.resizeTextMaxSize = fontSize;
+                saveLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
+                saveLabel.resizeTextMaxSize = Mathf.Max(Ui3DKits.MinFontSize, fontSize);
             }
+        }
+
+        public void SetSaveCaption(string text, Sprite pill, float width, int fontSize, bool darkInk = false)
+        {
+            string key = darkInk ? Ui3DKits.Keys.BtnMint : Ui3DKits.Keys.BtnRose;
+            SetSaveJelly(text, key, width, fontSize, darkInk: false);
         }
 
         public int SlotCount => faces == null ? 0 : faces.Length;
 
-        /// <summary>按当前页签的件数撑开滚动内容，超过两行才能滑。预制里的格子不够就补。</summary>
         public void LayoutCards(int count)
         {
             if (content == null) return;
             EnsureCards(count);
             int rows = Mathf.Max(1, Mathf.CeilToInt(count / (float)Columns));
-            content.sizeDelta = new Vector2(content.sizeDelta.x, 20f + rows * CardH + (rows - 1) * GapY);
+            content.sizeDelta = new Vector2(content.sizeDelta.x, 22f + rows * CardH + (rows - 1) * GapY);
             content.anchoredPosition = Vector2.zero;
         }
 
@@ -303,18 +555,17 @@ namespace DressSort
             count = Mathf.Clamp(count, 0, MaxSlots);
             if (faces != null && count <= faces.Length) return;
             int old = faces == null ? 0 : faces.Length;
-            Sprite onSprite = old > 0 && selected[0] != null ? selected[0].sprite : null;
             System.Array.Resize(ref faces, count);
             System.Array.Resize(ref selected, count);
             System.Array.Resize(ref icons, count);
             System.Array.Resize(ref cardButtons, count);
             for (int i = old; i < count; i++)
-                CreateCard(i, onSprite);
+                CreateCard(i);
             if (cardHandler != null)
                 BindCards();
         }
 
-        void CreateCard(int i, Sprite onSprite)
+        void CreateCard(int i)
         {
             int col = i % Columns;
             int row = i / Columns;
@@ -324,25 +575,30 @@ namespace DressSort
                 new Vector2(x, y), new Vector2(CardW, CardH));
             var hit = cell.gameObject.AddComponent<Image>();
             hit.color = new Color(1f, 1f, 1f, 0f);
+            hit.raycastTarget = true;
 
-            faces[i] = UiKit.Icon(cell, "Face", cardSprite, new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(CardW, CardH));
-            faces[i].preserveAspect = false;
-            faces[i].raycastTarget = false;
-
-            // card_on 多出右上角的勾，按卡身对齐：卡身宽 317/340，中心相对图片中心偏左下。
-            float s = CardW / 317f;
-            selected[i] = UiKit.Icon(cell, "Selected", onSprite, new Vector2(0.5f, 0.5f),
-                new Vector2(12f * s, 10.5f * s), new Vector2(340f * s, 363f * s));
-            selected[i].preserveAspect = false;
+            // 选中耀金光晕外框
+            selected[i] = UiKit.Rect(cell, "Selected", new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(CardW + 10f, CardH + 10f)).gameObject.AddComponent<Image>();
             selected[i].raycastTarget = false;
+            Ui3DKits.ApplySprite(selected[i], Ui3DKits.Keys.BtnGold, new Vector2(CardW + 10f, CardH + 10f),
+                null, preserveAspect: false);
             selected[i].gameObject.SetActive(false);
 
-            icons[i] = UiKit.Icon(cell, "Icon", null, new Vector2(0.5f, 0.5f), new Vector2(0f, 6f),
-                new Vector2(CardW - 40f, CardH - 46f));
+            faces[i] = Ui3DKits.MakeCreamCard(cell, "Face", new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(CardW, CardH), slotStyle: true);
+            faces[i].raycastTarget = false;
+
+            icons[i] = UiKit.Icon(cell, "Icon", null, new Vector2(0.5f, 0.5f), new Vector2(0f, 4f),
+                new Vector2(CardW - 34f, CardH - 36f));
             icons[i].preserveAspect = true;
             icons[i].raycastTarget = false;
-            cardButtons[i] = MakeHit(hit);
+
+            var btn = cell.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
+            Ui3DPressSquish.Attach(btn, 0.93f);
+            cardButtons[i] = btn;
         }
 
         public void ShowTab(ItemSlot slot)
@@ -351,10 +607,54 @@ namespace DressSort
             {
                 bool on = TabOrder[i] == slot;
                 if (tabPills[i] != null)
-                    tabPills[i].gameObject.SetActive(on);
+                {
+                    Ui3DKits.ApplySprite(tabPills[i], on ? Ui3DKits.Keys.BtnRose : Ui3DKits.Keys.PanelCream,
+                        new Vector2(298f, 82f), null, preserveAspect: false);
+                }
                 if (tabLabels[i] != null)
-                    tabLabels[i].color = on ? Cocoa : TabIdle;
+                {
+                    tabLabels[i].color = on ? Color.white : Cocoa;
+                    Outline ol = tabLabels[i].GetComponent<Outline>();
+                    if (on)
+                    {
+                        if (ol == null) ol = tabLabels[i].gameObject.AddComponent<Outline>();
+                        ol.effectColor = Ui3DKits.CocoaOutline;
+                        ol.effectDistance = new Vector2(2f, -2f);
+                        ol.enabled = true;
+                    }
+                    else if (ol != null)
+                    {
+                        ol.enabled = false;
+                    }
+                }
             }
+        }
+
+        /// <summary>Phase 1 零白闪多源卡片绘制（自动兼容 Starter 与 Wave-2 ArtCdn 棚拍图）。</summary>
+        public void PaintCardItem(int index, ItemDef item, bool unlocked, bool activeMark, bool empty)
+        {
+            if (faces == null || index < 0 || index >= faces.Length || faces[index] == null) return;
+            GameObject cell = faces[index].transform.parent.gameObject;
+            if (empty || item == null)
+            {
+                cell.SetActive(false);
+                return;
+            }
+
+            cell.SetActive(true);
+            faces[index].enabled = true;
+            faces[index].color = activeMark
+                ? new Color32(0xFF, 0xFB, 0xEE, 0xFF)
+                : (unlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
+            selected[index].gameObject.SetActive(activeMark);
+
+            icons[index].enabled = true;
+            Color stateTint = unlocked
+                ? Color.white
+                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : new Color(0.72f, 0.68f, 0.76f, 0.74f));
+            WardrobeStyleCatalog.BindItemIconZeroFlash(icons[index], item, stateTint);
+
+            ApplyLockBadge(cell.transform, !unlocked);
         }
 
         public void PaintCard(int index, Sprite icon, bool unlocked, bool activeMark, bool empty)
@@ -368,17 +668,24 @@ namespace DressSort
             }
 
             cell.SetActive(true);
-            faces[index].sprite = unlocked ? cardSprite : (cardLockSprite != null ? cardLockSprite : cardSprite);
-            faces[index].enabled = !activeMark;
+            faces[index].enabled = true;
+            faces[index].color = activeMark
+                ? new Color32(0xFF, 0xFB, 0xEE, 0xFF)
+                : (unlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
             selected[index].gameObject.SetActive(activeMark);
             icons[index].enabled = icon != null;
             icons[index].sprite = icon;
             icons[index].color = unlocked
                 ? Color.white
-                : (activeMark ? new Color(0.92f, 0.90f, 0.95f, 0.92f) : new Color(0.72f, 0.68f, 0.76f, 0.72f));
+                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : new Color(0.72f, 0.68f, 0.76f, 0.74f));
 
-            Transform lockT = cell.transform.Find("LockBadge");
-            if (unlocked)
+            ApplyLockBadge(cell.transform, !unlocked);
+        }
+
+        void ApplyLockBadge(Transform cell, bool locked)
+        {
+            Transform lockT = cell.Find("LockBadge");
+            if (!locked)
             {
                 if (lockT != null) lockT.gameObject.SetActive(false);
                 return;
@@ -386,9 +693,9 @@ namespace DressSort
             Image lockImg = lockT != null ? lockT.GetComponent<Image>() : null;
             if (lockImg == null)
             {
-                Sprite ls = lockIconSprite != null ? lockIconSprite : UiKit.Circle;
-                lockImg = UiKit.Icon(cell.transform, "LockBadge", ls, new Vector2(1f, 0f),
-                    new Vector2(-34f, 36f), new Vector2(44f, 44f));
+                Sprite ls = lockIconSprite != null ? lockIconSprite : Ui3DKits.FallbackCircle;
+                lockImg = UiKit.Icon(cell, "LockBadge", ls, new Vector2(1f, 0f),
+                    new Vector2(-30f, 32f), new Vector2(42f, 42f));
                 lockImg.preserveAspect = true;
                 lockImg.raycastTarget = false;
             }
@@ -399,12 +706,12 @@ namespace DressSort
         public void Wire(UnityAction onBack, UnityAction onSave, UnityAction<ItemSlot> onTab,
             UnityAction<int> onCard)
         {
-            Bind(backButton, onBack);
-            Bind(saveButton, onSave);
+            Sfx.BindClick(backButton, onBack);
+            Sfx.BindClick(saveButton, onSave);
             for (int i = 0; i < tabButtons.Length; i++)
             {
                 ItemSlot slot = TabOrder[i];
-                Bind(tabButtons[i], () => onTab?.Invoke(slot));
+                Sfx.BindClick(tabButtons[i], () => onTab?.Invoke(slot));
             }
             cardHandler = onCard;
             BindCards();
@@ -417,40 +724,6 @@ namespace DressSort
                 int index = i;
                 Sfx.BindSilent(cardButtons[i], () => cardHandler?.Invoke(index));
             }
-        }
-
-        static Image Capsule(Transform parent, string name, Sprite sprite, Vector2 offset, Vector2 size)
-        {
-            Image image = UiKit.Icon(parent, name, sprite, new Vector2(0.5f, 0.5f), offset, size);
-            image.preserveAspect = false;
-            if (sprite != null && sprite.border.sqrMagnitude > 0f)
-            {
-                image.type = Image.Type.Sliced;
-                image.pixelsPerUnitMultiplier = sprite.rect.height / size.y;
-            }
-            return image;
-        }
-
-        static Text Label(Transform parent, string text, Vector2 offset, Vector2 size, int fontSize, Color color)
-        {
-            Text label = UiKit.Label(parent, "Text", text, new Vector2(0.5f, 0.5f), offset, size, fontSize, color);
-            label.fontStyle = FontStyle.Normal;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        static Button MakeHit(Image image)
-        {
-            image.raycastTarget = true;
-            var button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.transition = Selectable.Transition.None;
-            return button;
-        }
-
-        static void Bind(Button button, UnityAction action)
-        {
-            Sfx.BindClick(button, action);
         }
 
         static void Stretch(RectTransform rect)

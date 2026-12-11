@@ -180,6 +180,8 @@ namespace DressSort
                     app.Database.BoardHangerFor(level.index),
                     app.Database.BoardRodFor(level.index),
                     level.columns);
+                if (hud.backdrop != null)
+                    hud.backdrop.color = app.Database.BoardTintFor(level.index);
             }
 
             board.Bind(logic, level.palette, level.mystery, app.Database.iconCheck);

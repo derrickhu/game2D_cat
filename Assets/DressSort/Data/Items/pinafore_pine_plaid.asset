@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b087983e010c9483cb7da0ebf73a9ba9, type: 3}
+  m_Name: pinafore_pine_plaid
+  m_EditorClassIdentifier: 
+  id: pinafore_pine_plaid
+  displayName: "\u677E\u7EFF\u683C\u7EB9\u88D9"
+  slot: 0
+  icon: {fileID: 0}
+  worn: {fileID: 0}
+  wornBack: {fileID: 0}
+  boardEligible: 1
+  accent: {r: 0.231373, g: 0.494118, b: 0.352941, a: 1}
+  unlockedFromStart: 0
+  layeredWithHair: 1

@@ -28,17 +28,23 @@ namespace DressSort
             if (item.slot != ItemSlot.Dress)
                 return item.icon;
 
-            if (Cache.TryGetValue(item.id, out Sprite cached))
-                return cached != null ? cached : item.icon;
+            if (Cache.TryGetValue(item.id, out Sprite cached) && cached != null)
+                return cached;
 
             Sprite sp25 = Resources.Load<Sprite>(Board25DRoot + "dress_" + item.id);
+            if (sp25 == null)
+                sp25 = ArtPackLoader.TryGetBoard25DSpriteCached(item.id);
             if (sp25 == null)
             {
                 string canonical = GameDatabase.CanonicalId(item.id);
                 if (!string.IsNullOrEmpty(canonical) && canonical != item.id)
-                    sp25 = Resources.Load<Sprite>(Board25DRoot + "dress_" + canonical);
+                {
+                    sp25 = Resources.Load<Sprite>(Board25DRoot + "dress_" + canonical)
+                        ?? ArtPackLoader.TryGetBoard25DSpriteCached(canonical);
+                }
             }
-            Cache[item.id] = sp25;
+            if (sp25 != null)
+                Cache[item.id] = sp25;
             return sp25 != null ? sp25 : item.icon;
         }
 

@@ -6,9 +6,10 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 首页侧边入口打开的弹窗：遮罩 + 奶油底板 + 吊牌标题 + 关闭钮。
-    /// 外观全在 Resources/Prefabs 里的预制上（「一裙又一裙/重建签到排行游戏圈预制」用切图拼出来），
-    /// 这里只填数据、换状态切图。
+    /// Phase 1 统一 3D 休闲弹窗基类：
+    /// 所有子类覆盖 BuildUi3D() 直接组装高光泽暖瓷奶油 3D 面板、立体折耳标题丝带与宝石红 × 关闭钮，
+    /// 自动适配 720x1280 与 1170x2532 双分辨率安全区（彻底告别旧 2D 预制体与暗紫死灰框）。
+    /// 保留原有公开字段以确保编辑器 SocialPrefabBuilder 零报错兼容。
     /// </summary>
     public class PopupView : MonoBehaviour
     {
@@ -19,35 +20,89 @@ namespace DressSort
 
         protected App app;
         protected Action changed;
+        protected Image headerRibbon;
+        protected Text headerTitle;
         Coroutine toastRoutine;
 
         public static T Open<T>(string prefabName, RectTransform layer, App app, Action changed) where T : PopupView
         {
-            GameObject prefab = Resources.Load<GameObject>("Prefabs/" + prefabName);
-            if (prefab == null)
-            {
-                Debug.LogError("[一裙又一裙] 缺少弹窗预制 Resources/Prefabs/" + prefabName + "，先跑「重建签到排行游戏圈预制」");
-                return null;
-            }
-            GameObject go = Instantiate(prefab, layer);
-            go.name = prefabName;
+            var go = new GameObject(prefabName, typeof(RectTransform), typeof(T));
+            go.transform.SetParent(layer, false);
             var rect = (RectTransform)go.transform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            Ui3DKits.Stretch(rect);
             rect.SetAsLastSibling();
 
             var view = go.GetComponent<T>();
             view.app = app;
             view.changed = changed;
+
+            if (!view.BuildUi3D())
+            {
+                // 兼容未迁移至 BuildUi3D 的旧预制弹窗
+                if (Application.isPlaying) Destroy(go);
+                else DestroyImmediate(go);
+
+                GameObject prefab = Resources.Load<GameObject>("Prefabs/" + prefabName);
+                if (prefab == null)
+                {
+                    Debug.LogError("[一裙又一裙] 缺少弹窗预制 Resources/Prefabs/" + prefabName);
+                    return null;
+                }
+                go = Instantiate(prefab, layer);
+                go.name = prefabName;
+                rect = (RectTransform)go.transform;
+                Ui3DKits.Stretch(rect);
+                rect.SetAsLastSibling();
+                view = go.GetComponent<T>();
+                view.app = app;
+                view.changed = changed;
+            }
+
             if (view.closeButton != null)
-                view.closeButton.onClick.AddListener(view.Close);
+            {
+                view.closeButton.onClick.RemoveAllListeners();
+                Sfx.BindClick(view.closeButton, view.Close);
+            }
             if (view.toastPlate != null)
                 view.toastPlate.gameObject.SetActive(false);
+
             view.OnOpen();
+            view.PlayOpenPop();
             Sfx.Play(SfxId.Popup);
             return view;
+        }
+
+        /// <summary>子类覆盖并返回 true 即跳过旧 2D 预制，以全 3D 休闲糖果风在代码中构建。</summary>
+        protected virtual bool BuildUi3D() => false;
+
+        protected RectTransform BuildShell(string title, Vector2 boardSize, string ribbonKey)
+        {
+            board = Ui3DKits.MakeModalShell(transform, "Shell", title, boardSize, ribbonKey,
+                out closeButton, out headerTitle, out headerRibbon, out toastPlate, out toastLabel);
+            return board;
+        }
+
+        void PlayOpenPop()
+        {
+            if (!Application.isPlaying || board == null) return;
+            StartCoroutine(OpenPopRoutine());
+        }
+
+        IEnumerator OpenPopRoutine()
+        {
+            Vector3 goal = board.localScale;
+            float t = 0f;
+            const float dur = 0.22f;
+            while (t < dur && board != null)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                float s = Ease.OutBack(k, 1.7f);
+                board.localScale = goal * Mathf.Max(0.01f, s);
+                yield return null;
+            }
+            if (board != null)
+                board.localScale = goal;
         }
 
         protected virtual void OnOpen()
@@ -83,24 +138,43 @@ namespace DressSort
         IEnumerator HideToast()
         {
             yield return new WaitForSecondsRealtime(1.6f);
-            toastPlate.gameObject.SetActive(false);
+            if (toastPlate != null)
+                toastPlate.gameObject.SetActive(false);
             toastRoutine = null;
         }
 
-        static readonly Color CapsuleInk = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-
-        /// <summary>胶囊按钮的可点 / 已完成两种样子：浅色平涂胶囊配可可色字，只换底图。</summary>
-        protected static void SetCapsule(Button button, Text label, string text, Sprite face, bool ready,
+        /// <summary>高光泽 3D 按钮可用/已完成态切换（暖奶油/薄荷/可可色，绝不出现死灰态）。</summary>
+        protected static void SetJellyState(Button button, Text label, string text, string key, bool lightText,
             bool interactable)
         {
             if (button == null) return;
             button.interactable = interactable;
             var image = button.targetGraphic as Image;
-            if (image != null && face != null) image.sprite = face;
+            var rt = button.transform as RectTransform;
+            if (image != null && rt != null)
+                Ui3DKits.ApplySprite(image, key, rt.sizeDelta, null, preserveAspect: false);
             if (label == null) return;
             label.text = text;
-            label.color = ready ? CapsuleInk : new Color(CapsuleInk.r, CapsuleInk.g, CapsuleInk.b, 0.7f);
             label.fontStyle = FontStyle.Normal;
+            label.color = lightText ? Color.white : (interactable ? Ui3DKits.Cocoa : Ui3DKits.CocoaSoft);
+            var ol = label.GetComponent<Outline>();
+            if (ol != null)
+            {
+                ol.enabled = lightText;
+                ol.effectColor = Ui3DKits.CocoaOutline;
+            }
+            var sh = label.GetComponent<Shadow>();
+            if (sh != null)
+                sh.enabled = lightText;
+        }
+
+        /// <summary>保留旧签名，确保任何外部/旧调用零报错。</summary>
+        protected static void SetCapsule(Button button, Text label, string text, Sprite face, bool ready,
+            bool interactable)
+        {
+            SetJellyState(button, label, text,
+                ready ? Ui3DKits.Keys.BtnMint : Ui3DKits.Keys.PanelCream,
+                lightText: ready, interactable: interactable);
         }
     }
 }
