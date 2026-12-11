@@ -99,6 +99,7 @@ namespace DressSort.EditorTools
                 bool ultraRes = assetPath.Contains("/hair_");
                 bool hiRes = assetPath.EndsWith("body_skin.png")
                     || assetPath.EndsWith("face_atlas.png")
+                    || assetPath.Contains("/face_")
                     || assetPath.Contains("/expr_")
                     || assetPath.Contains("/dress_")
                     || assetPath.Contains("/tpl_")
@@ -320,6 +321,78 @@ namespace DressSort.EditorTools
             Object.DestroyImmediate(camGo);
             Object.DestroyImmediate(rt);
             Debug.Log("[3D Anim/Expr] 全部 11 张自然微动作与动态表情验收图已保存至 " + outDir);
+        }
+
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/生成方案A头发表离10款假发验收截图", priority = 43)]
+        public static void CaptureModularWigsScreenshots()
+        {
+            RegisterShadersInGraphicsSettings();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "scheme_a_shots");
+            System.IO.Directory.CreateDirectory(outDir);
+
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
+                UnityEditor.SceneManagement.NewSceneMode.Single);
+            var db = AssetDatabase.LoadAssetAtPath<GameDatabase>("Assets/DressSort/Data/GameDatabase.asset");
+            if (db == null)
+            {
+                Debug.LogError("[Scheme A] 未找到 GameDatabase.asset");
+                return;
+            }
+
+            var rt = new RenderTexture(720, 1280, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            var camGo = new GameObject("SchemeACam", typeof(Camera));
+            var cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Palette.Sky;
+            cam.targetTexture = rt;
+            camGo.transform.position = new Vector3(0f, 0f, -100f);
+
+            var appGo = new GameObject("App");
+            var app = appGo.AddComponent<App>();
+            app.Boot(cam, db);
+            app.Wardrobe.Wipe();
+            foreach (ItemDef item in db.items)
+                app.Wardrobe.Unlock(item);
+
+            void Snap(string dressId, string hairId, string wingId, ScreenId scr, int expr, int fl, float prog, float yaw, string file)
+            {
+                app.Wardrobe.Equip(db.Find(dressId));
+                app.Wardrobe.Equip(db.Find(hairId));
+                if (!string.IsNullOrEmpty(wingId)) app.Wardrobe.Equip(db.Find(wingId));
+                else app.Wardrobe.Unequip(ItemSlot.Wings);
+                app.Show(scr);
+                foreach (var st in Object.FindObjectsOfType<PaperDoll3DStage>(true))
+                    st.DebugSetPoseAndExpression(expr, fl, prog, 0.50f, yaw);
+                SaveRt(cam, rt, System.IO.Path.Combine(outDir, file));
+            }
+
+            // 全 10 款模块化假发 + 多发色 + 多表情 + 侧/背面验收！
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_01_side_pony_apricot.png");
+            Snap("teal_sailor",  "hair_pink",         "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "sa_02_side_pony_pink_wink.png");
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_03_long_wave_milktea.png");
+            Snap("teal_sailor",  "hair_grape_gloss",  "wing_aqua", ScreenId.Home,     2, 3, 0.25f,  0f, "sa_04_long_wave_grape_happy.png");
+            Snap("lemon_print",  "hair_caramel",      "wing_rose", ScreenId.Home,     1, 1, 0.50f,  0f, "sa_05_bob_caramel_blink.png");
+            Snap("strawberry",   "hair_berry",        "wing_rose", ScreenId.Home,     2, 0, 0.0f,   0f, "sa_06_double_bun_berry.png");
+            Snap("orange_slice", "hair_cream_twins",  "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "sa_07_twin_tails_cream.png");
+            Snap("black_ribbon", "hair_ink",          "",          ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_08_high_bun_ink.png");
+            Snap("lemon_print",  "hair_maple_beret",  "",          ScreenId.Home,     2, 0, 0.0f, -18f, "sa_09_beret_maple_34.png");
+            Snap("pink_gingham", "hair_sakura_bow",   "wing_rose", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_10_princess_bow_sakura.png");
+            Snap("ivory_lace",   "hair_tea_crown",    "",          ScreenId.Home,     2, 0, 0.0f,   0f, "sa_11_flower_crown_tea.png");
+            Snap("teal_sailor",  "hair_tennis_pony",  "",          ScreenId.Home,     3, 2, 0.48f, 22f, "sa_12_tennis_pony_34.png");
+            Snap("teal_sailor",  "hair_apricot",      "",          ScreenId.DressUp, -1, 0, 0.0f, 155f, "sa_13_back_view_side_pony.png");
+            Snap("pink_gingham", "hair_cream_twins",  "",          ScreenId.DressUp, -1, 0, 0.0f, 160f, "sa_14_back_view_twins.png");
+
+            cam.targetTexture = null;
+            Object.DestroyImmediate(appGo);
+            Object.DestroyImmediate(camGo);
+            Object.DestroyImmediate(rt);
+            foreach (var t in Object.FindObjectsOfType<Transform>(true))
+                if (t.name.StartsWith("PaperDoll3DStudio_")) Object.DestroyImmediate(t.gameObject);
+            Debug.Log("[Scheme A] 全部 14 张模块化头/发分离与 10 款假发验收截图已输出至 " + outDir);
         }
 
         static void CaptureSet(GameDatabase db, string outDir, int w, int h, string tag)

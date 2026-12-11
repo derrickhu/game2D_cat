@@ -61,9 +61,24 @@ Shader "DressSort/PartMask3D"
             fixed4 frag(v2f i) : SV_Target
             {
                 float pid = _PartId;
-                if (_SubPartMode > 0.5)
+                if (_SubPartMode > 2.5)
                 {
-                    // 3 区硬切换：主布料(0.62) / 白领&袖口&蕾丝衬裙(0.74) / 3D 蝴蝶结&腰带(0.86)
+                    // 假发（含挑染发束，挑染不额外勾黑框）：主/挑染头发(0.52) / 发卡蝴蝶结花饰(0.86)
+                    pid = (i.vcol.b > i.vcol.r && i.vcol.b > i.vcol.g) ? 0.86 : 0.52;
+                }
+                else if (_SubPartMode > 1.5)
+                {
+                    // 假发（含贝雷帽/遮阳帽/珠链，帽体与发饰均清晰勾内轮廓线！）：头发(0.52) / 帽体珠链(0.74) / 蝴蝶结花徽(0.86)
+                    if (i.vcol.b > i.vcol.r && i.vcol.b > i.vcol.g)
+                        pid = 0.86;
+                    else if (i.vcol.g > i.vcol.r && i.vcol.g > i.vcol.b)
+                        pid = 0.74;
+                    else
+                        pid = 0.52;
+                }
+                else if (_SubPartMode > 0.5)
+                {
+                    // 连衣裙 3 区硬切换：主布料(0.62) / 白领&袖口&蕾丝衬裙(0.74) / 3D 蝴蝶结&腰带(0.86)
                     if (i.vcol.b > i.vcol.r && i.vcol.b > i.vcol.g)
                         pid = 0.86;
                     else if (i.vcol.g > i.vcol.r && i.vcol.g > i.vcol.b)
