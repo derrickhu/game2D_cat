@@ -23,6 +23,10 @@ Shader "DressSort/ComicToon3D"
         _FaceExprTex ("Face Expression 2x2 Atlas", 2D) = "black" {}
         _FaceExprST ("Expression Cell Scale(xy) Offset(zw)", Vector) = (0.5, 0.5, 0.0, 0.5)
         _FaceExprWeight ("Face Expression Blend", Range(0, 1)) = 0.0
+        _HairRecolorWeight ("Hair-Only Mask Recolor Weight", Range(0, 1)) = 0.0
+        _HairBaseLuma ("Hair Original Median Luma", Float) = 0.82
+        _HairDyeColor ("Hair Dye Main Color", Color) = (1,1,1,1)
+        _HairShadowColor ("Hair Dye Shadow Color", Color) = (0.75,0.65,0.72,1)
     }
     SubShader
     {
@@ -62,6 +66,10 @@ Shader "DressSort/ComicToon3D"
             sampler2D _FaceExprTex;
             float4 _FaceExprST;
             float _FaceExprWeight;
+            float _HairRecolorWeight;
+            float _HairBaseLuma;
+            fixed4 _HairDyeColor;
+            fixed4 _HairShadowColor;
 
             struct appdata
             {
@@ -110,6 +118,20 @@ Shader "DressSort/ComicToon3D"
                         tint = _Color.rgb;
                 }
                 float3 baseCol = tex.rgb * tint;
+
+                // 像素级纯头发 Alpha 遮罩保明暗染色（仅对 tex.a>0 的头发区域换色，瓷肌/双眸/眉毛/腮红/发卡/蝴蝶结 100% 原封不动；
+                // 原版 hair_apricot / hair_milktea_long 默认 _HairRecolorWeight=0，与原版混元3D贴图 100.000% 像素一致！）
+                float hairMask = 0.0;
+                if (_HairRecolorWeight > 0.001)
+                {
+                    hairMask = saturate(tex.a * _HairRecolorWeight);
+                    float hLum = dot(baseCol, float3(0.299, 0.587, 0.114));
+                    float rel = clamp(hLum / max(_HairBaseLuma, 0.35), 0.42, 1.25);
+                    float3 dyed = lerp(_HairShadowColor.rgb, _HairDyeColor.rgb, smoothstep(0.60, 1.04, rel));
+                    float hi = smoothstep(1.03, 1.22, rel) * 0.12;
+                    dyed = saturate(dyed * (0.90 + 0.12 * saturate(rel)) + hi);
+                    baseCol = lerp(baseCol, dyed, hairMask);
+                }
 
                 // 面部动态表情 UV2 无缝叠加（零额外网格、零外描边伪影、默认态 Weight=0 与原模 100% 像素一致！）
                 if (_FaceExprWeight > 0.001 && i.uv2.x > 0.002 && i.uv2.x < 0.998 && i.uv2.y > 0.002 && i.uv2.y < 0.998)
@@ -160,9 +182,9 @@ Shader "DressSort/ComicToon3D"
                     float ndh = max(0.0, dot(N, H));
                     float luma = dot(baseCol, float3(0.299, 0.587, 0.114));
                     float sat = max(baseCol.r, max(baseCol.g, baseCol.b)) - min(baseCol.r, min(baseCol.g, baseCol.b));
-                    float isGlossShoe = step(0.5, _IsFace) * step(luma, 0.42) * step(baseCol.b * 1.20, baseCol.r);
+                    float isGlossShoe = step(0.5, _IsFace) * step(luma, 0.42) * step(baseCol.b * 1.20, baseCol.r) * (1.0 - hairMask);
                     // 脸部瓷肌保持丝绒哑光（绝不在鼻梁/脸颊出油光白点！），同时完整保留头发丝缎光泽与玛丽珍漆皮高光！
-                    float isMatteSkin = step(0.5, _IsFace) * smoothstep(0.70, 0.82, luma) * (1.0 - smoothstep(0.16, 0.28, sat));
+                    float isMatteSkin = step(0.5, _IsFace) * smoothstep(0.70, 0.82, luma) * (1.0 - smoothstep(0.16, 0.28, sat)) * (1.0 - hairMask);
                     float specPow = lerp(_SpecPower, 44.0, isGlossShoe);
                     float specMul = lerp(_SpecStrength, max(_SpecStrength * 2.5, 0.42), isGlossShoe);
                     specMul *= lerp(1.0, 0.14, isMatteSkin);

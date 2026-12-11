@@ -70,7 +70,10 @@ namespace DressSort.EditorTools
 
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = false;
-            ti.alphaIsTransparency = true;
+            // hair_*.png 的 Alpha 通道存储「纯头发换色遮罩 (HairMask)」，严禁开启 alphaIsTransparency，
+            // 否则 Unity 导入器会对 alpha=0 的脸部像素执行 RGB 颜色膨胀导致发色渗脸！
+            bool isHairMaskTex = assetPath.StartsWith(TexturesRoot) && assetPath.Contains("/hair_");
+            ti.alphaIsTransparency = !isHairMaskTex;
             ti.filterMode = FilterMode.Bilinear;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
@@ -206,6 +209,42 @@ namespace DressSort.EditorTools
                 AssetDatabase.SaveAssets();
             }
             EnsureModelsImportedWithRig();
+            EnsureHairMaskImportSettings();
+        }
+
+        static void EnsureHairMaskImportSettings()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { TexturesRoot.TrimEnd('/') });
+            int reimported = 0;
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                if (path.Contains("/hair_"))
+                {
+                    if (ti.alphaIsTransparency || ti.maxTextureSize < 2048)
+                    {
+                        ti.alphaIsTransparency = false;
+                        ti.maxTextureSize = 2048;
+                        ti.SaveAndReimport();
+                        reimported++;
+                    }
+                }
+                else if (path.Contains("/expr_"))
+                {
+                    if (!ti.alphaIsTransparency || ti.maxTextureSize != 1024)
+                    {
+                        ti.alphaIsTransparency = true;
+                        ti.maxTextureSize = 1024;
+                        ti.SaveAndReimport();
+                        reimported++;
+                    }
+                }
+            }
+            if (reimported > 0)
+                Debug.Log($"[3D HairMask] 已自动校准 {reimported} 张头发遮罩/表情图集导入参数");
         }
 
         static void EnsureModelsImportedWithRig()
@@ -323,13 +362,13 @@ namespace DressSort.EditorTools
             Debug.Log("[3D Anim/Expr] 全部 11 张自然微动作与动态表情验收图已保存至 " + outDir);
         }
 
-        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/生成方案A头发表离10款假发验收截图", priority = 43)]
-        public static void CaptureModularWigsScreenshots()
+        [MenuItem("一裙又一裙/3D 纸娃娃 PoC/生成方案B原版头+多发色与表情验收截图", priority = 43)]
+        public static void CaptureHairRecolorScreenshots()
         {
             RegisterShadersInGraphicsSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "scheme_a_shots");
+            string outDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "tmp", "hair_recolor_shots");
             System.IO.Directory.CreateDirectory(outDir);
 
             UnityEditor.SceneManagement.EditorSceneManager.NewScene(
@@ -338,12 +377,12 @@ namespace DressSort.EditorTools
             var db = AssetDatabase.LoadAssetAtPath<GameDatabase>("Assets/DressSort/Data/GameDatabase.asset");
             if (db == null)
             {
-                Debug.LogError("[Scheme A] 未找到 GameDatabase.asset");
+                Debug.LogError("[Option B HairRecolor] 未找到 GameDatabase.asset");
                 return;
             }
 
             var rt = new RenderTexture(720, 1280, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
-            var camGo = new GameObject("SchemeACam", typeof(Camera));
+            var camGo = new GameObject("HairRecolorCam", typeof(Camera));
             var cam = camGo.GetComponent<Camera>();
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -370,21 +409,20 @@ namespace DressSort.EditorTools
                 SaveRt(cam, rt, System.IO.Path.Combine(outDir, file));
             }
 
-            // 全 10 款模块化假发 + 多发色 + 多表情 + 侧/背面验收！
-            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_01_side_pony_apricot.png");
-            Snap("teal_sailor",  "hair_pink",         "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "sa_02_side_pony_pink_wink.png");
-            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_03_long_wave_milktea.png");
-            Snap("teal_sailor",  "hair_grape_gloss",  "wing_aqua", ScreenId.Home,     2, 3, 0.25f,  0f, "sa_04_long_wave_grape_happy.png");
-            Snap("lemon_print",  "hair_caramel",      "wing_rose", ScreenId.Home,     1, 1, 0.50f,  0f, "sa_05_bob_caramel_blink.png");
-            Snap("strawberry",   "hair_berry",        "wing_rose", ScreenId.Home,     2, 0, 0.0f,   0f, "sa_06_double_bun_berry.png");
-            Snap("orange_slice", "hair_cream_twins",  "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "sa_07_twin_tails_cream.png");
-            Snap("black_ribbon", "hair_ink",          "",          ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_08_high_bun_ink.png");
-            Snap("lemon_print",  "hair_maple_beret",  "",          ScreenId.Home,     2, 0, 0.0f, -18f, "sa_09_beret_maple_34.png");
-            Snap("pink_gingham", "hair_sakura_bow",   "wing_rose", ScreenId.Home,    -1, 0, 0.0f,   0f, "sa_10_princess_bow_sakura.png");
-            Snap("ivory_lace",   "hair_tea_crown",    "",          ScreenId.Home,     2, 0, 0.0f,   0f, "sa_11_flower_crown_tea.png");
-            Snap("teal_sailor",  "hair_tennis_pony",  "",          ScreenId.Home,     3, 2, 0.48f, 22f, "sa_12_tennis_pony_34.png");
-            Snap("teal_sailor",  "hair_apricot",      "",          ScreenId.DressUp, -1, 0, 0.0f, 155f, "sa_13_back_view_side_pony.png");
-            Snap("pink_gingham", "hair_cream_twins",  "",          ScreenId.DressUp, -1, 0, 0.0f, 160f, "sa_14_back_view_twins.png");
+            // 原版高颜值混元 3D 双头 + 全套精准纯头发染色 + 眨眼/微表情/自然动作 + 背面质检！
+            Snap("teal_sailor",  "hair_apricot",      "wing_aqua", ScreenId.Home,    -1, 0, 0.0f,   0f, "hr_01_apricot_orig_sailor.png");
+            Snap("teal_sailor",  "hair_pink",         "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "hr_02_apricot_pink_wink.png");
+            Snap("teal_sailor",  "hair_denim",        "wing_aqua", ScreenId.Home,     2, 3, 0.25f,  0f, "hr_03_apricot_denim_happy.png");
+            Snap("lemon_print",  "hair_wisteria",     "wing_rose", ScreenId.Home,    -1, 0, 0.0f, -20f, "hr_04_apricot_wisteria_34.png");
+            Snap("black_ribbon", "hair_ink",          "",          ScreenId.Home,    -1, 0, 0.0f,   0f, "hr_05_apricot_ink_cake.png");
+            Snap("strawberry",   "hair_tennis_pony",  "wing_rose", ScreenId.Home,     3, 2, 0.48f,  0f, "hr_06_apricot_gold_sleeveless.png");
+
+            Snap("pink_gingham", "hair_milktea_long", "wing_rose", ScreenId.DressUp, -1, 0, 0.0f,   0f, "hr_07_milktea_orig_gingham.png");
+            Snap("teal_sailor",  "hair_ice_wave",     "wing_aqua", ScreenId.DressUp,  1, 1, 0.50f,  0f, "hr_08_milktea_ice_blink.png");
+            Snap("ivory_lace",   "hair_grape_gloss",  "wing_rose", ScreenId.DressUp,  2, 3, 0.25f,  0f, "hr_09_milktea_grape_happy.png");
+            Snap("pink_gingham", "hair_sakura_bow",   "wing_rose", ScreenId.DressUp,  3, 2, 0.48f,  0f, "hr_10_milktea_sakura_wink.png");
+            Snap("lemon_print",  "hair_matcha",       "",          ScreenId.DressUp, -1, 0, 0.0f,  20f, "hr_11_milktea_matcha_34.png");
+            Snap("teal_sailor",  "hair_ice_wave",     "",          ScreenId.DressUp, -1, 0, 0.0f, 160f, "hr_12_milktea_back_ice.png");
 
             cam.targetTexture = null;
             Object.DestroyImmediate(appGo);
@@ -392,7 +430,7 @@ namespace DressSort.EditorTools
             Object.DestroyImmediate(rt);
             foreach (var t in Object.FindObjectsOfType<Transform>(true))
                 if (t.name.StartsWith("PaperDoll3DStudio_")) Object.DestroyImmediate(t.gameObject);
-            Debug.Log("[Scheme A] 全部 14 张模块化头/发分离与 10 款假发验收截图已输出至 " + outDir);
+            Debug.Log("[Option B HairRecolor] 全部 12 张原版混元3D头+精准纯发换色与表情验收截图已输出至 " + outDir);
         }
 
         static void CaptureSet(GameDatabase db, string outDir, int w, int h, string tag)

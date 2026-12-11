@@ -42,21 +42,21 @@ namespace DressSort
             "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "mystery",
         };
 
-        struct HairStyleSpec
+        struct HairDyeSpec
         {
-            public string wig;
-            public Color hair;
-            public Color trim;
-            public Color accent;
-            public bool trimHasOutline; // true=帽体/遮阳帽/珠链勾内线(2.0), false=发束挑染无缝融合(3.0)
+            public string headArch;   // "hair_apricot" (短发侧马尾) | "hair_milktea_long" (温柔长卷发)
+            public float baseLuma;    // 原贴图头发中位 sRGB 明度（Gamma 空间精确对齐）
+            public float weight;      // 0 = 100% 原始无损混元3D贴图, 1 = 启用像素级纯头发 Alpha 遮罩换色
+            public Color dyeColor;    // 清透哑光手办主发色
+            public Color shadowColor; // 温润发丝暗部色
 
-            public HairStyleSpec(string w, string hexHair, string hexTrim, string hexAcc, bool outlineTrim = false)
+            public HairDyeSpec(string arch, bool original, string hexMain = "#FFFFFF", string hexShadow = "#CCCCCC")
             {
-                wig = w;
-                hair = ParseHex(hexHair);
-                trim = ParseHex(hexTrim);
-                accent = ParseHex(hexAcc);
-                trimHasOutline = outlineTrim;
+                headArch = arch;
+                baseLuma = arch == "hair_milktea_long" ? 0.700f : 0.820f;
+                weight = original ? 0.0f : 1.0f;
+                dyeColor = ParseHex(hexMain);
+                shadowColor = ParseHex(hexShadow);
             }
         }
 
@@ -65,58 +65,42 @@ namespace DressSort
             return ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.white;
         }
 
-        // 全衣柜 30 款发型 1:1 对齐 2D 图标的模块化 3D 假发映射 + 3 区盲盒手办精准配色表
-        static readonly Dictionary<string, HairStyleSpec> HairCatalog = new Dictionary<string, HairStyleSpec>
+        // 全衣柜 30 款发型映射：严格保留原版高颜值混元 3D 双头模与五官瓷肌，通过像素级 Alpha 遮罩只染头发不染脸！
+        static readonly Dictionary<string, HairDyeSpec> HairCatalog = new Dictionary<string, HairDyeSpec>
         {
-            // 1. 招牌侧低马尾 + 饼干发卡 (5 款)
-            { "hair_apricot",       new HairStyleSpec("wig_side_pony",    "#F4A658", "#F4A658", "#FFF3DE") },
-            { "hair_milktea",       new HairStyleSpec("wig_side_pony",    "#CBA482", "#CBA482", "#FFF2DC") },
-            { "hair_denim",         new HairStyleSpec("wig_side_pony",    "#7A96B6", "#7A96B6", "#F7E7CC") },
-            { "hair_pink",          new HairStyleSpec("wig_side_pony",    "#F494B4", "#F494B4", "#FFF0F6") },
-            { "hair_wisteria",      new HairStyleSpec("wig_side_pony",    "#D8C2E8", "#D8C2E8", "#FFF2EC") },
+            // === 短发侧马尾 + 饼干发卡（hair_apricot 原版高颜值头模，18 款）===
+            { "hair_apricot",       new HairDyeSpec("hair_apricot",      true) },
+            { "hair_milktea",       new HairDyeSpec("hair_apricot",      false, "#CCA27E", "#A27756") },
+            { "hair_denim",         new HairDyeSpec("hair_apricot",      false, "#6E90B8", "#4C6B94") },
+            { "hair_pink",          new HairDyeSpec("hair_apricot",      false, "#F49CB8", "#D46D90") },
+            { "hair_wisteria",      new HairDyeSpec("hair_apricot",      false, "#C6ACE8", "#9B7EC9") },
+            { "hair_caramel",       new HairDyeSpec("hair_apricot",      false, "#C8824C", "#985A2E") },
+            { "hair_sea_bob",       new HairDyeSpec("hair_apricot",      false, "#5CA4D8", "#3B7CB4") },
+            { "hair_coral_wings",   new HairDyeSpec("hair_apricot",      false, "#F08E7A", "#C96354") },
+            { "hair_baguette",      new HairDyeSpec("hair_apricot",      false, "#E4A862", "#BA7B3C") },
+            { "hair_berry",         new HairDyeSpec("hair_apricot",      false, "#B06B74", "#82444F") },
+            { "hair_sakura",        new HairDyeSpec("hair_apricot",      false, "#F6B6C6", "#D688A0") },
+            { "hair_ink",           new HairDyeSpec("hair_apricot",      false, "#44465A", "#2B2D3E") },
+            { "hair_jewel",         new HairDyeSpec("hair_apricot",      false, "#A484CA", "#7A5BA4") },
+            { "hair_peach_bun",     new HairDyeSpec("hair_apricot",      false, "#F5C6AE", "#D4987E") },
+            { "hair_glacier",       new HairDyeSpec("hair_apricot",      false, "#A6D4EE", "#78AED2") },
+            { "hair_maple_beret",   new HairDyeSpec("hair_apricot",      false, "#A66248", "#783F2C") },
+            { "hair_tennis_pony",   new HairDyeSpec("hair_apricot",      false, "#F2D278", "#CFA44B") },
+            { "hair_coral",         new HairDyeSpec("hair_apricot",      false, "#F2847C", "#CA5A56") },
 
-            // 2. 温柔波浪长发 + 挑染发束 + 侧发夹 (7 款)
-            { "hair_milktea_long",  new HairStyleSpec("wig_long_wave",    "#C89468", "#C89468", "#FAB4C6") },
-            { "hair_ice_wave",      new HairStyleSpec("wig_long_wave",    "#9ED8F6", "#BEE8FC", "#76C2F2") },
-            { "hair_honey_cascade", new HairStyleSpec("wig_long_wave",    "#EE9E48", "#F4B262", "#FFE294") },
-            { "hair_grape_gloss",   new HairStyleSpec("wig_long_wave",    "#764EA6", "#64DCEB", "#D6A8F6") },
-            { "hair_lilac_streak",  new HairStyleSpec("wig_long_wave",    "#D4B6F2", "#7AE2F6", "#ECC6FA") },
-            { "hair_navy_curl",     new HairStyleSpec("wig_long_wave",    "#344C78", "#426090", "#F8E6BA") },
-            { "hair_mint_hook",     new HairStyleSpec("wig_long_wave",    "#52AAB4", "#70C4CE", "#E8FAF5") },
-
-            // 3. 蓬松内扣齐肩波波头 + 甜美侧发卡 (3 款)
-            { "hair_caramel",       new HairStyleSpec("wig_bob_short",    "#C6864A", "#C6864A", "#FFF2DC") },
-            { "hair_sea_bob",       new HairStyleSpec("wig_bob_short",    "#4A86C8", "#4A86C8", "#F6B4C0") },
-            { "hair_coral_wings",   new HairStyleSpec("wig_bob_short",    "#EE8872", "#EE8872", "#FFF0DC") },
-
-            // 4. 软萌双丸子头 + 双蝴蝶结飘带 (3 款)
-            { "hair_baguette",      new HairStyleSpec("wig_double_bun",   "#DC9650", "#DC9650", "#FFEBC8") },
-            { "hair_berry",         new HairStyleSpec("wig_double_bun",   "#9A665C", "#9A665C", "#DC4854") },
-            { "hair_sakura",        new HairStyleSpec("wig_double_bun",   "#F8C6D0", "#F8C6D0", "#FFF3D8") },
-
-            // 5. 蓬松螺旋长双马尾 + 双蝴蝶结 (4 款)
-            { "hair_cream_twins",   new HairStyleSpec("wig_twin_tails",   "#F5EAD0", "#F5EAD0", "#EE6046") },
-            { "hair_cafe_tails",    new HairStyleSpec("wig_twin_tails",   "#805844", "#805844", "#FAF0CA") },
-            { "hair_coral",         new HairStyleSpec("wig_twin_tails",   "#F28076", "#F28076", "#FFF2DA") },
-            { "hair_matcha",        new HairStyleSpec("wig_twin_tails",   "#8CAA64", "#8CAA64", "#F4A0B4") },
-
-            // 6. 优雅皇室高丸子 + 珠链蝴蝶结 (4 款)
-            { "hair_ink",           new HairStyleSpec("wig_high_bun",     "#363640", "#F4C85E", "#EAB648", true) },
-            { "hair_jewel",         new HairStyleSpec("wig_high_bun",     "#9A78BC", "#F4CE6E", "#E8BA4E", true) },
-            { "hair_peach_bun",     new HairStyleSpec("wig_high_bun",     "#F8D8C6", "#FFECF2", "#F49EB4", true) },
-            { "hair_glacier",       new HairStyleSpec("wig_high_bun",     "#B0D8EE", "#FFE284", "#F4CB6C", true) },
-
-            // 7. 法式枫叶贝雷帽短发 (1 款)
-            { "hair_maple_beret",   new HairStyleSpec("wig_beret_bob",    "#8C563E", "#E46832", "#CA3A26", true) },
-
-            // 8. 公主头顶大蝴蝶结长卷发 (1 款)
-            { "hair_sakura_bow",    new HairStyleSpec("wig_princess_bow", "#F69AB8", "#F69AB8", "#DA4E78") },
-
-            // 9. 森系编发小花皇冠长卷发 (1 款)
-            { "hair_tea_crown",     new HairStyleSpec("wig_flower_crown", "#5C4034", "#F8CE68", "#FFF9EE", true) },
-
-            // 10. 活力高马尾 + 运动遮阳帽 (1 款)
-            { "hair_tennis_pony",   new HairStyleSpec("wig_tennis_pony",  "#F4D466", "#FCFBF7", "#FCECA0", true) },
+            // === 温柔长卷发 + 粉色双蝴蝶结（hair_milktea_long 原版高颜值头模，12 款）===
+            { "hair_milktea_long",  new HairDyeSpec("hair_milktea_long", true) },
+            { "hair_ice_wave",      new HairDyeSpec("hair_milktea_long", false, "#84C6F2", "#589AD2") },
+            { "hair_honey_cascade", new HairDyeSpec("hair_milktea_long", false, "#EEA452", "#C67730") },
+            { "hair_grape_gloss",   new HairDyeSpec("hair_milktea_long", false, "#7E5CA8", "#583A84") },
+            { "hair_lilac_streak",  new HairDyeSpec("hair_milktea_long", false, "#CBB0F0", "#9E7ED0") },
+            { "hair_navy_curl",     new HairDyeSpec("hair_milktea_long", false, "#4B6494", "#314672") },
+            { "hair_mint_hook",     new HairDyeSpec("hair_milktea_long", false, "#66BCC0", "#42949C") },
+            { "hair_cream_twins",   new HairDyeSpec("hair_milktea_long", false, "#F4E2B8", "#D0B482") },
+            { "hair_sakura_bow",    new HairDyeSpec("hair_milktea_long", false, "#F49AB6", "#D26B8D") },
+            { "hair_tea_crown",     new HairDyeSpec("hair_milktea_long", false, "#78584A", "#52392E") },
+            { "hair_cafe_tails",    new HairDyeSpec("hair_milktea_long", false, "#8E6550", "#644232") },
+            { "hair_matcha",        new HairDyeSpec("hair_milktea_long", false, "#8EB46A", "#668A46") },
         };
 
         static int s_nextStudioSlot;
@@ -149,11 +133,9 @@ namespace DressSort
 
         GameObject torsoInnerGo;
         GameObject upperArmsGo;
-        GameObject headBaseGo;
         GameObject activeDressGo;
         GameObject activeHairGo;
         GameObject activeWingGo;
-        bool modularHeadReady;
         string loadedDressArchetype;
         string loadedHairArchetype;
         string loadedWingArchetype;
@@ -379,35 +361,16 @@ namespace DressSort
 
             CacheSkeleton(heroInstance.transform);
 
-            // 创建 5 套盲盒手办哑光 PVC 材质（柔光箱高光 + 3D 烘焙 AO + 舞台底面暖反光 + 精准部位 ID）
-            bool hasModularHead = Resources.Load<GameObject>(ResBase + "Models/hero_head_base") != null;
-            faceMat = CreateToonMat("Mat_Face",
-                hasModularHead ? (ResBase + "Textures/face_head_base") : (ResBase + "Textures/face_atlas"),
-                0.0f, 0.90f, 0.22f, 0.12f, 22f, 0.14f);
+            // 创建 5 套盲盒手办哑光 PVC 材质（完整保留原版混元 3D 高颜值头模质感 + 烘焙 3D AO + 舞台底面暖反光）
+            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.90f, 0.22f, 0.12f, 22f, 0.14f);
             faceMat.mainTextureScale = Vector2.one;
             faceMat.mainTextureOffset = Vector2.zero;
-            if (hasModularHead)
-            {
-                Texture2D exprBase = Resources.Load<Texture2D>(ResBase + "Textures/expr_head_base");
-                if (exprBase != null) faceMat.SetTexture("_FaceExprTex", exprBase);
-                faceMat.SetFloat("_FaceExprWeight", 0.0f);
-            }
 
             bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f, 0.16f, 20f, 0.20f);
             dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.14f, 0.62f, 0.20f, 16f, 0.26f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
 
-            if (hasModularHead)
-            {
-                // 模块化纯假发材质：3 区精准染色 + 天使光环丝绒高光 + 独立部位 ID(0.52) 清晰勾出刘海发丝线！
-                hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/tpl_wig_anime", 0.0f, 0.26f, 0.52f, 0.25f, 15f, 0.28f);
-                hairMat.SetFloat("_UseMaskTint", 1.0f);
-                hairMat.SetFloat("_SubPartMode", 3.0f);
-            }
-            else
-            {
-                hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.15f, 18f, 0.22f);
-            }
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.15f, 18f, 0.22f);
             wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.48f, 1.00f, 0.26f, 14f, 0.28f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -429,13 +392,6 @@ namespace DressSort
                 }
                 else
                     smr.sharedMaterial = bodyMat;
-            }
-
-            // 挂载唯一统一高颜值陶瓷素脸头雕（换任何一款发型长相 100% 稳定一致，且全量共享动态眨眼与表情！）
-            if (hasModularHead)
-            {
-                headBaseGo = MountSkinnedPart(ResBase + "Models/hero_head_base", faceMat);
-                modularHeadReady = headBaseGo != null;
             }
         }
 
@@ -594,47 +550,29 @@ namespace DressSort
         void EquipHair(ItemDef hair)
         {
             string id = hair != null && !string.IsNullOrEmpty(hair.id) ? hair.id : "hair_apricot";
+            if (!HairCatalog.TryGetValue(id, out HairDyeSpec spec))
+                spec = HairCatalog["hair_apricot"];
 
-            if (modularHeadReady)
-            {
-                if (!HairCatalog.TryGetValue(id, out HairStyleSpec spec))
-                    spec = HairCatalog["hair_apricot"];
-
-                string archetype = spec.wig;
-                if (loadedHairArchetype != archetype || activeHairGo == null)
-                {
-                    if (activeHairGo != null) SafeDestroy(activeHairGo);
-                    activeHairGo = MountSkinnedPart(ResBase + "Models/" + archetype, hairMat);
-                    loadedHairArchetype = archetype;
-                }
-
-                Texture2D wigTex = Resources.Load<Texture2D>(ResBase + "Textures/tpl_wig_anime");
-                if (wigTex != null) hairMat.mainTexture = wigTex;
-                hairMat.SetFloat("_UseMaskTint", 1.0f);
-                hairMat.SetFloat("_SubPartMode", spec.trimHasOutline ? 2.0f : 3.0f);
-                hairMat.SetColor("_Color", spec.hair);
-                hairMat.SetColor("_TrimColor", spec.trim);
-                hairMat.SetColor("_AccentColor", spec.accent);
-                ApplyFaceCell(activeFaceCell);
-                return;
-            }
-
-            // 兼容兜底：旧版整头模式
-            bool isLong = id.Contains("long") || id.Contains("wisteria") || id.Contains("denim") || id.Contains("princess");
-            string legacyArch = isLong ? "hair_milktea_long" : "hair_apricot";
-
-            if (loadedHairArchetype != legacyArch || activeHairGo == null)
+            string archetype = spec.headArch;
+            if (loadedHairArchetype != archetype || activeHairGo == null)
             {
                 if (activeHairGo != null) SafeDestroy(activeHairGo);
-                activeHairGo = MountSkinnedPart(ResBase + "Models/" + legacyArch, hairMat);
-                loadedHairArchetype = legacyArch;
+                activeHairGo = MountSkinnedPart(ResBase + "Models/" + archetype, hairMat);
+                loadedHairArchetype = archetype;
             }
 
-            Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + legacyArch);
+            Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (hTex != null) hairMat.mainTexture = hTex;
-            Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + legacyArch);
+            Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + archetype);
             if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
+
             hairMat.SetColor("_Color", Color.white);
+            hairMat.SetFloat("_UseMaskTint", 0.0f);
+            hairMat.SetFloat("_SubPartMode", 0.0f);
+            hairMat.SetFloat("_HairRecolorWeight", spec.weight);
+            hairMat.SetFloat("_HairBaseLuma", spec.baseLuma);
+            hairMat.SetColor("_HairDyeColor", spec.dyeColor);
+            hairMat.SetColor("_HairShadowColor", spec.shadowColor);
             ApplyFaceCell(activeFaceCell);
         }
 
@@ -672,6 +610,8 @@ namespace DressSort
         /// </summary>
         GameObject MountSkinnedPart(string resPath, Material mat)
         {
+            if (boneMap.Count == 0 && heroInstance != null)
+                CacheSkeleton(heroInstance.transform);
             GameObject prefab = Resources.Load<GameObject>(resPath);
             if (prefab == null) return null;
 
@@ -830,13 +770,11 @@ namespace DressSort
         void ApplyFaceCell(int cell)
         {
             activeFaceCell = cell;
-            // 模块化头雕模式下表情驱动 faceMat (HeroHeadBase)，旧版兜底驱动 hairMat
-            Material targetFaceMat = modularHeadReady ? faceMat : hairMat;
-            if (targetFaceMat != null)
+            if (hairMat != null)
             {
                 if (cell < 0)
                 {
-                    targetFaceMat.SetFloat("_FaceExprWeight", 0.0f);
+                    hairMat.SetFloat("_FaceExprWeight", 0.0f);
                 }
                 else
                 {
@@ -850,8 +788,8 @@ namespace DressSort
                         case 3: st = new Vector4(0.5f, 0.5f, 0.5f, 0.0f); break;
                         default: st = new Vector4(0.5f, 0.5f, 0.0f, 0.5f); break;
                     }
-                    targetFaceMat.SetVector("_FaceExprST", st);
-                    targetFaceMat.SetFloat("_FaceExprWeight", 1.0f);
+                    hairMat.SetVector("_FaceExprST", st);
+                    hairMat.SetFloat("_FaceExprWeight", 1.0f);
                 }
             }
         }
@@ -996,6 +934,8 @@ namespace DressSort
 
         void EvaluatePose(float dt, float frameSpinSpeed)
         {
+            if (boneMap.Count == 0 && heroInstance != null)
+                CacheSkeleton(heroInstance.transform);
             float hopY = hopPhase > 0f ? Mathf.Sin(hopPhase * Mathf.PI) * 0.085f : 0f;
 
             // 计算当前待机小动作的平滑包络 [0..1]
