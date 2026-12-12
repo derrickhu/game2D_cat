@@ -66,6 +66,7 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="处理 Wave-1 全部已拉回的混元 3D GLB")
     ap.add_argument("--only", nargs="*", default=[], help="仅处理指定名称（如 hero_apricot_base dress_teal_sailor）")
+    ap.add_argument("--rig-only", action="store_true", help="仅重建 hero_chibi_rig.fbx（严格保护 hair_apricot.fbx/png 与 body_skin.png！）")
     ap.add_argument("--default-yaw", type=float, default=0.0, help="Hunyuan3D 默认朝向修正角（度，视 4 向 QA 拼图按需改 180）")
     ap.add_argument("--yaw-overrides", nargs="*", default=[], help="单件朝向覆盖 name:deg，如 dress_teal_sailor:180")
     ap.add_argument("--board-size", type=int, default=512, help="棋盘 2.5D 精灵输出分辨率")
@@ -688,7 +689,7 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
     """
     bm = bmesh.new()
     bm.from_mesh(limbs_obj.data)
-    uv_layer = bm.loops.layers.uv.verify()
+    uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
     col_layer = bm.loops.layers.color.verify()
 
     skin_uv = (0.706, 0.801)
@@ -733,49 +734,52 @@ def append_smooth_skin_neck(limbs_obj: bpy.types.Object, lm: Dict[str, float]) -
 
 
 def build_watertight_nendoroid_arm(side: float) -> Tuple[bpy.types.Object, bpy.types.Object]:
-    """用 Catmull-Clark 细分打造水密一体的「Q 版流线手臂 + 圆润小手掌 + 自然挤出小拇指」：
-    先整根完整平滑细分（0 接缝、0 腕部裂痕、0 锯齿毛刺！），再在袖口内侧精确按平面切为上臂段与小臂+手掌段，
-    两段共享完全一致的细分边界环，穿无袖裙时浑然一体如陶瓷手办，穿有袖裙时零穿帮！
+    """用 Catmull-Clark 2 级细分打造「官方 Good-Smile 黏土人级」水密一体光滑手臂 + 圆润无缝小手：
+    1. 整根纯四边面平滑放样（0 挤出星点、0 尖锐 V 形凹折、0 非流形边、0 腕部裂痕！），
+       大拇指通过低谐波圆润弧面自然融合在手掌内前侧，确保 Mode B Inverted-Hull 描边呈一条丝滑完整的动漫圆润曲线！
+    2. 按垂直于手臂轴线的精确环面（t_split=0.42, |x|≈0.192, 深藏在全部泡泡袖内部 5cm+！）切分为上臂段与下臂+手掌段，
+       穿无袖裙时无缝合一，穿有袖裙时手臂从袖筒深处连续穿出，彻底杜绝袖口下沿断层与锯齿缺口！
     """
     skin_uv = (0.706, 0.801)
     vcol = (1.0, 1.0, 1.0, 0.48)
     bm = bmesh.new()
-    uv_layer = bm.loops.layers.uv.verify()
+    uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
     col_layer = bm.loops.layers.color.verify()
 
-    ns = 12  # 经 Catmull-Clark 2 级细分后为 48 边，极其圆润光滑！
-    # 中心线：肩内(0.088, z=0.758) -> 自然微弯上臂/肘 -> 腕(0.320, z=0.526) -> 掌心(0.358, z=0.488) -> 指尖(0.394, z=0.464)
+    ns = 16  # 2 级 Catmull-Clark 细分后 64 边，绝对陶瓷圆润光滑！
+    # 统一手臂中心线（与 build_route2_dresses.py build_puff_sleeve 100% 共享同一条二次贝塞尔轴线！）
     p0 = mathutils.Vector((side * 0.088, -0.038, 0.760))
     p1 = mathutils.Vector((side * 0.195, -0.018, 0.678))
     p2 = mathutils.Vector((side * 0.322, -0.024, 0.524))
 
-    # (center_vec, rf_frontback, ru_updown)
+    # (center_vec, rf_frontback, ru_updown, thumb_bulge, palm_flat)
     sections = []
-    # 0..10: 手臂主体（单调流线纤细渐变，绝无任何鼓包凹节！）
+    # 0..10: 纤细流线 Q 版手臂主体（袖内段半径仅 0.036~0.039，与袖口保持充裕 13~16mm 间隙绝不穿袖！）
     for k in range(11):
         t = k / 10.0
         c = ((1.0 - t) ** 2) * p0 + 2.0 * (1.0 - t) * t * p1 + (t ** 2) * p2
         if k == 0:
-            rf, ru = 0.020, 0.020
+            rf, ru = 0.018, 0.018
         elif k == 1:
-            rf, ru = 0.042, 0.042
+            rf, ru = 0.039, 0.040
         else:
             tf = (t - 0.10) / 0.90
-            rf = 0.044 * (1.0 - 0.25 * tf)   # 0.044 -> 0.033 (手腕柔美微收)
-            ru = 0.046 * (1.0 - 0.28 * tf)   # 0.046 -> 0.033
-        sections.append((c, rf, ru))
+            rf = 0.040 * (1.0 - 0.22 * tf)   # 0.040 -> 0.0312 (纤细温柔手腕)
+            ru = 0.041 * (1.0 - 0.23 * tf)   # 0.041 -> 0.0316
+        sections.append((c, rf, ru, 0.0, 0.0))
 
-    # 11..14: 一体自然扁圆 Q 版小肉手掌（同一套四边面拓扑延续，零手腕接缝！）
-    h_ext = mathutils.Vector((side * 0.80, -0.06, -0.59)).normalized()
-    sections.append((p2 + h_ext * 0.022, 0.027, 0.038))  # 掌根
-    sections.append((p2 + h_ext * 0.048, 0.024, 0.040))  # 掌心（在此圈下前侧长出圆润软萌小拇指！）
-    sections.append((p2 + h_ext * 0.072, 0.019, 0.032))  # 掌前
-    sections.append((p2 + h_ext * 0.086, 0.013, 0.019))  # 指尖圆弧
+    # 11..16: Good-Smile 黏土人一体圆润手套小手（无独立挤出尖爪！纯平滑弧面融合饱满小肉拇指！）
+    h_ext = mathutils.Vector((side * 0.78, -0.08, -0.62)).normalized()
+    sections.append((p2 + h_ext * 0.016, 0.0285, 0.0335, 0.0045, 0.04))  # 11: 柔润掌根过渡
+    sections.append((p2 + h_ext * 0.033, 0.0270, 0.0370, 0.0135, 0.08))  # 12: 饱满圆润小肉拇指弧峰！
+    sections.append((p2 + h_ext * 0.050, 0.0255, 0.0375, 0.0080, 0.10))  # 13: 柔和掌心（平滑收束拇指，0 凹槽折痕！）
+    sections.append((p2 + h_ext * 0.067, 0.0220, 0.0340, 0.0015, 0.08))  # 14: 软萌圆弧指腹
+    sections.append((p2 + h_ext * 0.081, 0.0165, 0.0250, 0.0000, 0.04))  # 15: 圆润指尖过渡
+    sections.append((p2 + h_ext * 0.090, 0.0090, 0.0135, 0.0000, 0.00))  # 16: 封顶微弧环
 
     up_world = mathutils.Vector((0.0, 0.0, 1.0))
     bm_rings = []
-    ring_axes = []
-    for idx, (c, rf, ru) in enumerate(sections):
+    for idx, (c, rf, ru, thumb_b, _pf) in enumerate(sections):
         if idx == 0:
             tan = (sections[1][0] - sections[0][0]).normalized()
         elif idx == len(sections) - 1:
@@ -788,29 +792,36 @@ def build_watertight_nendoroid_arm(side: float) -> Tuple[bpy.types.Object, bpy.t
         up_p = fwd.cross(tan).normalized()
         if up_p.z < 0:
             up_p = -up_p
-        ring_axes.append((c, tan, fwd, up_p))
 
         ring = []
+        # 拇指方向位于手掌前下方（ang ≈ -78° 即略偏前下方，呈饱满可爱黏土人圆弧而非尖钩！）
+        thumb_ang = math.radians(-78.0)
         for i in range(ns):
             ang = (2.0 * math.pi * i) / ns
-            pt = c + fwd * (math.cos(ang) * rf) + up_p * (math.sin(ang) * ru)
+            ca = math.cos(ang)
+            sa = math.sin(ang)
+            r_f = rf
+            r_u = ru
+            # 平滑宽基余弦幂次凸弧，零尖锐拐点，保证描边完全连续不裂！
+            if thumb_b > 0.0:
+                d_ang = math.atan2(math.sin(ang - thumb_ang), math.cos(ang - thumb_ang))
+                w_th = max(0.0, math.cos(d_ang * 1.15)) ** 2.4
+                r_f += thumb_b * 0.55 * w_th
+                r_u += thumb_b * 1.00 * w_th
+            pt = c + fwd * (ca * r_f) + up_p * (sa * r_u)
             ring.append(bm.verts.new((pt.x, pt.y, pt.z)))
         bm_rings.append(ring)
 
     flip = (side < 0)
-    thumb_seed_faces = []
     for ir in range(len(bm_rings) - 1):
         for i in range(ns):
             j = (i + 1) % ns
             verts = [bm_rings[ir][i], bm_rings[ir + 1][i], bm_rings[ir + 1][j], bm_rings[ir][j]] if flip else [bm_rings[ir][i], bm_rings[ir][j], bm_rings[ir + 1][j], bm_rings[ir + 1][i]]
             f = bm.faces.new(verts)
             f.smooth = True
-            # 掌根到掌心 (ir=11) 下前侧两个面 (ang≈240°..300°, 即 i=8,9) 用于拓扑原生挤出圆润小拇指！
-            if ir == 11 and i in (8, 9):
-                thumb_seed_faces.append(f)
 
-    # 指尖平滑封顶（避免开放洞或星点皱褶）
-    tip_center = sections[-1][0] + h_ext * 0.008
+    # 圆润穹顶封指尖（0 尖点折皱）
+    tip_center = sections[-1][0] + h_ext * 0.0055
     v_tip = bm.verts.new((tip_center.x, tip_center.y, tip_center.z))
     last_r = bm_rings[-1]
     for i in range(ns):
@@ -820,7 +831,7 @@ def build_watertight_nendoroid_arm(side: float) -> Tuple[bpy.types.Object, bpy.t
         f.smooth = True
 
     # 肩端平滑封顶
-    root_center = sections[0][0] - (sections[1][0] - sections[0][0]).normalized() * 0.006
+    root_center = sections[0][0] - (sections[1][0] - sections[0][0]).normalized() * 0.005
     v_root = bm.verts.new((root_center.x, root_center.y, root_center.z))
     first_r = bm_rings[0]
     for i in range(ns):
@@ -828,21 +839,6 @@ def build_watertight_nendoroid_arm(side: float) -> Tuple[bpy.types.Object, bpy.t
         verts = [first_r[i], first_r[j], v_root] if flip else [first_r[i], v_root, first_r[j]]
         f = bm.faces.new(verts)
         f.smooth = True
-
-    # 从手掌前下方原生挤出圆润软萌 Q 版小肉拇指（短圆饱满，经 2 级 Subsurf 呈黏土人果冻小拇指，绝不尖锐！）
-    if thumb_seed_faces:
-        thumb_dir = mathutils.Vector((side * 0.24, -0.40, -0.88)).normalized()
-        cur_faces = thumb_seed_faces
-        for step_len, shrink in ((0.015, 0.90), (0.011, 0.70)):
-            res = bmesh.ops.extrude_face_region(bm, geom=cur_faces)
-            ex_verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
-            ex_faces = [g for g in res["geom"] if isinstance(g, bmesh.types.BMFace)]
-            ctr = sum((v.co for v in ex_verts), mathutils.Vector()) / max(len(ex_verts), 1)
-            for v in ex_verts:
-                v.co = ctr + (v.co - ctr) * shrink + thumb_dir * step_len
-            for f in ex_faces:
-                f.smooth = True
-            cur_faces = ex_faces
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for f in bm.faces:
@@ -859,17 +855,19 @@ def build_watertight_nendoroid_arm(side: float) -> Tuple[bpy.types.Object, bpy.t
     bpy.context.view_layer.objects.active = arm_part
     arm_part.select_set(True)
 
-    # 2 级 Catmull-Clark 细分：得到真正盲盒黏土人级陶瓷光滑手臂与圆润小手！
+    # 2 级 Catmull-Clark 细分：水密光滑盲盒黏土人陶瓷手臂与圆润小手！
     sub = arm_part.modifiers.new("Subsurf", "SUBSURF")
     sub.levels = 2
     sub.render_levels = 2
     bpy.ops.object.modifier_apply(modifier=sub.name)
     arm_part.data.polygons.foreach_set("use_smooth", [True] * len(arm_part.data.polygons))
 
-    # 精确在袖口内侧平面 (|x| = 0.236) 切分为上臂段与小臂+手掌段，保证两段边界 100% 吻合零缝隙！
-    cut_x = side * 0.236
-    upper = split_obj_by_predicate(arm_part, f"UA_{side}", lambda c: (c.x * side) < 0.236)
-    lower = split_obj_by_predicate(arm_part, f"LA_{side}", lambda c: (c.x * side) >= 0.236)
+    # 按垂直于手臂轴线的平面切分上臂/下臂（切点在 t=0.42: c_split≈(0.192, -0.024, 0.674)，深藏在所有泡泡袖内部 5cm+！）
+    t_sp = 0.42
+    c_sp = ((1.0 - t_sp) ** 2) * p0 + 2.0 * (1.0 - t_sp) * t_sp * p1 + (t_sp ** 2) * p2
+    tan_sp = (2.0 * (1.0 - t_sp) * (p1 - p0) + 2.0 * t_sp * (p2 - p1)).normalized()
+    upper = split_obj_by_predicate(arm_part, f"UA_{side}", lambda c: (c - c_sp).dot(tan_sp) < 0.0)
+    lower = split_obj_by_predicate(arm_part, f"LA_{side}", lambda c: (c - c_sp).dot(tan_sp) >= 0.0)
     bpy.data.objects.remove(arm_part, do_unlink=True)
     return upper, lower
 
@@ -960,7 +958,7 @@ def split_clean_head_with_rounded_chin(raw: bpy.types.Object, neck_z: float) -> 
     return dup
 
 
-def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarray:
+def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int, rig_only: bool = False) -> np.ndarray:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     raw = import_and_join_glb(glb_path, "HeroApricotRaw", yaw_deg)
 
@@ -973,16 +971,19 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     raw.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # 提取 2048px 头部高精赛璐璐平涂锐化贴图（丝滑去斑 + 印刷级清晰五官）+ 1024px 四肢素体贴图！
-    albedo = extract_pastel_albedo(raw, TEX_DIR / "hair_apricot.png", target_size=2048, sharpen=0.90)
-    extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024, sharpen=0.55)
+    if rig_only and LANDMARKS_FILE.is_file():
+        lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))
+        qa_strip = None
+    else:
+        # 提取 2048px 头部高精赛璐璐平涂锐化贴图（丝滑去斑 + 印刷级清晰五官）+ 1024px 四肢素体贴图！
+        albedo = extract_pastel_albedo(raw, TEX_DIR / "hair_apricot.png", target_size=2048, sharpen=0.90)
+        extract_pastel_albedo(raw, TEX_DIR / "body_skin.png", target_size=1024, sharpen=0.55)
 
-    lm = measure_hero_landmarks(raw)
-    LANDMARKS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    LANDMARKS_FILE.write_text(json.dumps(lm, indent=2), encoding="utf-8")
-    print(f"📏 [hero_apricot_base] landmarks = {json.dumps(lm)}")
-
-    qa_strip = render_4views_strip([raw], albedo, frame_size=qa_frame)
+        lm = measure_hero_landmarks(raw)
+        LANDMARKS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        LANDMARKS_FILE.write_text(json.dumps(lm, indent=2), encoding="utf-8")
+        print(f"📏 [hero_apricot_base] landmarks = {json.dumps(lm)}")
+        qa_strip = render_4views_strip([raw], albedo, frame_size=qa_frame)
 
     # 按颈部与精准肩臂/短裤切片拆分：
     # - Hair_Apricot     : 完整头部 + 左侧低马尾（干脆切在 z>=0.796，彻底剥离旧白背心领边！）
@@ -1064,34 +1065,41 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
         ag_hr = target_arm_obj.vertex_groups.get("Hand.R") or target_arm_obj.vertex_groups.new(name="Hand.R")
         for vi, v in enumerate(target_arm_obj.data.vertices):
             ax = abs(v.co.x)
-            if v.co.z >= 0.40 and ax >= 0.085 and (target_arm_obj is upper_arms_obj or ax >= 0.210):
+            if v.co.z >= 0.40 and ax >= 0.085 and (target_arm_obj is upper_arms_obj or ax >= 0.155):
                 for vg in target_arm_obj.vertex_groups:
                     vg.remove([vi])
                 is_l = (v.co.x >= 0)
                 vg_u = ag_ul if is_l else ag_ur
                 vg_lo = ag_ll if is_l else ag_lr
                 vg_ha = ag_hl if is_l else ag_hr
-                if ax <= 0.254:
-                    t = float(np.clip((ax - 0.105) / 0.075, 0.0, 1.0))
+                if ax <= 0.268:
+                    # 统一与全部有袖母版裙 100% 同步的平滑肩-臂权重：0.115..0.190 Chest->UpperArm, [0.190..0.268] 100% UpperArm！
+                    t = float(np.clip((ax - 0.115) / 0.075, 0.0, 1.0))
+                    t = t * t * (3.0 - 2.0 * t)
                     if t < 0.999:
                         ag_chest.add([vi], 1.0 - t, "REPLACE")
                     if t > 0.001:
                         vg_u.add([vi], t, "REPLACE")
-                elif ax <= 0.314:
-                    # 柔和 S 曲线手肘弯折权重（严格位于袖口接缝 0.236 外侧，无袖裸臂 0 缝隙！）
-                    tl = float(np.clip((ax - 0.254) / 0.060, 0.0, 1.0))
+                elif ax <= 0.318:
+                    # 柔和 S 曲线手肘弯折权重（严格位于所有袖口外侧！）
+                    tl = float(np.clip((ax - 0.268) / 0.050, 0.0, 1.0))
                     tl = tl * tl * (3.0 - 2.0 * tl)
                     if tl < 0.999:
                         vg_u.add([vi], 1.0 - tl, "REPLACE")
                     if tl > 0.001:
                         vg_lo.add([vi], tl, "REPLACE")
                 else:
-                    th = float(np.clip((ax - 0.324) / 0.036, 0.0, 1.0))
+                    th = float(np.clip((ax - 0.326) / 0.034, 0.0, 1.0))
                     th = th * th * (3.0 - 2.0 * th)
                     if th < 0.999:
                         vg_lo.add([vi], 1.0 - th, "REPLACE")
                     if th > 0.001:
                         vg_ha.add([vi], th, "REPLACE")
+
+    kb_rig = export_rigged_fbx(arm_obj, [limbs_obj, upper_arms_obj, torso_obj], MODELS_DIR / "hero_chibi_rig.fbx")
+    if rig_only:
+        print(f"📦 [hero_chibi_rig.fbx ONLY] {t_limbs + t_uarm + t_torso} tris (core={t_limbs}, uarm={t_uarm}, torso={t_torso}, {kb_rig} KB) — hair_apricot untouched!")
+        return qa_strip
 
     # 头部绑定 Head 骨
     head_obj.vertex_groups.clear()
@@ -1101,7 +1109,6 @@ def process_hero_base(glb_path: Path, yaw_deg: float, qa_frame: int) -> np.ndarr
     mod_h.object = arm_obj
     head_obj.parent = arm_obj
 
-    kb_rig = export_rigged_fbx(arm_obj, [limbs_obj, upper_arms_obj, torso_obj], MODELS_DIR / "hero_chibi_rig.fbx")
     kb_head = export_rigged_fbx(arm_obj, [head_obj], MODELS_DIR / "hair_apricot.fbx")
     print(f"📦 [hero_chibi_rig.fbx] {t_limbs + t_uarm + t_torso} tris (core={t_limbs}, uarm={t_uarm}, torso={t_torso}, {kb_rig} KB) | [hair_apricot.fbx] {t_head} tris ({kb_head} KB)")
     return qa_strip
@@ -1388,8 +1395,12 @@ def main() -> int:
     qa_rows: List[np.ndarray] = []
 
     hero_glb = OUT_HY3D / "hero_apricot_base_raw.glb"
-    if want("hero_apricot_base") and hero_glb.is_file():
-        qa_rows.append(process_hero_base(hero_glb, yaw_map.get("hero_apricot_base", args.default_yaw), args.qa_frame))
+    if (want("hero_apricot_base") or args.rig_only) and hero_glb.is_file():
+        s = process_hero_base(hero_glb, yaw_map.get("hero_apricot_base", args.default_yaw), args.qa_frame, rig_only=args.rig_only)
+        if s is not None:
+            qa_rows.append(s)
+        if args.rig_only:
+            return 0
 
     if LANDMARKS_FILE.is_file():
         lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))

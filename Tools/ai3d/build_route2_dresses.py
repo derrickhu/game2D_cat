@@ -766,70 +766,132 @@ def build_puff_sleeve(
     side: int,
     puffy: float = 0.90,
     fitted: bool = False,
-    ns: int = 12,
+    ns: int = 20,
     lod1_compact: bool = False,
 ) -> None:
-    """保持自然挺括肩膀高度与圆润袖根，绝不穿模裸臂。"""
-    p0 = mathutils.Vector((side * 0.104, -0.036, 0.748))
-    p1 = mathutils.Vector((side * 0.180, -0.024, 0.686))
-    p2 = mathutils.Vector((side * 0.250, -0.022, 0.608))
-    axis = (p2 - p0).normalized()
+    """构建「单管水密焊接 + 同轴心 + 卷边内收袖口」的高定黏土人泡泡袖：
+    - 100% 共享 hero_chibi_rig 手臂二次贝塞尔轴线与逐环局部 Frenet 截面（零偏心、零穿袖、零锯齿缺口！）；
+    - 袖身与白色卷边袖口共用同一套焊接顶点环（彻底消灭旧版分管 Subsurf 撕裂裂缝与描边断层！）；
+    - 袖口圆润卷边后平滑折入袖筒内部包紧手臂，任意仰视/俯视/侧视角都 0 空洞、0 断层！
+    """
+    # 与 process_hy3d_assets.py build_watertight_nendoroid_arm 100% 一致的精确手臂轴线！
+    p0 = mathutils.Vector((side * 0.088, -0.038, 0.760))
+    p1 = mathutils.Vector((side * 0.195, -0.018, 0.678))
+    p2 = mathutils.Vector((side * 0.322, -0.024, 0.524))
     up_ref = mathutils.Vector((0.0, 0.0, 1.0))
-    fwd = axis.cross(up_ref).normalized()
-    if fwd.y > 0:
-        fwd = -fwd
-    up_perp = fwd.cross(axis).normalized()
-    if up_perp.z < 0:
-        up_perp = -up_perp
 
     if lod1_compact:
         # 挂衣模式：紧凑圆润短泡泡袖并封闭袖口底
         samples = [
-            (0.92, 0.032, 0.033, 0.00),
-            (0.95, 0.052, 0.052, 0.00),
-            (0.60, 0.060 * puffy, 0.058 * puffy, 0.01),
-            (0.24, 0.054 * puffy, 0.054 * puffy, 0.00),
-            (0.00, 0.034, 0.034, 0.00),
+            (0.60, 0.032, 0.033, 0.00),
+            (0.64, 0.052, 0.052, 0.00),
+            (0.42, 0.060 * puffy, 0.058 * puffy, 0.01),
+            (0.20, 0.054 * puffy, 0.054 * puffy, 0.00),
+            (0.06, 0.034, 0.034, 0.00),
         ]
+        cuff_bands = 1
     elif fitted:
+        # 水手服柔顺微收短袖（圆润厚实卷边袖口，外径 0.053 相对 0.037 手臂留足 16mm 清爽间隙，内衬平滑折入袖内！）
         samples = [
-            (0.80, 0.038, 0.039, 0.00),
-            (0.99, 0.050, 0.051, 0.00),
-            (0.92, 0.054, 0.055, 0.00),
-            (0.68, 0.056, 0.057, 0.00),
-            (0.38, 0.055, 0.056, 0.00),
-            (0.16, 0.050, 0.051, 0.00),
-            (0.00, 0.036, 0.036, 0.00),
+            (0.500, 0.029, 0.030, 0.00),  # 0: 内衬深藏手臂内侧（任意角度零黑洞！）
+            (0.635, 0.038, 0.039, 0.00),  # 1: 内卷袖口内壁（贴近手臂外缘，柔顺收口）
+            (0.668, 0.047, 0.048, 0.00),  # 2: 圆润厚实袖口卷边弧顶
+            (0.656, 0.053, 0.054, 0.00),  # 3: 外白袖口下沿（← cuff_bands=3 共享环，零裂缝！）
+            (0.575, 0.054, 0.055, 0.00),  # 4: 外袖口上沿过渡
+            (0.430, 0.056, 0.057, 0.00),  # 5: 中段袖身
+            (0.260, 0.055, 0.056, 0.00),  # 6: 上臂圆润肩弧
+            (0.140, 0.049, 0.050, 0.00),  # 7: 柔和入肩
+            (0.045, 0.035, 0.036, 0.00),  # 8: 隐入胸腔肩根
         ]
+        cuff_bands = 3
     else:
+        # 甜美饱满灯笼泡泡袖（圆润厚实卷边袖口 + 柔美灯笼弧度，0 分管裂缝！）
         samples = [
-            (0.80, 0.038, 0.040, 0.00),
-            (0.99, 0.051, 0.052, 0.01),
-            (0.90, 0.056, 0.057, 0.01),
-            (0.68, 0.063 * puffy, 0.061 * puffy, 0.018),
-            (0.42, 0.065 * puffy, 0.062 * puffy, 0.022),
-            (0.18, 0.056 * puffy, 0.055 * puffy, 0.008),
-            (0.00, 0.036, 0.036, 0.00),
+            (0.500, 0.029, 0.030, 0.00),  # 0: 内衬深藏手臂内侧
+            (0.635, 0.038, 0.039, 0.00),  # 1: 内卷袖口内壁
+            (0.668, 0.047, 0.048, 0.00),  # 2: 圆润厚实袖口卷边弧顶
+            (0.656, 0.054, 0.055, 0.00),  # 3: 外白袖口下沿（← 共享焊接环！）
+            (0.575, 0.058, 0.058, 0.008), # 4: 泡泡袖束口过渡
+            (0.440, 0.066 * puffy, 0.064 * puffy, 0.016),  # 5: 泡泡袖最饱满鼓弧
+            (0.280, 0.064 * puffy, 0.062 * puffy, 0.012),  # 6: 上灯笼肩弧
+            (0.145, 0.053 * puffy, 0.052 * puffy, 0.004),  # 7: 柔和入肩
+            (0.045, 0.035, 0.036, 0.00),  # 8: 隐入胸腔肩根
         ]
+        cuff_bands = 3
 
-    rings = []
+    uv_layer, col_layer = _ensure_uv_and_col(bm)
+    bm_rings = []
     for t, rf, ru, pl in samples:
-        c = ((1 - t) ** 2) * p0 + 2 * (1 - t) * t * p1 + (t ** 2) * p2
+        c = ((1.0 - t) ** 2) * p0 + 2.0 * (1.0 - t) * t * p1 + (t ** 2) * p2
+        # 逐环局部真实切线（与手臂 100% 同轴正交，彻底告别旧版恒定斜角导致的袖口偏歪！）
+        tan = (2.0 * (1.0 - t) * (p1 - p0) + 2.0 * t * (p2 - p1)).normalized()
+        fwd = tan.cross(up_ref).normalized()
+        if fwd.y > 0:
+            fwd = -fwd
+        up_perp = fwd.cross(tan).normalized()
+        if up_perp.z < 0:
+            up_perp = -up_perp
+
         ring = []
         for i in range(ns):
             ang = -math.pi + (2.0 * math.pi * i) / ns
             mod = 1.0 + pl * math.cos(8 * ang)
             pt = c + fwd * (math.cos(ang) * rf * mod) + up_perp * (math.sin(ang) * ru * mod)
-            ring.append((pt.x, pt.y, pt.z))
-        rings.append(ring)
+            ring.append(bm.verts.new((pt.x, pt.y, pt.z)))
+        bm_rings.append(ring)
 
-    cuff_split = 2 if lod1_compact else 3
-    _add_revolved_tube(bm, rings[:cuff_split], UV_PETTICOAT, VCOL_TRIM, closed_u=True, flip_normal=(side < 0))
-    _add_revolved_tube(bm, rings[cuff_split - 1:], UV_SLEEVE, VCOL_FABRIC, closed_u=True, flip_normal=(side < 0))
+    # 单管连续建面（0 重复顶点！内衬+卷边用 UV_PETTICOAT/VCOL_TRIM，袖身用 UV_SLEEVE/VCOL_FABRIC）
+    nr = len(bm_rings)
+    flip_normal = (side < 0)
+    fabric_bands = max(1, (nr - 1) - cuff_bands)
+    for ir in range(nr - 1):
+        is_cuff = ir < cuff_bands
+        if is_cuff:
+            u0, v0, u1, v1 = UV_PETTICOAT
+            vcol = VCOL_TRIM
+            ta = ir / float(max(1, cuff_bands))
+            tb = (ir + 1) / float(max(1, cuff_bands))
+        else:
+            u0, v0, u1, v1 = UV_SLEEVE
+            vcol = VCOL_FABRIC
+            ta = (ir - cuff_bands) / float(fabric_bands)
+            tb = (ir + 1 - cuff_bands) / float(fabric_bands)
+        va = v0 + (v1 - v0) * ta
+        vb = v0 + (v1 - v0) * tb
+        for iseg in range(ns):
+            jseg = (iseg + 1) % ns
+            ua = u0 + (u1 - u0) * (iseg / float(ns))
+            ub = u0 + (u1 - u0) * ((iseg + 1) / float(ns))
+            v_a = bm_rings[ir][iseg]
+            v_b = bm_rings[ir][jseg]
+            v_c = bm_rings[ir + 1][jseg]
+            v_d = bm_rings[ir + 1][iseg]
+            verts = [v_a, v_d, v_c, v_b] if flip_normal else [v_a, v_b, v_c, v_d]
+            uvs = [(ua, va), (ua, vb), (ub, vb), (ub, va)] if flip_normal else [(ua, va), (ub, va), (ub, vb), (ua, vb)]
+            try:
+                f = bm.faces.new(verts)
+                f.smooth = True
+                for lp, uv in zip(f.loops, uvs):
+                    lp[uv_layer].uv = uv
+                    lp[col_layer] = vcol
+            except ValueError:
+                pass
+
     if lod1_compact:
-        c_end = ((1 - 0.92) ** 2) * p0 + 2 * (1 - 0.92) * 0.92 * p1 + (0.92 ** 2) * p2
+        c_end = ((1.0 - 0.60) ** 2) * p0 + 2.0 * (1.0 - 0.60) * 0.60 * p1 + (0.60 ** 2) * p2
         uv_c = ((UV_PETTICOAT[0] + UV_PETTICOAT[2]) * 0.5, (UV_PETTICOAT[1] + UV_PETTICOAT[3]) * 0.5)
-        _add_cap_ring(bm, rings[0], (c_end.x, c_end.y, c_end.z), uv_c, VCOL_TRIM, flip=(side > 0))
+        vc = bm.verts.new((c_end.x, c_end.y, c_end.z))
+        for i in range(ns):
+            j = (i + 1) % ns
+            verts = [bm_rings[0][i], vc, bm_rings[0][j]] if (side > 0) else [bm_rings[0][i], bm_rings[0][j], vc]
+            try:
+                f = bm.faces.new(verts)
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_layer].uv = uv_c
+                    lp[col_layer] = VCOL_TRIM
+            except ValueError:
+                pass
 
 
 def build_waist_sash(
@@ -1148,9 +1210,12 @@ def assign_dress_rig_weights(obj: bpy.types.Object, arm_obj: bpy.types.Object, l
     for vi, v in enumerate(obj.data.vertices):
         x, y, z = v.co.x, v.co.y, v.co.z
         ax = abs(x)
-        if z > WAIST_Z + 0.035 and ax > sh_x * 1.04:
+        if z > WAIST_Z + 0.035 and ax > 0.115:
             side = ".L" if x >= 0 else ".R"
-            t = float(np.clip((ax - sh_x * 1.04) / 0.055, 0.0, 1.0))
+            # 与 hero_chibi_rig 手臂 100.0% 同步的平滑 S 曲线肩-臂权重（0.115..0.190 Chest->UpperArm, >=0.190 100% UpperArm！）
+            # 确保呼吸/招手/摆臂时白色袖口与手臂绝对同频零错位！
+            t = float(np.clip((ax - 0.115) / 0.075, 0.0, 1.0))
+            t = t * t * (3.0 - 2.0 * t)
             w = [("UpperArm" + side, t), ("Chest", 1.0 - t)]
         elif z >= WAIST_Z + 0.015:
             t = float(np.clip((z - WAIST_Z) / max(sh_z - WAIST_Z, 0.12), 0.0, 1.0))
@@ -1279,8 +1344,8 @@ def _build_dress_geometry(bm: bmesh.types.BMesh, tpl_name: str, is_lod1: bool) -
         # ---- LOD0 (subsurf_levels=1 后严格 5,500–8,500 tris) ----
         if tpl_name == "tpl_sailor_puff":
             build_bodice_mesh(bm, sleeveless=False, v_neck=True, ns=20)
-            build_puff_sleeve(bm, +1, puffy=0.80, fitted=True, ns=12)
-            build_puff_sleeve(bm, -1, puffy=0.80, fitted=True, ns=12)
+            build_puff_sleeve(bm, +1, puffy=0.80, fitted=True, ns=20)
+            build_puff_sleeve(bm, -1, puffy=0.80, fitted=True, ns=20)
             build_pleated_skirt_mesh(
                 bm, z_top=0.540, z_bot=0.245, rx_top=0.160, ry_top=0.130,
                 rx_bot=0.352, ry_bot=0.292, pleats=12, pleat_amp=0.055,
@@ -1298,8 +1363,8 @@ def _build_dress_geometry(bm: bmesh.types.BMesh, tpl_name: str, is_lod1: bool) -
 
         elif tpl_name == "tpl_peterpan_puff":
             build_bodice_mesh(bm, sleeveless=False, v_neck=False, ns=20)
-            build_puff_sleeve(bm, +1, puffy=0.94, ns=12)
-            build_puff_sleeve(bm, -1, puffy=0.94, ns=12)
+            build_puff_sleeve(bm, +1, puffy=0.94, ns=20)
+            build_puff_sleeve(bm, -1, puffy=0.94, ns=20)
             build_pleated_skirt_mesh(
                 bm, z_top=0.540, z_bot=0.242, rx_top=0.162, ry_top=0.130,
                 rx_bot=0.362, ry_bot=0.300, pleats=14, pleat_amp=0.058,
@@ -1334,8 +1399,8 @@ def _build_dress_geometry(bm: bmesh.types.BMesh, tpl_name: str, is_lod1: bool) -
 
         elif tpl_name == "tpl_tiered_cake":
             build_bodice_mesh(bm, sleeveless=False, v_neck=False, ns=18)
-            build_puff_sleeve(bm, +1, puffy=0.96, ns=10)
-            build_puff_sleeve(bm, -1, puffy=0.96, ns=10)
+            build_puff_sleeve(bm, +1, puffy=0.96, ns=18)
+            build_puff_sleeve(bm, -1, puffy=0.96, ns=18)
             build_pleated_skirt_mesh(
                 bm, z_top=0.542, z_bot=0.348, rx_top=0.164, ry_top=0.132,
                 rx_bot=0.336, ry_bot=0.280, pleats=12, pleat_amp=0.060,
@@ -1360,8 +1425,8 @@ def _build_dress_geometry(bm: bmesh.types.BMesh, tpl_name: str, is_lod1: bool) -
         elif tpl_name == "tpl_lolita_bell":
             # NEW 1: 洛丽塔钟形蓬蓬礼裙（饱满灯笼泡泡袖 + 波浪蕾丝披肩领 + 钟形大弧度荷叶上摆 + 丰盈蓬松钟形主裙 + 巨型腰结！）
             build_bodice_mesh(bm, sleeveless=False, v_neck=False, ns=18)
-            build_puff_sleeve(bm, +1, puffy=1.10, ns=10)
-            build_puff_sleeve(bm, -1, puffy=1.10, ns=10)
+            build_puff_sleeve(bm, +1, puffy=1.10, ns=18)
+            build_puff_sleeve(bm, -1, puffy=1.10, ns=18)
             # 顶部花瓣围裙/荷叶 peplum 叠层
             build_pleated_skirt_mesh(
                 bm, z_top=0.544, z_bot=0.395, rx_top=0.166, ry_top=0.134,
@@ -1749,8 +1814,10 @@ def render_lod1_lineup_qa(specs: List[Tuple[str, Path, bool]]) -> np.ndarray:
 
 
 def main() -> None:
-    # Step 1: 自动使用系统 Python PIL 生成 6 张新 6 槽贴图
-    subprocess.run(["/usr/bin/python3", str(Path(__file__).resolve()), "--textures-only"], check=True)
+    lod0_only = "--lod0-only" in sys.argv
+    if not lod0_only:
+        # Step 1: 自动使用系统 Python PIL 生成 6 张新 6 槽贴图
+        subprocess.run(["/usr/bin/python3", str(Path(__file__).resolve()), "--textures-only"], check=True)
 
     lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))
     specs = [
@@ -1770,6 +1837,10 @@ def main() -> None:
         obj0, arm_obj, tris0 = create_dress_template_lod0(tpl_name, lm)
         kb0 = export_rigged_fbx(arm_obj, [obj0], MODELS_DIR / f"{tpl_name}.fbx")
 
+        if lod0_only:
+            print(f"👗 [{tpl_name}] LOD0={tris0} tris ({kb0} KB) [LOD0-only]")
+            continue
+
         # Export LOD1 static hanging dress
         bpy.ops.wm.read_factory_settings(use_empty=True)
         obj1, tris1, b1 = create_dress_template_lod1(tpl_name)
@@ -1781,6 +1852,9 @@ def main() -> None:
             f"UnityBounds X:[{b1[0]:+.3f},{b1[1]:+.3f}] Y:[{b1[4]:+.3f},{b1[5]:+.3f}] Z:[{b1[2]:+.3f},{b1[3]:+.3f}]"
         )
         summary.append((tpl_name, tris0, kb0, tris1, kb1, b1))
+
+    if lod0_only:
+        return
 
     # QA Strip 1: 6 套 LOD0 合体 4 视角防穿模
     qa_rows = []

@@ -57,7 +57,7 @@ DRESS_SPECS: List[Tuple[str, float, float, float, float, str, str]] = [
     ("dress_pinafore_jumper", 0.812, 0.220, 0.292, 0.96, "pinafore_jumper", "#5D92CC"),
     ("dress_tennis_pleat",    0.812, 0.225, 0.292, 0.92, "tennis_pleat",    "#F06884"),
     ("dress_princess_gown",   0.806, 0.205, 0.292, 0.88, "princess_gown",   "#A170D1"),
-    ("dress_winter_cape",     0.816, 0.218, 0.295, 0.94, "winter_cape",     "#1F6B45"),
+    ("dress_winter_cape",     0.818, 0.218, 0.314, 0.99, "winter_cape",     "#1F6B45"),
     ("dress_cheongsam_silk",  0.822, 0.220, 0.288, 0.94, "cheongsam_silk",  "#D1303B"),
 ]
 
@@ -421,11 +421,12 @@ def fit_and_export_3d_dress(
     for vi, v in enumerate(obj.data.vertices):
         x, y, z = v.co.x, v.co.y, v.co.z
         ax = abs(x)
-        if z > waist_z + 0.04 and ax > sh_x * 0.82:
+        if z > waist_z + 0.04 and ax > 0.115:
             side = ".L" if x >= 0 else ".R"
-            # Smooth Chest -> UpperArm blend matching hero_chibi_rig arm weighting (0.105..0.180 -> 0..1)!
-            t_arm = float(np.clip((ax - 0.135) / 0.085, 0.0, 1.0))
-            w = [("UpperArm" + side, t_arm * 0.88), ("Chest", 1.0 - t_arm * 0.88)]
+            # Exact smooth S-curve sync with hero_chibi_rig arm weighting (0.115..0.190 -> Chest..UpperArm, >=0.190 -> 100% UpperArm!)
+            t_arm = float(np.clip((ax - 0.115) / 0.075, 0.0, 1.0))
+            t_arm = t_arm * t_arm * (3.0 - 2.0 * t_arm)
+            w = [("UpperArm" + side, t_arm), ("Chest", 1.0 - t_arm)]
         elif z >= sh_z - 0.04:
             w = [("Chest", 1.0)]
         elif z >= waist_z:

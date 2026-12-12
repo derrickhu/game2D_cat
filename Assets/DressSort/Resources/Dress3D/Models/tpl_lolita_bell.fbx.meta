@@ -45,8 +45,8 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 1
-    totalVerticesCount: 4018
-    totalTrianglesCount: 6808
+    totalVerticesCount: 4762
+    totalTrianglesCount: 8152
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
