@@ -207,16 +207,8 @@ namespace DressSort
             "silk_wisteria_mist", "silk_ivory_pearl", "silk_ink_gold", "silk_coral_peach",
         };
 
-        // 6 套全新 ArtCdn 混元 3D 廓形中「原图直出（0 染色）」的招牌原生代表款
-        static readonly HashSet<string> ArtCdnDressOriginalTexIds = new HashSet<string>
-        {
-            "lolita_cream_berry",
-            "pinafore_sky_denim",
-            "tennis_mint_soda",
-            "gown_sakura_ball",
-            "cape_berry_velvet",
-            "silk_crimson_cloud",
-        };
+        // 重建后 6 套 Wave-2 廓形的 <id>_albedo 均为中性近白底图，全部走 ItemDef.accent 三区染色，不再保留「原图直出」款
+        static readonly HashSet<string> ArtCdnDressOriginalTexIds = new HashSet<string>();
 
         // 22 款已在 Resources/Dress3D/Board25D/ 内的首发棋盘裙（其余 74 款 boardEligible 棋盘裙走 ArtCdn/Board25D/）
         static readonly HashSet<string> ResourcesBoard25DDresses = new HashSet<string>
@@ -376,7 +368,7 @@ namespace DressSort
 
             if (ArtCdnLolitaIds.Contains(id))            { sil = "dress_lolita_bell";     sleeveless = false; }
             else if (ArtCdnPinaforeIds.Contains(id))     { sil = "dress_pinafore_jumper"; sleeveless = false; }
-            else if (ArtCdnTennisIds.Contains(id))       { sil = "dress_tennis_pleat";    sleeveless = true;  }
+            else if (ArtCdnTennisIds.Contains(id))       { sil = "dress_tennis_pleat";    sleeveless = false; }
             else if (ArtCdnPrincessIds.Contains(id))     { sil = "dress_princess_gown";   sleeveless = false; }
             else if (ArtCdnWinterCapeIds.Contains(id))   { sil = "dress_winter_cape";     sleeveless = false; }
             else if (ArtCdnCheongsamIds.Contains(id))    { sil = "dress_cheongsam_silk";  sleeveless = false; }
@@ -397,9 +389,34 @@ namespace DressSort
                 sleeveless = sleeveless,
                 useOriginalTex = orig,
                 tintColor = tint,
-                patternHint = "solid",
+                // 旗袍永远使用自带刺绣线稿 albedo；其余 5 套与 tpl_* 共享 6 槽 UV 图集，可直接套 tpl_base_<pattern>
+                patternHint = sil == "dress_cheongsam_silk" ? "solid" : PatternKeyOf(id),
             };
             return true;
+        }
+
+        /// <summary>
+        /// 全 120 款连衣裙共享的面料花纹规则（玩偶 3D 换装与 Blender Board25D/Icons 渲染严格一致）：
+        /// 返回 "stripe" | "plaid" | "gingham" | "heart" | "lace" | "polka" | "solid"。
+        /// </summary>
+        public static string PatternKeyOf(string dressId)
+        {
+            string id = dressId ?? "";
+            if (id.Contains("stripe") || id.Contains("sailor") || id.Contains("navy") || id.Contains("tennis"))
+                return "stripe";
+            if (id.Contains("plaid"))
+                return "plaid";
+            if (id.Contains("check") || id.Contains("gingham") || id.Contains("school"))
+                return "gingham";
+            if (id.Contains("heart") || id.Contains("ruby") || id.Contains("rose") || id.Contains("peach") || id.Contains("cherry"))
+                return "heart";
+            if (id.Contains("lace") || id.Contains("lilac") || id.Contains("wisteria") || id.Contains("ivory") || id.Contains("pearl"))
+                return "lace";
+            if (id.Contains("dot") || id.Contains("star") || id.Contains("candy") || id.Contains("berry")
+                || id.Contains("sakura") || id.Contains("cat") || id.Contains("cloud") || id.Contains("jewel")
+                || id.Contains("fruit"))
+                return "polka";
+            return "solid";
         }
 
         /// <summary>返回连衣裙所属 12 大廓形家族键，供 LevelCatalog CIELAB + 廓形多样性挑盘使用！</summary>
@@ -453,7 +470,10 @@ namespace DressSort
                     target.sprite = immediate;
                     return;
                 }
-                ArtPackLoader.BindDressIcon(target, item.id, immediate);
+                // 只把 3D 棚拍图（Board25D 缓存命中）当作同步兜底；旧版扁平 2D 简笔 item.icon 一律不再上屏，
+                // 异步飞行中保持全透明，3D 棚拍图到达后 0.18s 柔和淡入。
+                Sprite studioFallback = immediate != null && immediate != item.icon ? immediate : null;
+                ArtPackLoader.BindDressIcon(target, item.id, studioFallback);
                 return;
             }
 

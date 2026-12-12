@@ -689,24 +689,18 @@ namespace DressSort
                 return;
             }
 
-            string baseTexName = "tpl_base_solid";
-            if (id.Contains("stripe") || id.Contains("sailor") || id.Contains("navy") || id.Contains("tennis"))
-                baseTexName = "tpl_base_stripe";
-            else if (id.Contains("plaid") || id.Contains("check") || id.Contains("gingham") || id.Contains("school"))
-                baseTexName = id.Contains("plaid") ? "tpl_base_plaid" : "tpl_base_gingham";
-            else if (id.Contains("heart") || id.Contains("ruby") || id.Contains("rose") || id.Contains("peach") || id.Contains("cherry"))
-                baseTexName = "tpl_base_heart";
-            else if (id.Contains("lace") || id.Contains("lilac") || id.Contains("wisteria") || id.Contains("ivory") || id.Contains("pearl"))
-                baseTexName = "tpl_base_lace";
-            else if (id.Contains("dot") || id.Contains("star") || id.Contains("candy") || id.Contains("berry")
-                  || id.Contains("sakura") || id.Contains("cat") || id.Contains("cloud") || id.Contains("jewel")
-                  || id.Contains("fruit"))
-                baseTexName = "tpl_base_polka";
+            textureResPath = PatternBaseTexPath(WardrobeStyleCatalog.PatternKeyOf(id));
+            useMaskTint = true;
+            ComputeZoneTints(dress, out fabricCol, out trimCol, out accentCol);
+        }
 
+        /// <summary>花纹键 → Resources 中的 tpl_base_* 中性白底贴图路径（新纹未落盘时优雅回退至既有格纹/波点/纯色基底）。</summary>
+        static string PatternBaseTexPath(string patternKey)
+        {
+            string baseTexName = "tpl_base_" + (string.IsNullOrEmpty(patternKey) ? "solid" : patternKey);
             string candidatePath = ResBase + "Textures/" + baseTexName;
             if (Resources.Load<Texture2D>(candidatePath) == null)
             {
-                // 新纹未落盘时优雅回退至既有格纹/波点/纯色基底
                 if (baseTexName == "tpl_base_plaid" || baseTexName == "tpl_base_stripe")
                     candidatePath = ResBase + "Textures/tpl_base_gingham";
                 else if (baseTexName == "tpl_base_heart" || baseTexName == "tpl_base_lace")
@@ -714,19 +708,26 @@ namespace DressSort
                 if (Resources.Load<Texture2D>(candidatePath) == null)
                     candidatePath = ResBase + "Textures/tpl_base_solid";
             }
+            return candidatePath;
+        }
 
-            textureResPath = candidatePath;
-            useMaskTint = true;
-
+        /// <summary>
+        /// 3 区语义染色配色（Starter tpl_* 与 6 套 Wave-2 重建廓形共用，且与 Blender Board25D/Icons 渲染公式严格一致）：
+        /// R=主面料 / G=白领·蕾丝·绒边 / B=蝴蝶结·腰带。
+        /// </summary>
+        public static void ComputeZoneTints(ItemDef dress, out Color fabricCol, out Color trimCol, out Color accentCol)
+        {
             Color acc = dress != null ? dress.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
             float lum = acc.r * 0.299f + acc.g * 0.587f + acc.b * 0.114f;
             fabricCol = lum < 0.30f
                 ? Color.Lerp(acc, new Color(0.24f, 0.22f, 0.30f, 1f), 0.18f)
                 : Color.Lerp(acc, Color.white, 0.10f);
+            fabricCol.a = 1f;
             trimCol = new Color(1.0f, 0.992f, 0.976f, 1f);
             accentCol = lum < 0.35f
                 ? new Color(1.0f, 0.92f, 0.72f, 1f)
                 : Color.Lerp(acc, new Color(0.94f, 0.42f, 0.56f, 1f), 0.42f);
+            accentCol.a = 1f;
         }
 
         void EquipDress(ItemDef dress)
@@ -744,7 +745,7 @@ namespace DressSort
                         return;
                     }
                     appliedSync = true;
-                    ApplyArtCdnDressAssets(assets, cdnVis);
+                    ApplyArtCdnDressAssets(assets, cdnVis, dress);
                 });
                 // 若 WeChat 端正在异步下载新廓形包且当前尚无任何衣服，先穿基础同系廓形过渡，绝不出现裸模/白块！
                 if (!appliedSync && activeDressGo == null)
@@ -754,7 +755,11 @@ namespace DressSort
             EquipStarterDress(dress);
         }
 
-        void ApplyArtCdnDressAssets(ArtPackLoader.Dress3DAssets assets, WardrobeStyleCatalog.DressVisual vis)
+        /// <summary>
+        /// 6 套 Wave-2 重建 Catmull-Clark 廓形（与 tpl_* 共享 6 槽 UV 图集 + R/G/B 三区语义顶点色）：
+        /// 统一走 _UseMaskTint=1 三区染色（彻底弃用发丝拉伸染色），有花纹的款直接套 tpl_base_<pattern>，旗袍保留自带刺绣 albedo。
+        /// </summary>
+        void ApplyArtCdnDressAssets(ArtPackLoader.Dress3DAssets assets, WardrobeStyleCatalog.DressVisual vis, ItemDef dress)
         {
             string archetype = "cdn_" + vis.silhouetteId;
             if (loadedDressArchetype != archetype || activeDressGo == null)
@@ -769,37 +774,21 @@ namespace DressSort
             if (upperArmsGo != null)
                 upperArmsGo.SetActive(activeDressGo == null || vis.sleeveless);
 
-            dressMat.mainTexture = assets.albedoTex != null ? assets.albedoTex : Texture2D.whiteTexture;
-            dressMat.SetFloat("_UseMaskTint", 0.0f);
-            dressMat.SetColor("_Color", Color.white);
-            if (vis.useOriginalTex)
-            {
-                dressMat.SetFloat("_HairRecolorWeight", 0.0f);
-            }
-            else
-            {
-                ComputeCandyDressDye(vis.tintColor, out Color dyeMain, out Color dyeShd);
-                dressMat.SetFloat("_HairRecolorWeight", 1.0f);
-                dressMat.SetFloat("_HairBaseLuma", BaseLumaForArtCdnDress(vis.silhouetteId));
-                dressMat.SetColor("_HairDyeColor", dyeMain);
-                dressMat.SetColor("_HairShadowColor", dyeShd);
-            }
+            Texture2D tex = null;
+            if (!string.IsNullOrEmpty(vis.patternHint) && vis.patternHint != "solid")
+                tex = Resources.Load<Texture2D>(PatternBaseTexPath(vis.patternHint));
+            if (tex == null)
+                tex = assets.albedoTex;
+            dressMat.mainTexture = tex != null ? tex : Texture2D.whiteTexture;
+
+            ComputeZoneTints(dress, out Color fabricCol, out Color trimCol, out Color accentCol);
+            dressMat.SetFloat("_HairRecolorWeight", 0.0f);
+            dressMat.SetFloat("_UseMaskTint", 1.0f);
+            dressMat.SetColor("_Color", fabricCol);
+            dressMat.SetColor("_TrimColor", trimCol);
+            dressMat.SetColor("_AccentColor", accentCol);
             if (directWorldMode)
                 dressMat.SetFloat("_OutlineWidth", 0.0042f);
-        }
-
-        static float BaseLumaForArtCdnDress(string silhouetteId)
-        {
-            switch (silhouetteId)
-            {
-                case "dress_lolita_bell":     return 0.691f;
-                case "dress_pinafore_jumper": return 0.752f;
-                case "dress_tennis_pleat":    return 0.759f;
-                case "dress_princess_gown":   return 0.710f;
-                case "dress_winter_cape":     return 0.290f;
-                case "dress_cheongsam_silk":  return 0.783f;
-                default:                      return 0.750f;
-            }
         }
 
         void EquipStarterDress(ItemDef dress)
@@ -835,20 +824,6 @@ namespace DressSort
             dressMat.SetColor("_Color", fabricCol);
             dressMat.SetColor("_TrimColor", trimCol);
             dressMat.SetColor("_AccentColor", accentCol);
-        }
-
-        static void ComputeCandyDressDye(Color accent, out Color dyeMain, out Color dyeShadow)
-        {
-            Color.RGBToHSV(accent, out float h, out float s, out float v);
-            float sMain = s < 0.08f ? s : Mathf.Clamp(s * 1.06f, 0.22f, 0.90f);
-            float vMain = v < 0.28f
-                ? Mathf.Clamp(v * 1.18f, 0.22f, 0.38f)
-                : Mathf.Clamp(Mathf.Lerp(v, 0.94f, 0.14f), 0.42f, 0.97f);
-            dyeMain = Color.HSVToRGB(h, sMain, vMain);
-            float hShift = (h < 0.16f || h > 0.88f) ? -0.02f : 0.02f;
-            dyeShadow = Color.HSVToRGB(Mathf.Repeat(h + hShift, 1f),
-                s < 0.08f ? Mathf.Max(s, 0.12f) : Mathf.Clamp(sMain * 1.12f, 0.26f, 0.94f),
-                Mathf.Clamp(vMain * 0.72f, 0.14f, 0.78f));
         }
 
         void EquipHair(ItemDef hair)
@@ -1109,6 +1084,8 @@ namespace DressSort
         static void SafeDestroy(Object obj)
         {
             if (obj == null) return;
+            // 先立即隐藏，消除 Play Mode 下 Destroy 延迟到帧末导致的新旧裙子同屏 1 帧重影
+            if (obj is GameObject go) go.SetActive(false);
             if (Application.isPlaying) Destroy(obj);
             else DestroyImmediate(obj);
         }

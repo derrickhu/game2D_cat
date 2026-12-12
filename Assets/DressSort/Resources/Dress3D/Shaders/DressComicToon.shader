@@ -209,15 +209,20 @@ Shader "DressSort/ComicToon3D"
                     float specMul = lerp(_SpecStrength, max(_SpecStrength * 2.5, 0.42), isGlossShoe);
                     specMul *= lerp(1.0, 0.14, isMatteSkin);
                     float specMask = smoothstep(-0.05, 0.40, ndl) * ao;
+                    // 饱和低亮度布料（深红/藏青/墨绿）：纯白高光与轮廓光会变成发灰油光条纹 → 按布料色相染色并降强度，保丝绒哑光 PVC 质感（清透水手蓝等中高亮度色 k≈0 不受影响）
+                    float clothK = smoothstep(0.18, 0.40, sat * (1.0 - luma)) * (1.0 - step(0.5, _IsFace)) * (1.0 - hairMask);
+                    specMul *= lerp(1.0, 0.55, clothK);
+                    float3 specCol = lerp(float3(1.0, 0.985, 0.965), saturate(baseCol * 0.55 + 0.45), clothK);
                     float spec = pow(ndh, specPow) * specMask * specMul;
-                    lit += float3(1.0, 0.985, 0.965) * spec;
+                    lit += specCol * spec;
 
                     // 暖粉秀台底面反光 + 柔和舞台暖金轮廓光
                     float floorBounce = saturate(-N.y * 0.75 + 0.15) * _BounceStrength * ao;
                     lit += baseCol * float3(0.14, 0.10, 0.08) * floorBounce;
 
                     float rim = pow(max(1e-4, saturate(1.0 - ndv)), 2.8) * saturate(N.y * 0.45 + 0.65) * ao;
-                    lit += float3(1.0, 0.94, 0.89) * (rim * _RimStrength * lerp(1.0, 0.48, _IsFace));
+                    float3 rimCol = lerp(float3(1.0, 0.94, 0.89), saturate(baseCol * 0.50 + 0.50), clothK);
+                    lit += rimCol * (rim * _RimStrength * lerp(1.0, 0.48, _IsFace) * lerp(1.0, 0.70, clothK));
 
                     // 3D 拖拽磁吸高亮 / 归类流光加成（默认 0 零开销）
                     if (highlightGlow > 0.001)
@@ -373,6 +378,9 @@ Shader "DressSort/ComicToon3D"
                 }
                 fixed3 tinted = saturate(edgeAlbedo * fixed3(0.42, 0.36, 0.39));
                 fixed3 finalCol = lerp(outCol.rgb, tinted, 0.34);
+                // 描边亮度上限：白裙/亮红/粉彩也始终保持清脆暖可可勾线，绝不发灰发浅
+                float outLuma = dot(finalCol, fixed3(0.299, 0.587, 0.114));
+                finalCol *= min(1.0, 0.25 / max(outLuma, 1e-3));
                 return fixed4(finalCol, 1.0);
             }
             ENDCG

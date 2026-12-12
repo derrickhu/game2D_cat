@@ -335,6 +335,59 @@ namespace DressSort.Tests.Editor
         }
 
         [Test]
+        public void AllDresses_HaveStudio3DIconSource_NoFlat2DFallback()
+        {
+            var missing = new List<string>();
+            List<ItemDef> dresses = db.ItemsInSlot(ItemSlot.Dress);
+            for (int i = 0; i < dresses.Count; i++)
+            {
+                string id = dresses[i].id;
+                bool hasResources = Resources.Load<Sprite>("Dress3D/Board25D/dress_" + id) != null;
+                bool hasCdnIcon = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Icons/" + id + ".png") != null;
+                bool hasCdnBoard = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Board25D/" + id + ".png") != null;
+                if (!hasResources && !hasCdnIcon && !hasCdnBoard)
+                    missing.Add(id);
+            }
+            Assert.AreEqual(0, missing.Count,
+                "Dresses still falling back to flat 2D item.icon (need ArtCdn/Icons/<id>.png): " + string.Join(", ", missing));
+        }
+
+        [Test]
+        public void Wave2DressMeshes_Carry3ZoneSemanticVertexColors()
+        {
+            string[] silhouettes =
+            {
+                "dress_lolita_bell", "dress_pinafore_jumper", "dress_tennis_pleat",
+                "dress_princess_gown", "dress_winter_cape", "dress_cheongsam_silk",
+            };
+            for (int s = 0; s < silhouettes.Length; s++)
+            {
+                string path = "Assets/DressSort/ArtCdn/Dresses/" + silhouettes[s] + "/" + silhouettes[s] + ".fbx";
+                Object[] subs = AssetDatabase.LoadAllAssetsAtPath(path);
+                Assert.IsNotNull(subs, "Missing Wave-2 dress FBX: " + path);
+
+                int fabric = 0, trim = 0, total = 0;
+                for (int k = 0; k < subs.Length; k++)
+                {
+                    var mesh = subs[k] as Mesh;
+                    if (mesh == null || !mesh.isReadable) continue;
+                    Color32[] cols = mesh.colors32;
+                    Assert.AreEqual(mesh.vertexCount, cols.Length, "Missing vertex colors on " + path);
+                    for (int v = 0; v < cols.Length; v++)
+                    {
+                        Color32 c = cols[v];
+                        if (c.r > c.g && c.r > c.b) fabric++;
+                        else if (c.g > c.r && c.g > c.b) trim++;
+                        total++;
+                    }
+                }
+                Assert.Greater(total, 0, "No readable mesh in " + path);
+                Assert.Greater(fabric, total / 5, "Too few R(fabric) zone vertices in " + silhouettes[s]);
+                Assert.Greater(trim, 0, "No G(trim) zone vertices in " + silhouettes[s]);
+            }
+        }
+
+        [Test]
         public void LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000()
         {
             int[] sampleLevels = { 1, 6, 7, 11, 14, 19, 23, 30, 50, 100, 150, 250, 400, 500, 650, 800, 950, 1000 };

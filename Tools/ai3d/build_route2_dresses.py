@@ -768,6 +768,8 @@ def build_puff_sleeve(
     fitted: bool = False,
     ns: int = 20,
     lod1_compact: bool = False,
+    body_uv: Tuple[float, float, float, float] = UV_SLEEVE,
+    body_vcol: Tuple[float, float, float, float] = VCOL_FABRIC,
 ) -> None:
     """构建「单管水密焊接 + 同轴心 + 卷边内收袖口」的高定黏土人泡泡袖：
     - 100% 共享 hero_chibi_rig 手臂二次贝塞尔轴线与逐环局部 Frenet 截面（零偏心、零穿袖、零锯齿缺口！）；
@@ -852,8 +854,8 @@ def build_puff_sleeve(
             ta = ir / float(max(1, cuff_bands))
             tb = (ir + 1) / float(max(1, cuff_bands))
         else:
-            u0, v0, u1, v1 = UV_SLEEVE
-            vcol = VCOL_FABRIC
+            u0, v0, u1, v1 = body_uv
+            vcol = body_vcol
             ta = (ir - cuff_bands) / float(fabric_bands)
             tb = (ir + 1 - cuff_bands) / float(fabric_bands)
         va = v0 + (v1 - v0) * ta
@@ -902,6 +904,8 @@ def build_waist_sash(
     ry: float = 0.138,
     ns: int = 16,
     detailed: bool = True,
+    uv_rect: Tuple[float, float, float, float] = UV_BOW,
+    vcol: Tuple[float, float, float, float] = VCOL_BOW,
 ) -> None:
     """构建圆润立体腰带缎带。"""
     if detailed:
@@ -925,7 +929,7 @@ def build_waist_sash(
             theta = -math.pi + (2.0 * math.pi * i) / ns
             ring.append((rxi * math.sin(theta), TORSO_CY - ryi * math.cos(theta), z))
         rings.append(ring)
-    _add_revolved_tube(bm, rings, UV_BOW, VCOL_BOW, closed_u=True)
+    _add_revolved_tube(bm, rings, uv_rect, vcol, closed_u=True)
 
 
 def build_collar(
