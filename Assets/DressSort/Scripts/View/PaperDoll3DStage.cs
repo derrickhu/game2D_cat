@@ -20,7 +20,7 @@ namespace DressSort
         static readonly HashSet<string> SailorDressIds = new HashSet<string>
         {
             "teal_sailor", "navy_stripe", "sea_navy", "grape_school",
-            "macaron_sky", "mint_latte", "tennis_dress",
+            "macaron_sky", "mint_latte", "tennis_dress", "sky_dot",
         };
 
         static readonly HashSet<string> LolitaBellIds = new HashSet<string>
@@ -39,10 +39,10 @@ namespace DressSort
         static readonly HashSet<string> SleevelessIds = new HashSet<string>
         {
             "ivory_lace", "orange_slice", "strawberry", "berry_buns", "candy_berry",
-            "candy_blueberry", "candy_grape", "mint_bow", "mint_apron", "honey_bow",
+            "candy_blueberry", "candy_grape", "mint_apron", "honey_bow",
             "coral_sun", "blueberry", "cream_cat", "cream_cloud", "cream_collar",
             "apple_denim", "hawthorn_jumper", "matcha_pinafore", "fruit_melon",
-            "starfish_dress", "cherry_red", "lemon_raincoat", "sunflower",
+            "starfish_dress", "lemon_raincoat",
         };
 
         static readonly HashSet<string> TieredCakeIds = new HashSet<string>
@@ -52,7 +52,7 @@ namespace DressSort
             "wisteria_jewel", "glacier_gold", "lavender_star", "camel_cape", "snow_coat",
             "maple_coat", "pine_velvet", "camellia", "festival_hydrangea", "festival_lantern",
             "festival_matcha", "fruit_mango", "fruit_plum", "honey_amber",
-            "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "mystery",
+            "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "cherry_red", "mystery",
         };
 
         struct HairDyeSpec

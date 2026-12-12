@@ -778,26 +778,68 @@ def render_wave2_boards() -> List[np.ndarray]:
     return tiles
 
 
-# Starter archetype resolution (PaperDoll3DStage.ResolveDressStyle)
-SAILOR = {"teal_sailor", "navy_stripe", "sea_navy", "grape_school", "macaron_sky", "mint_latte", "tennis_dress"}
-LOLITA = {"lilac_lace", "peach_dance", "rose_velvet", "ruby_heart", "wisteria_jewel", "lavender_star", "sakura_bloom",
-          "camellia", "festival_hydrangea", "rose_wine", "sapphire_star"}
-PINAFORE = {"apple_denim", "hawthorn_jumper", "matcha_pinafore", "mint_apron", "cream_cat", "cream_cloud", "cream_collar", "honey_bow"}
-SLEEVELESS = {"ivory_lace", "orange_slice", "strawberry", "berry_buns", "candy_berry", "candy_blueberry", "candy_grape", "mint_bow",
-              "mint_apron", "honey_bow", "coral_sun", "blueberry", "cream_cat", "cream_cloud", "cream_collar", "apple_denim",
-              "hawthorn_jumper", "matcha_pinafore", "fruit_melon", "starfish_dress", "cherry_red", "lemon_raincoat", "sunflower"}
-TIERED = {"black_ribbon", "black_gold", "night_gown", "ivory_pearl", "lilac_lace", "peach_dance", "rose_velvet", "rose_wine",
-          "ruby_heart", "sapphire_star", "wisteria_jewel", "glacier_gold", "lavender_star", "camel_cape", "snow_coat", "maple_coat",
-          "pine_velvet", "camellia", "festival_hydrangea", "festival_lantern", "festival_matcha", "fruit_mango", "fruit_plum",
-          "honey_amber", "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "mystery"}
+# Single-Source-of-Truth archetype resolution: parsed directly from PaperDoll3DStage.cs & WardrobeStyleCatalog.cs
+def _parse_cs_hashset(path: Path, var_name: str) -> set:
+    src = path.read_text(encoding="utf-8")
+    m = re.search(rf"{var_name}\s*=\s*new\s+HashSet<string>[^{{]*\{{([^}}]*)\}}", src, re.S)
+    return set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
+
+
+_PD_CS = ROOT / "Assets/DressSort/Scripts/View/PaperDoll3DStage.cs"
+_WSC_CS = ROOT / "Assets/DressSort/Scripts/Data/WardrobeStyleCatalog.cs"
+
+SAILOR = _parse_cs_hashset(_PD_CS, "SailorDressIds")
+LOLITA = _parse_cs_hashset(_PD_CS, "LolitaBellIds")
+PINAFORE = _parse_cs_hashset(_PD_CS, "PinaforeOverallIds")
+SLEEVELESS = _parse_cs_hashset(_PD_CS, "SleevelessIds")
+TIERED = _parse_cs_hashset(_PD_CS, "TieredCakeIds")
 ARTCDN_SETS = {
-    "dress_lolita_bell": {"lilac_lace", "peach_dance", "rose_velvet", "ruby_heart", "lavender_star", "sakura_bloom", "rose_wine"},
-    "dress_pinafore_jumper": {"apple_denim", "hawthorn_jumper", "matcha_pinafore", "mint_apron", "cream_cat", "cream_cloud", "cream_collar", "honey_bow"},
-    "dress_tennis_pleat": {"tennis_dress"},
-    "dress_princess_gown": {"night_gown", "sapphire_star", "wisteria_jewel", "glacier_gold", "ivory_pearl"},
-    "dress_winter_cape": {"snow_coat", "camel_cape", "maple_coat", "pine_velvet"},
-    "dress_cheongsam_silk": {"camellia", "festival_lantern", "festival_matcha", "festival_hydrangea"},
+    "dress_lolita_bell": _parse_cs_hashset(_WSC_CS, "ArtCdnLolitaIds"),
+    "dress_pinafore_jumper": _parse_cs_hashset(_WSC_CS, "ArtCdnPinaforeIds"),
+    "dress_tennis_pleat": _parse_cs_hashset(_WSC_CS, "ArtCdnTennisIds"),
+    "dress_princess_gown": _parse_cs_hashset(_WSC_CS, "ArtCdnPrincessIds"),
+    "dress_winter_cape": _parse_cs_hashset(_WSC_CS, "ArtCdnWinterCapeIds"),
+    "dress_cheongsam_silk": _parse_cs_hashset(_WSC_CS, "ArtCdnCheongsamIds"),
 }
+RES_BOARD25D_SET = _parse_cs_hashset(_WSC_CS, "ResourcesBoard25DDresses")
+GOLD6_SET = {"teal_sailor", "black_ribbon", "pink_gingham", "lemon_print", "orange_slice", "ivory_lace"}
+
+
+def render_synced_starter_boards() -> List[np.ndarray]:
+    """Re-render all 16 non-Gold6 Resources/Dress3D/Board25D/dress_*.png + sunflower strictly from C# 3D doll truth."""
+    acc = load_accents()
+    targets: List[Tuple[str, Path, Optional[Path]]] = []
+    res_b25_dir = ROOT / "Assets/DressSort/Resources/Dress3D/Board25D"
+    for iid in sorted(RES_BOARD25D_SET - GOLD6_SET):
+        targets.append((iid, res_b25_dir / f"dress_{iid}.png", None))
+    targets.append(("sunflower", ART / "Board25D" / "sunflower.png", ART / "Icons" / "sunflower.png"))
+
+    by_shape: Dict[Tuple[str, str], List[Tuple[str, Path, Optional[Path]]]] = {}
+    for item in targets:
+        by_shape.setdefault(starter_style(item[0]), []).append(item)
+
+    tiles = []
+    for (kind, shape), group in by_shape.items():
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        obj = board_object_for_wave2(shape) if kind == "wave2" else board_object_for_starter("tpl_" + shape)
+        setup_board_scene()
+        for iid, out_512, out_256 in group:
+            a = acc.get(iid, (0.95, 0.65, 0.74))
+            if kind == "wave2":
+                tex = wave2_texture_for(iid, shape)
+                fab, trim, accn = zone_tints(a)
+                make_zone_material(obj, tex, fab, trim, accn)
+            else:
+                bespoke = "strawberry" if iid in ("berry_buns", "candy_berry") else iid
+                bp = TEX_DIR / f"tpl_{bespoke}.png"
+                if bp.is_file():
+                    make_zone_material(obj, bp, (1, 1, 1), (1, 1, 1), (1, 1, 1), tinted=False)
+                else:
+                    fab, trim, accn = zone_tints(a)
+                    make_zone_material(obj, TEX_DIR / f"tpl_base_{pattern_key(iid)}.png", fab, trim, accn)
+            tiles.append(render_board(out_512, out_256))
+            print(f"🎯 synced [{iid}] <- {kind}:{shape} -> {out_512.name}")
+    return tiles
 
 
 def starter_style(iid: str):
@@ -995,7 +1037,7 @@ def render_qa_sheet() -> None:
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
-    for f in ("all", "build", "board", "starter_icons", "qa"):
+    for f in ("all", "build", "board", "starter_icons", "sync_starter_boards", "qa"):
         ap.add_argument("--" + f.replace("_", "-"), action="store_true")
     return ap.parse_args(argv)
 
@@ -1016,6 +1058,8 @@ def main() -> int:
         save_grid(render_wave2_boards(), 10, TMP / "qa_p1_board25d_wave2.png")
     if a.all or a.starter_icons:
         save_grid(render_starter_icons(STARTER_ICON_IDS), 8, TMP / "qa_starter_icons.png")
+    if a.all or a.sync_starter_boards:
+        save_grid(render_synced_starter_boards(), 6, TMP / "qa_synced_starter_boards.png")
     if a.all or a.qa:
         render_qa_sheet()
     return 0

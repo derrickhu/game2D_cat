@@ -387,6 +387,42 @@ namespace DressSort.Tests.Editor
             }
         }
 
+        [System.Serializable]
+        class Wave2ManifestItem
+        {
+            public string itemId;
+            public string silhouette;
+        }
+
+        [System.Serializable]
+        class Wave2ManifestDoc
+        {
+            public Wave2ManifestItem[] board25dWave2Dresses;
+        }
+
+        [Test]
+        public void Wave2Manifest_MatchesRuntimeDollSilhouette_ZeroDrift()
+        {
+            string json = System.IO.File.ReadAllText("Assets/DressSort/Data/wave2_catalog_manifest.json");
+            Wave2ManifestDoc doc = JsonUtility.FromJson<Wave2ManifestDoc>(json);
+            Assert.IsNotNull(doc);
+            Assert.IsNotNull(doc.board25dWave2Dresses);
+            Assert.AreEqual(74, doc.board25dWave2Dresses.Length);
+
+            var drift = new List<string>();
+            for (int i = 0; i < doc.board25dWave2Dresses.Length; i++)
+            {
+                Wave2ManifestItem e = doc.board25dWave2Dresses[i];
+                ItemDef item = db.Find(e.itemId);
+                Assert.IsNotNull(item, "Missing ItemDef for manifest entry: " + e.itemId);
+                string runtimeKey = WardrobeStyleCatalog.SilhouetteKeyOf(item);
+                string expectedKey = e.silhouette.StartsWith("tpl_") ? e.silhouette.Substring(4) : e.silhouette;
+                if (runtimeKey != expectedKey)
+                    drift.Add(e.itemId + " (runtime=" + runtimeKey + " vs manifest=" + e.silhouette + ")");
+            }
+            Assert.AreEqual(0, drift.Count, "Manifest vs 3D doll silhouette drift: " + string.Join(", ", drift));
+        }
+
         [Test]
         public void LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000()
         {

@@ -186,7 +186,7 @@
     },
     {
       "itemId": "sunflower",
-      "silhouette": "lemon_puff",
+      "silhouette": "tpl_peterpan_puff",
       "hexColor": "#F0BF30",
       "pattern": "solid",
       "isNew": false,
