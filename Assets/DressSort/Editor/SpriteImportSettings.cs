@@ -124,6 +124,46 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(52, 52, 52, 52);
                 return;
             }
+            if (file == "atelier_board")
+            {
+                importer.spriteBorder = new Vector4(64, 64, 64, 64);
+                return;
+            }
+            if (file == "atelier_card")
+            {
+                importer.spriteBorder = new Vector4(52, 52, 52, 52);
+                return;
+            }
+            if (file == "atelier_niche")
+            {
+                importer.spriteBorder = new Vector4(44, 44, 44, 44);
+                return;
+            }
+            if (file == "atelier_tab_track")
+            {
+                importer.spriteBorder = new Vector4(56, 36, 56, 36);
+                return;
+            }
+            if (file == "atelier_chip_ok" || file == "atelier_chip_need")
+            {
+                importer.spriteBorder = new Vector4(32, 22, 32, 22);
+                return;
+            }
+            if (file == "atelier_mat_slot")
+            {
+                importer.spriteBorder = new Vector4(34, 34, 34, 34);
+                return;
+            }
+            if (file == "atelier_header_plaque")
+            {
+                importer.spriteBorder = new Vector4(64, 40, 64, 40);
+                return;
+            }
+            if (file == "atelier_badge_owned" || file == "atelier_badge_ready")
+            {
+                importer.spriteBorder = new Vector4(30, 20, 30, 20);
+                return;
+            }
             if (file == "atelier_cover")
             {
                 importer.spriteBorder = new Vector4(0, 30, 0, 112);
