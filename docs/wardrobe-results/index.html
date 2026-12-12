@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 关卡改造实录</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f3ed;color:#36283e;font:15px/1.7 system-ui}
+main{max-width:1160px;margin:auto;padding:32px 4vw;display:grid;grid-template-columns:29% 1fr;gap:4vw}
+h1{font-size:clamp(28px,2.5vw,40px);margin:.25em 0}small{letter-spacing:.16em;color:#a74f6d;font-weight:700}
+p,figcaption{color:#6e5f6c}a{color:#93425c}button,select{font:inherit;border:1px solid #d6c5bf;border-radius:12px;background:#fffaf6;color:inherit;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true]{background:#493550;color:#fff6e7;border-color:#493550}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
+label{display:grid;gap:6px;margin:12px 0;font-weight:600}select{width:100%;font-weight:400}
+section{display:flex;gap:12px;justify-content:center;align-items:flex-start}
+figure{margin:0;text-align:center;flex:1;min-width:0}
+img,video{max-height:86svh;max-width:100%;border-radius:14px;box-shadow:0 8px 25px #341d3920;vertical-align:middle}
+figcaption{margin-bottom:9px;font-size:14px}video{background:#292337}
+[hidden]{display:none!important}
+hr{border:none;border-top:1px solid #dfd3cc;margin:22px 0}
+@media(max-width:800px){main{display:flex;flex-direction:column;gap:14px;padding:20px 12px}h1{font-size:26px}nav{margin:10px 0}p{margin:8px 0}section{gap:6px}img{border-radius:8px}#filters{display:flex;gap:10px}label{min-width:0;margin:0;flex:1}footer{font-size:13px}hr{margin:10px 0}video{max-height:70svh}}
+</style>
+<main>
+<aside>
+<small>一裙又一裙　 /　关卡实录</small>
+<h1>暮莓试衣间</h1>
+<nav><button id="watch" aria-pressed="true">操作演示</button><button id="compare" aria-pressed="false">前后对照</button></nav>
+<div id="filters" hidden>
+<label>关卡或状态<select id="level">
+<option value="lv1">第 1 关 · 教学</option>
+<option value="lv4">第 4 关 · 开局</option>
+<option value="hover">第 4 关 · 拖拽</option>
+<option value="fx">第 4 关 · 扫光定格</option>
+<option value="solved">第 4 关 · 收好三列</option>
+<option value="lv6">第 6 关 · 包裹</option>
+<option value="lv11">第 11 关 · 防尘罩</option>
+<option value="lv14">第 14 关 · 专属列</option>
+<option value="lv19">第 19 关 · 锁与钥匙</option>
+<option value="lv23">第 23 关 · 闹钟</option>
+<option value="lv30">第 30 关 · 八列</option>
+</select></label>
+<label>画面尺寸<select id="size"><option>720×1280</option><option>1170×2532</option></select></label>
+</div>
+<p id="caption"></p>
+<footer><hr>团结引擎 2022.3.62t8<br>1000 关固定盘均在步数限制内解完。<br><a href="levels.txt">关卡与机制检查</a>　<a href="level-04.mp4">打开视频</a></footer>
+</aside>
+<section id="still" hidden>
+<figure><figcaption>改造前</figcaption><a target="_blank"><img alt="改造前"></a></figure>
+<figure><figcaption>改造后</figcaption><a target="_blank"><img alt="改造后"></a></figure>
+</section>
+<section id="movie"><video controls playsinline preload="metadata" poster="shots-720-lv4.jpg" src="level-04.mp4"></video></section>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+function show(compare){
+ get('compare').setAttribute('aria-pressed',String(compare))
+ get('watch').setAttribute('aria-pressed',String(!compare))
+ get('movie').hidden=compare
+ get('still').hidden=get('filters').hidden=!compare
+ if(!compare){
+   get('caption').textContent='第 4 关从开局到整理完成。留意最后 5 秒，上一列正在收袋，下一步已经可以挂入。播放模式按固定时间步回放，音效按触发帧混合，未加背景音乐。'
+   return
+ }
+ document.querySelector('video').pause()
+ const level=get('level').value
+ document.querySelectorAll('img').forEach((img,i)=>{
+   const path=(i?'shots':'before')+'-'+get('size').value.split('×')[0]+'-'+level+'.jpg'
+   img.src=img.parentElement.href=path
+ })
+ get('caption').textContent=({lv1:'中间一列开局已完成。短衣袋保留代表款，把注意力留给两侧。',hover:'按住或拖入时，上下箭头分别指示挂入位置和回手件。',solved:'已收好的列保留原位。使用交换道具时自动展开，撤回时恢复。',fx:'通过调试入口定格局部特效。完整动作请看操作演示。',lv30:'观察密集排列时不同主色、包裹和防尘罩的辨识度。'}[level]||'同一关卡和种子，使用改造前后各自的选款规则。')+' 点击图片查看大图。'
+}
+get('watch').onclick=()=>show(false)
+get('compare').onclick=get('level').onchange=get('size').onchange=()=>show(true)
+show(false)
+</script>
+</html>

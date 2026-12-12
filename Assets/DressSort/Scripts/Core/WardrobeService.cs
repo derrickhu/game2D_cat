@@ -49,6 +49,7 @@ namespace DressSort
             public bool gmWorkshop;
             public bool starterGranted;
             public bool tutorialEntered;
+            public int lessonsSeen;
             public int equippedBg = 4;
             public bool bgSet;
         }
@@ -180,6 +181,15 @@ namespace DressSort
                 Save();
             }
             return data.energy;
+        }
+
+        public bool HasSeen(LevelCatalog.Lesson lesson) => (data.lessonsSeen & (1 << (int)lesson)) != 0;
+
+        public void RememberLesson(LevelCatalog.Lesson lesson)
+        {
+            if (lesson == LevelCatalog.Lesson.None || HasSeen(lesson)) return;
+            data.lessonsSeen |= 1 << (int)lesson;
+            Save();
         }
 
         public bool HasEnteredTutorial => data.tutorialEntered || data.levelsCleared > 0;

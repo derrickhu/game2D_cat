@@ -8,16 +8,10 @@ namespace DressSort
     /// <summary>
     /// 棋盘的渲染与动画。只负责把 SortBoard 的状态画出来，规则判断都在 SortBoard 里。
     ///
-    /// 叠放约定：同一列里越靠下的越靠前，所以最下面那件（下一个会被顶出来的）
-    /// 压在它上面那件的裙摆之上，视觉上就能看出"下一个出来的是它"。
+    /// 列底是下一件回手的裙子。几何与点击共用 StageLayout。
     /// </summary>
-    public class BoardView : MonoBehaviour
+    public partial class BoardView : MonoBehaviour
     {
-        public struct Layout
-        {
-            public float itemSize;
-            public float overlap;
-        }
 
         enum EaseKind
         {
@@ -38,12 +32,9 @@ namespace DressSort
             public float arc;
             public bool scale;
             public EaseKind ease;
-            /// <summary>飞行途中转的总角度，360 就是翻一整圈。</summary>
-            public float spin;
+            public float tilt;
             /// <summary>飞到一半时顺着飞行方向拉长一点。</summary>
             public bool stretch;
-            /// <summary>飞的时候身后留几道残影。</summary>
-            public bool trail;
             /// <summary>走到这个进度算「落地」，触发 onLand。默认 1。</summary>
             public float landAt;
             public System.Action onLand;
@@ -51,7 +42,7 @@ namespace DressSort
 
         public static BoardView Active { get; private set; }
 
-        Layout layout;
+        StageLayout layout;
         GameHud hud;
         SortBoard board;
         IReadOnlyList<ItemDef> palette;
@@ -65,19 +56,20 @@ namespace DressSort
         readonly List<List<Image>> laneItems = new List<List<Image>>();
         readonly List<Image> laneWashes = new List<Image>();
         readonly List<Image> laneChecks = new List<Image>();
-        readonly List<List<Image>> laneSparkles = new List<List<Image>>();
         readonly List<RectTransform> urgentAlarms = new List<RectTransform>();
-        float sparkleClock;
         Image heldItem;
         Image hookItem;
         RectTransform guideTag;
         Text guideText;
         int guideColumn = -1;
-        bool verboseEjectHint;
+        Image exitArrow;
+        int previewColumn = -1;
+        public bool CanBufferTap { get; private set; }
+        bool shifting;
 
         // 双模交互（点列直入 + 长按手持裙平滑拖拽）零 GC 状态与视觉池
         Image dragShadow;
-        Image dragGhost;
+        Image inletArrow;
         bool isDraggingHeld;
         bool debugDragActive;
         int dragHoverColumn = -1;
@@ -89,7 +81,6 @@ namespace DressSort
         Coroutine returnHeldRoutine;
         bool hasKeyFlightOrigin;
         Vector3 keyFlightOriginWorld;
-        readonly List<GameObject> debugFxObjects = new List<GameObject>();
         static Sprite s_softOvalSprite;
 
         readonly List<Image> laneBacks = new List<Image>();
@@ -103,28 +94,15 @@ namespace DressSort
         static readonly Color ParcelFallback = new Color32(0xC9, 0x9A, 0x6B, 0xFF);
         static readonly Color CoverFallback = new Color32(0xC9, 0xB6, 0xE4, 0xFF);
         static readonly Color CoverInk = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        static readonly Color LockWash = new Color(1f, 0.82f, 0.28f, 0.42f);
+        static readonly Color LockWash = new Color(1f, .75f, .39f, .22f);
         static readonly Color KeyFallback = new Color32(0xF2, 0xC2, 0x3A, 0xFF);
         static readonly Color AlarmFallback = new Color32(0xF0, 0x5A, 0x5E, 0xFF);
         static readonly Color AlarmUrgent = new Color32(0xE8, 0x2E, 0x3A, 0xFF);
 
-        static readonly Color SolvedWash = new Color(1f, 1f, 1f, 0.34f);
-        static readonly Color LaneIdle = new Color(1f, 1f, 1f, 0.34f);
-        static readonly Color LanePick = new Color(1f, 0.82f, 0.86f, 0.78f);
-        static readonly Color LanePress = new Color(1f, 1f, 1f, 0.72f);
-        static readonly Color LaneDragHover = new Color(0.84f, 0.99f, 0.91f, 0.82f);
-        static readonly Color MintRing = new Color32(0x7F, 0xE0, 0xB8, 0xFF);
-        static readonly Color GoldRing = new Color32(0xFF, 0xD3, 0x4E, 0xFF);
-
-        static readonly string[] ComboWords = { "好看！", "精彩！", "太好了！", "绝了！" };
-        static readonly Color[] ComboColors =
-        {
-            new Color32(0xFF, 0x7A, 0x9C, 0xFF),
-            new Color32(0xFF, 0xA2, 0x3A, 0xFF),
-            new Color32(0xB0, 0x6C, 0xFF, 0xFF),
-            new Color32(0xFF, 0x4D, 0x5E, 0xFF),
-        };
-
+        static readonly Color LaneIdle = Color.clear;
+        static readonly Color LanePick = new Color(0.75f, 0.8f, 1f, 0.14f);
+        static readonly Color LanePress = new Color(1f, .79f, .46f, .18f);
+        static readonly Color LaneDragHover = new Color(1f, .8f, .5f, .24f);
         BoardFx fx;
         int moveCount;
         int lastClearMove = -99;
@@ -137,7 +115,16 @@ namespace DressSort
         readonly List<Vector2> denyHomes = new List<Vector2>();
         readonly Dictionary<RectTransform, Coroutine> squishes = new Dictionary<RectTransform, Coroutine>();
 
-        public bool Busy { get; private set; }
+        bool busy;
+        public bool Busy
+        {
+            get => busy;
+            private set
+            {
+                if (value) StopSway();
+                busy = value;
+            }
+        }
 
         public void AttachFx(BoardFx next) => fx = next;
         public System.Action<int> OnColumnClicked;
@@ -159,7 +146,10 @@ namespace DressSort
             {
                 screen = data.position;
                 eventCamera = data.pressEventCamera;
-                if (owner != null) owner.pressedColumn = column;
+                if (owner == null || owner.Busy || owner.pickMode || owner.isDraggingHeld) return;
+                if (owner.returnHeldRoutine != null) owner.CancelDragIfActive();
+                owner.pressedColumn = column;
+                owner.Preview(column);
             }
 
             public void OnPointerUp(UnityEngine.EventSystems.PointerEventData data) => Release();
@@ -167,7 +157,9 @@ namespace DressSort
 
             void Release()
             {
-                if (owner != null && owner.pressedColumn == column) owner.pressedColumn = -1;
+                if (owner == null || owner.pressedColumn != column) return;
+                owner.pressedColumn = -1;
+                owner.Preview(-1);
             }
         }
 
@@ -203,7 +195,15 @@ namespace DressSort
             get => pickMode;
             set
             {
+                if (pickMode == value) return;
+                ClearPreview();
                 pickMode = value;
+                if (board != null)
+                {
+                    ResetCelebration();
+                    SnapSolvedChrome();
+                    SnapGuide();
+                }
                 for (int i = 0; i < laneBacks.Count; i++)
                 {
                     if (laneBacks[i] != null)
@@ -212,12 +212,11 @@ namespace DressSort
             }
         }
 
-        public static BoardView Create(Transform parent, Layout layout)
+        public static BoardView Create(Transform parent)
         {
             var existing = parent.GetComponent<BoardView>();
             if (existing != null)
             {
-                existing.layout = layout;
                 existing.root = parent as RectTransform;
                 Active = existing;
                 return existing;
@@ -225,14 +224,28 @@ namespace DressSort
 
             var view = parent.gameObject.AddComponent<BoardView>();
             view.root = parent as RectTransform;
-            view.layout = layout;
             Active = view;
             return view;
         }
 
         public void RenderNow()
         {
-            // 供 App.FlushRender3D 离线双分辨率截图同步调用
+            if (board == null || Busy || isDraggingHeld || !isActiveAndEnabled) return;
+            Vector3 next = new Vector3(ScreenFit.CanvasH, ScreenFit.TopPad, ScreenFit.BottomPad);
+            if ((next - viewport).sqrMagnitude < .25f) return;
+            ApplyLayout();
+            BuildLanes();
+            Refresh();
+        }
+
+        Vector3 viewport;
+
+        void ApplyLayout()
+        {
+            viewport = new Vector3(ScreenFit.CanvasH, ScreenFit.TopPad, ScreenFit.BottomPad);
+            layout = new StageLayout(board.ColumnCount, board.ColumnHeight,
+                viewport.x - viewport.y - viewport.z);
+            if (hud != null) hud.SetStageLayout(layout);
         }
 
         void OnDestroy()
@@ -253,21 +266,19 @@ namespace DressSort
             Sprite solvedMark = null)
         {
             Active = this;
+            StopSway();
             int myBind = ++bindSerial;
+            refreshPending = false;
+            StopAllCoroutines();
+            CanBufferTap = shifting = false;
+            Busy = false;
             CancelDragIfActive();
-            ClearDebugFx();
+            ResetCelebration();
             this.board = board;
             this.palette = palette;
             this.mystery = mystery;
             this.solvedMark = solvedMark;
-            if (board != null)
-            {
-                float pitch = 920f / Mathf.Max(1, board.ColumnCount);
-                // 对齐动物收纳那类竖列：棋子明显小于列距，列间留出缝。列多时宁可挨紧也别缩太小。
-                float size = Mathf.Max(pitch * 0.74f, Mathf.Min(120f, pitch * 0.95f));
-                float tallest = MaxStackHeight / (layout.overlap * (board.ColumnHeight - 1) + 1f);
-                layout.itemSize = Mathf.Min(152f, size, tallest);
-            }
+            ApplyLayout();
             moveCount = 0;
             lastClearMove = -99;
             combo = 0;
@@ -300,9 +311,18 @@ namespace DressSort
             }
         }
 
+        bool refreshPending;
+
         void RefreshWave2SpritesInPlace()
         {
             if (board == null || palette == null) return;
+            // The model may already have auto-rotated while the views are still travelling.
+            if (Busy)
+            {
+                refreshPending = true;
+                return;
+            }
+            refreshPending = false;
             for (int c = 0; c < laneItems.Count && c < board.ColumnCount; c++)
             {
                 List<Image> views = laneItems[c];
@@ -325,6 +345,8 @@ namespace DressSort
                 Sprite sp = SpriteFor(board.Hook);
                 if (sp != null) { hookItem.sprite = sp; hookItem.color = Color.white; }
             }
+            for (int c = 0; c < pouches.Count; c++)
+                if (pouches[c].gameObject.activeSelf && !Folding(c)) SetPacked(c, true);
             for (int c = 0; c < bubbles.Count && c < board.ColumnCount; c++)
             {
                 if (bubbles[c] == null) continue;
@@ -337,14 +359,14 @@ namespace DressSort
             }
         }
 
-        /// <summary>挂杆下面到手里那件上沿之间，留给一整列的高度。</summary>
-        const float MaxStackHeight = 780f;
-
-        float LaneHeight => layout.itemSize * layout.overlap * (board.ColumnHeight - 1)
-            + layout.itemSize;
+        float LaneHeight => layout.Step * (board.ColumnHeight - 1) + layout.Size;
 
         void BuildLanes()
         {
+            ClearPreview();
+            ResetCelebration();
+            foreach (var pouch in pouches) UiKit.Discard(pouch);
+            pouches.Clear();
             for (int c = 0; c < laneItems.Count; c++)
             {
                 List<Image> views = laneItems[c];
@@ -381,7 +403,6 @@ namespace DressSort
             laneItems.Clear();
             laneWashes.Clear();
             laneChecks.Clear();
-            laneSparkles.Clear();
             laneBacks.Clear();
             laneTaps.Clear();
             pressValue.Clear();
@@ -391,36 +412,25 @@ namespace DressSort
 
             for (int c = 0; c < board.ColumnCount; c++)
             {
-                Image hanger = hud != null ? hud.Hanger(c) : null;
-                float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(c);
-                float hangerTop = hanger != null ? hanger.rectTransform.anchoredPosition.y : -GameHud.RodFromTop;
-                float hangerH = hanger != null ? hanger.rectTransform.sizeDelta.y : GameHud.HangerHeight;
-                float washTop = hangerTop - GameHud.RodClearance;
+                float x = layout.X(c);
+                float hangerTop = -layout.RailY;
+                float hangerH = StageLayout.PinHeight;
+                float washTop = hangerTop - 46f;
                 float washBottom = hangerTop - hangerH - LaneHeight - 12f;
                 float washH = Mathf.Max(80f, washTop - washBottom);
                 float laneHeight = hangerH + LaneHeight;
 
                 Image back = UiKit.Slice(root, "LaneBack_" + c, UiKit.Rounded,
                     new Vector2(0.5f, 1f), new Vector2(x, (washTop + washBottom) * 0.5f),
-                    new Vector2(layout.itemSize + 18f, washH + 6f), pickMode ? LanePick : LaneIdle);
+                    new Vector2(layout.LaneWidth, washH + 6f), pickMode ? LanePick : LaneIdle);
                 back.pixelsPerUnitMultiplier = 0.4f;
                 back.raycastTarget = false;
                 back.transform.SetSiblingIndex(0);
                 laneBacks.Add(back);
-
-                Sprite washSprite = hud != null ? hud.laneSolved : null;
-                if (washSprite != null)
-                {
-                    Image wash = UiKit.Slice(root, "Wash_" + c, washSprite, new Vector2(0.5f, 1f),
-                        new Vector2(x, (washTop + washBottom) * 0.5f),
-                        new Vector2(layout.itemSize + 12f, washH),
-                        new Color(1f, 1f, 1f, 0f));
-                    wash.raycastTarget = false;
-                    wash.transform.SetSiblingIndex(back.transform.GetSiblingIndex() + 1);
-                    laneWashes.Add(wash);
-                }
-                else
-                    laneWashes.Add(null);
+                Image wash = UiKit.Slice(root, "Wash_" + c, UiKit.Rounded, new Vector2(.5f, 1f),
+                    new Vector2(x, (washTop + washBottom) * .5f), new Vector2(layout.LaneWidth, washH), Color.clear);
+                wash.transform.SetSiblingIndex(back.transform.GetSiblingIndex() + 1);
+                laneWashes.Add(wash);
 
                 Sprite checkSprite = hud != null && hud.checkSolved != null
                     ? hud.checkSolved
@@ -428,7 +438,7 @@ namespace DressSort
                 if (checkSprite != null)
                 {
                     Image check = UiKit.Icon(root, "Check_" + c, checkSprite, new Vector2(0.5f, 1f),
-                        new Vector2(x, washTop + 8f), new Vector2(96f, 96f));
+                        new Vector2(x, hangerTop - 10f), Vector2.one * 67f);
                     check.preserveAspect = true;
                     check.raycastTarget = false;
                     check.transform.localScale = Vector3.zero;
@@ -436,12 +446,11 @@ namespace DressSort
                 }
                 else
                     laneChecks.Add(null);
-                laneSparkles.Add(new List<Image>());
 
                 int index = c;
                 Button hit = UiKit.HitArea(root, "Lane_" + c, new Vector2(0.5f, 1f),
                     new Vector2(x, hangerTop - laneHeight * 0.5f),
-                    new Vector2(Mathf.Max(GameHud.HangerWidth, layout.itemSize) + 12f, laneHeight),
+                    new Vector2(layout.Pitch, laneHeight),
                     () => OnLaneClicked(index));
                 LaneTap tap = hit.gameObject.AddComponent<LaneTap>();
                 tap.owner = this;
@@ -450,6 +459,7 @@ namespace DressSort
                 pressValue.Add(0f);
                 laneRoots.Add(hit.transform as RectTransform);
                 laneItems.Add(new List<Image>());
+                AddPouch(c);
                 BuildCover(c, x, washTop, washBottom);
                 BuildLock(c, x, washTop, washBottom);
                 BuildBubble(c, x, hangerTop, hangerH);
@@ -464,11 +474,11 @@ namespace DressSort
             EnsureDragVisuals();
         }
 
-        public void ConfigureHints(int guideCol, bool showVerboseEject)
+        public void ConfigureHints(int guideCol)
         {
+            if (guideColumn >= 0 && guideColumn < laneBacks.Count && !pickMode && previewColumn != guideColumn)
+                laneBacks[guideColumn].color = LaneIdle;
             guideColumn = guideCol;
-            verboseEjectHint = showVerboseEject;
-            SnapBottomHints();
             SnapGuide();
         }
 
@@ -483,7 +493,7 @@ namespace DressSort
             }
 
             Sprite sprite = hud != null ? hud.coverSprite : null;
-            float w = layout.itemSize + 24f;
+            float w = layout.LaneWidth;
             float h = top - bottom + 20f;
             Image cover = UiKit.Slice(root, "Cover_" + column, sprite != null ? sprite : UiKit.Rounded,
                 new Vector2(0.5f, 1f), new Vector2(x, (top + bottom) * 0.5f), new Vector2(w, h),
@@ -517,17 +527,17 @@ namespace DressSort
                 return;
             }
 
-            float w = layout.itemSize + 18f;
+            float w = layout.LaneWidth;
             Image wash = UiKit.Slice(root, "Lock_" + column, UiKit.Rounded, new Vector2(0.5f, 1f),
                 new Vector2(x, (top + bottom) * 0.5f), new Vector2(w, top - bottom + 6f), LockWash);
             wash.pixelsPerUnitMultiplier = 0.4f;
             wash.raycastTarget = false;
             wash.transform.SetSiblingIndex(laneBacks[column].transform.GetSiblingIndex() + 1);
 
-            Sprite sprite = BoardDress25DCache.ResolveProp("prop_gold_lock", hud != null ? hud.lockSprite : null);
+            Sprite sprite = Ui3DKits.GetSprite("atelier_lock");
             float size = Mathf.Min(114f, w * 0.90f);
             Image padlock = UiKit.Icon(root, "Padlock_" + column, sprite, new Vector2(0.5f, 1f),
-                new Vector2(x, top - size * 0.42f), new Vector2(size, size));
+                new Vector2(x, top + 30f), new Vector2(size, size));
             padlock.preserveAspect = true;
             padlock.raycastTarget = false;
             if (sprite == null)
@@ -548,9 +558,7 @@ namespace DressSort
                 bubbles.Add(null);
                 return;
             }
-
-            float pitch = 920f / Mathf.Max(1, board.ColumnCount);
-            float size = Mathf.Min(116f, pitch * 0.86f);
+            float size = Mathf.Min(104f, layout.Pitch * .82f);
             Sprite sprite = hud != null ? hud.bubbleSprite : null;
             Image bubble = UiKit.Icon(root, "Bubble_" + column, sprite != null ? sprite : UiKit.Circle,
                 new Vector2(0.5f, 1f), new Vector2(x, hangerTop - hangerH * 0.5f + 4f),
@@ -611,7 +619,7 @@ namespace DressSort
             // 飞空金翼钥匙动画：从刚顶出的钥匙裙弧线飞向锁芯，抵达爆星解锁！
             if (hasKeyFlightOrigin && opened.Length > 0 && opened[0] >= 0 && opened[0] < padlocks.Count && padlocks[opened[0]] != null)
             {
-                Sprite keySp = BoardDress25DCache.ResolveProp("prop_wing_key", hud != null ? hud.keySprite : null);
+                Sprite keySp = Ui3DKits.GetSprite("atelier_key");
                 if (keySp != null && root != null)
                 {
                     Image flyKey = UiKit.Icon(root, "FlyingWingKey", keySp, new Vector2(0.5f, 0.5f),
@@ -681,7 +689,7 @@ namespace DressSort
         void SnapBadges()
         {
             urgentAlarms.Clear();
-            float size = layout.itemSize;
+            float size = layout.Size;
             for (int c = 0; c < laneItems.Count; c++)
             {
                 List<Image> views = laneItems[c];
@@ -709,7 +717,7 @@ namespace DressSort
                 return;
             }
             Image key = found != null ? found.GetComponent<Image>() : null;
-            Sprite sprite = BoardDress25DCache.ResolveProp("prop_wing_key", hud != null ? hud.keySprite : null);
+            Sprite sprite = Ui3DKits.GetSprite("atelier_key");
             if (key == null)
             {
                 key = UiKit.Icon(view.transform, "Key", sprite != null ? sprite : UiKit.Circle,
@@ -737,7 +745,7 @@ namespace DressSort
                 return;
             }
             Image alarm = found != null ? found.GetComponent<Image>() : null;
-            Sprite sprite = BoardDress25DCache.ResolveProp("prop_retro_alarm", hud != null ? hud.alarmSprite : null);
+            Sprite sprite = Ui3DKits.GetSprite("atelier_alarm");
             if (alarm == null)
             {
                 alarm = UiKit.Icon(view.transform, "Alarm", sprite != null ? sprite : UiKit.Circle,
@@ -855,7 +863,7 @@ namespace DressSort
                     bool wasWrapped = view.name == "Parcel";
                     if (wrapped)
                     {
-                        Sprite parcel = BoardDress25DCache.ResolveProp("prop_mystery_box", hud != null ? hud.parcelSprite : null);
+                        Sprite parcel = Ui3DKits.GetSprite("atelier_gift");
                         view.sprite = parcel != null ? parcel : UiKit.Rounded;
                         view.color = parcel != null ? Color.white : ParcelFallback;
                         view.name = "Parcel";
@@ -865,7 +873,7 @@ namespace DressSort
                     view.sprite = SpriteFor(types[r]);
                     view.color = Color.white;
                     view.name = "Item";
-                    if (animate)
+                    if (animate && !board.IsColumnSolved(c))
                         StartCoroutine(PopReveal(view.rectTransform));
                 }
             }
@@ -888,6 +896,7 @@ namespace DressSort
 
         void OnLaneClicked(int column)
         {
+            if (isDraggingHeld) return;
             if (!pickMode || OnItemClicked == null)
             {
                 OnColumnClicked?.Invoke(column);
@@ -896,10 +905,6 @@ namespace DressSort
             OnItemClicked(column, RowAt(column));
         }
 
-        /// <summary>
-        /// 同列越靠下的压在上面，所以第 r 件露出来的只有它顶边往下一个叠放步长那一截，
-        /// 最下面那件整件可点。
-        /// </summary>
         int RowAt(int column)
         {
             int count = board.CountIn(column);
@@ -911,27 +916,13 @@ namespace DressSort
 
             Rect r = root.rect;
             float y = local.y - r.yMax;
-            float stackTop = SlotPosition(column, 0).y + layout.itemSize * 0.5f;
-            float step = layout.itemSize * layout.overlap;
-            int row = Mathf.FloorToInt((stackTop - y) / step);
-            return Mathf.Clamp(row, 0, count - 1);
-        }
-
-        float LaneXFallback(int column)
-        {
-            float pitch = 920f / Mathf.Max(1, board.ColumnCount);
-            return (column - (board.ColumnCount - 1) * 0.5f) * pitch;
+            return layout.RowAt(SlotPosition(column, 0).y - y, count);
         }
 
         Vector2 SlotPosition(int column, int row)
         {
-            Image hanger = hud != null ? hud.Hanger(column) : null;
-            float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(column);
-            float stackTop = hanger != null
-                ? hanger.rectTransform.anchoredPosition.y - hanger.rectTransform.sizeDelta.y
-                : -GameHud.RodFromTop - GameHud.HangerHeight;
-            float step = layout.itemSize * layout.overlap;
-            return new Vector2(x, stackTop - layout.itemSize * 0.5f - row * step);
+            float first = -layout.RailY - StageLayout.PinHeight - layout.Size * .5f;
+            return new Vector2(layout.X(column), first - row * layout.Step);
         }
 
         // ------------------------------------------------------------ 渲染
@@ -939,7 +930,7 @@ namespace DressSort
         Sprite SpriteFor(int type)
         {
             if (type == board.MysteryIndex)
-                return BoardDress25DCache.ResolveProp("prop_mystery_box", mystery != null ? mystery.ResolveIcon() : null);
+                return Ui3DKits.GetSprite("atelier_gift");
             return type >= 0 && type < palette.Count ? palette[type].ResolveIcon() : null;
         }
 
@@ -950,6 +941,9 @@ namespace DressSort
                 Vector2.zero, new Vector2(size, size));
             image.preserveAspect = true;
             image.raycastTarget = false;
+            var shadow = image.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color32(10, 8, 37, 120);
+            shadow.effectDistance = new Vector2(1f, -7f);
             if (sp == null && board != null && type != board.MysteryIndex
                 && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
             {
@@ -961,15 +955,16 @@ namespace DressSort
         /// <summary>整盘重画，用在发牌、洗牌、撤回之后。</summary>
         public void Refresh()
         {
+            StopSway();
+            ClearPreview();
             CancelDragIfActive();
-            ClearDebugFx();
+            ResetCelebration();
             StopDeny();
             foreach (Coroutine running in squishes.Values)
                 if (running != null) StopCoroutine(running);
             squishes.Clear();
             for (int c = 0; c < board.ColumnCount; c++)
             {
-                HideSparkles(c);
                 List<Image> views = laneItems[c];
                 for (int i = views.Count - 1; i >= 0; i--)
                     UiKit.Discard(views[i]);
@@ -978,7 +973,7 @@ namespace DressSort
                 IReadOnlyList<int> column = board.Column(c);
                 for (int r = 0; r < column.Count; r++)
                 {
-                    Image item = SpawnItem(laneRoots[c].parent, column[r], layout.itemSize);
+                    Image item = SpawnItem(laneRoots[c].parent, column[r], layout.Size);
                     PlaceOnBoard(item.rectTransform, SlotPosition(c, r));
                     views.Add(item);
                 }
@@ -991,7 +986,7 @@ namespace DressSort
             hookItem = null;
             if (board.Held != SortBoard.Empty)
             {
-                heldItem = SpawnItem(holdRoot, board.Held, layout.itemSize * 1.15f);
+                heldItem = SpawnItem(holdRoot, board.Held, layout.HeldSize);
                 PlaceHold(heldItem.rectTransform);
                 AttachHeldDragHandler(heldItem);
             }
@@ -1002,7 +997,6 @@ namespace DressSort
 
             SnapParcels(false);
             SnapBadges();
-            SnapBottomHints();
             SnapSolvedChrome();
             SnapCovers();
             SnapLocks();
@@ -1023,66 +1017,57 @@ namespace DressSort
             return item;
         }
 
-        /// <summary>每列最下面那件挂一个轻巧的「顶出」小角标，新手一眼看清点这列会换哪件出来。</summary>
-        void SnapBottomHints()
+        // Click and drag share the same inlet and outlet. Never reveal a parcel's contents.
+        void Preview(int c)
         {
-            if (board == null) return;
-            for (int c = 0; c < laneItems.Count; c++)
+            if (c >= 0) StopSway();
+            if (previewColumn >= 0 && previewColumn < laneItems.Count)
             {
-                List<Image> views = laneItems[c];
-                bool showCol = !board.IsColumnSolved(c) && !board.IsCovered(c) && !board.IsLocked(c) && views.Count > 0;
-                for (int r = 0; r < views.Count; r++)
-                {
-                    Image view = views[r];
-                    if (view == null) continue;
-                    SetBottomHint(view, showCol && r == views.Count - 1);
-                }
+                var list = laneItems[previewColumn];
+                if (list.Count > 0)
+                    list[list.Count - 1].rectTransform.anchoredPosition = SlotPosition(previewColumn, list.Count - 1);
+                laneBacks[previewColumn].color = LaneIdle;
             }
-            if (heldItem != null) SetBottomHint(heldItem, false);
-            if (hookItem != null) SetBottomHint(hookItem, false);
-        }
-
-        void SetBottomHint(Image view, bool on)
-        {
-            Transform found = view.transform.Find("NextOut");
-            // 仅在前 2 关新手引导阶段展示底部「顶出」小铭牌，常规关卡保持裙摆干净不遮挡
-            if (!on || !verboseEjectHint)
+            previewColumn = -1;
+            if (exitArrow != null) exitArrow.gameObject.SetActive(false);
+            if (inletArrow != null) inletArrow.gameObject.SetActive(false);
+            if (c < 0 || Busy || pickMode || board == null || !board.CanPlay(c)) return;
+            previewColumn = c;
+            var views = laneItems[c];
+            laneBacks[c].color = isDraggingHeld ? LaneDragHover : LanePress;
+            if (board.Held != SortBoard.Empty)
             {
-                if (found != null) found.gameObject.SetActive(false);
-                return;
+                inletArrow.rectTransform.anchoredPosition = new Vector2(layout.X(c), -layout.RailY - 49f);
+                inletArrow.rectTransform.sizeDelta = new Vector2(58f, 33f);
+                inletArrow.gameObject.SetActive(true);
+                inletArrow.transform.SetAsLastSibling();
             }
-            Image pill = found != null ? found.GetComponent<Image>() : null;
-            Text txt;
-            Sprite plate = UiKit.Skin != null
-                ? (UiKit.Skin.rewardPlate != null ? UiKit.Skin.rewardPlate : UiKit.Skin.dressupBtnCream)
-                : null;
-            if (pill == null)
-            {
-                pill = UiKit.Slice(view.transform, "NextOut", plate, new Vector2(0.5f, 0f),
-                    new Vector2(0f, 4f), new Vector2(98f, 36f), Color.white);
-                pill.raycastTarget = false;
-                txt = UiKit.Label(pill.transform, "Text", "↓顶出", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 2f), new Vector2(90f, 30f), 19, new Color32(0x4A, 0x26, 0x2C, 0xFF));
-                txt.raycastTarget = false;
-            }
+            bool fromHook = views.Count < board.ColumnHeight && board.Held != SortBoard.Empty && board.Hook != SortBoard.Empty;
+            if ((fromHook && hookRoot == null) || (!fromHook && views.Count == 0)) return;
+            Vector2 origin;
+            if (fromHook)
+                origin = (Vector2)root.InverseTransformPoint(hookRoot.position) - Vector2.up * root.rect.yMax + Vector2.left * 130f;
             else
             {
-                txt = pill.transform.Find("Text")?.GetComponent<Text>();
-                if (plate != null) UiKit.FitPill(pill, plate, 36f);
+                var last = views[views.Count - 1].rectTransform;
+                last.anchoredPosition = SlotPosition(c, views.Count - 1) + Vector2.down * (layout.Size * .055f);
+                origin = last.anchoredPosition + Vector2.down * (layout.Size * .52f + 16f);
             }
-            pill.gameObject.SetActive(true);
-            pill.rectTransform.sizeDelta = new Vector2(98f, 36f);
-            pill.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-            if (txt != null)
-            {
-                txt.text = "↓顶出";
-                txt.fontSize = 18;
-            }
+            exitArrow.rectTransform.anchoredPosition = origin;
+            exitArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, fromHook ? -90f : 0);
+            exitArrow.gameObject.SetActive(true);
+            exitArrow.transform.SetAsLastSibling();
+        }
+
+        public void ClearPreview()
+        {
+            pressedColumn = -1;
+            Preview(-1);
         }
 
         void SnapGuide()
         {
-            if (board == null || guideColumn < 0 || guideColumn >= board.ColumnCount || board.IsWin())
+            if (board == null || pickMode || guideColumn < 0 || guideColumn >= board.ColumnCount || board.IsWin())
             {
                 if (guideTag != null) guideTag.gameObject.SetActive(false);
                 return;
@@ -1111,9 +1096,8 @@ namespace DressSort
                 sh.effectColor = new Color32(0x4A, 0x18, 0x28, 0xCC);
                 sh.effectDistance = new Vector2(0f, -2.5f);
             }
-            Image hanger = hud != null ? hud.Hanger(guideColumn) : null;
-            float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(guideColumn);
-            float y = hanger != null ? hanger.rectTransform.anchoredPosition.y - 32f : -GameHud.RodFromTop - 32f;
+            float x = layout.X(guideColumn);
+            float y = -layout.RailY + 52f;
             guideTag.gameObject.SetActive(true);
             guideTag.anchoredPosition = new Vector2(x, y);
             guideTag.SetAsLastSibling();
@@ -1147,72 +1131,27 @@ namespace DressSort
                 laneChecks[column].transform.SetAsLastSibling();
         }
 
-        void ShowSparkles(int column)
-        {
-            if (column < 0 || column >= laneSparkles.Count) return;
-            if (laneSparkles[column].Count > 0) return;
-            Sprite sprite = hud != null ? hud.sparkleSprite : null;
-            if (sprite == null || column >= laneItems.Count) return;
-            List<Image> views = laneItems[column];
-            if (views.Count == 0) return;
-
-            int count = Mathf.Min(4, views.Count);
-            for (int i = 0; i < count; i++)
-            {
-                Image host = views[Mathf.Min(views.Count - 1, i * views.Count / count)];
-                float size = Random.Range(34f, 56f);
-                Image spark = UiKit.Icon(host.transform, "Twinkle", sprite, new Vector2(0.5f, 0.5f),
-                    new Vector2(Random.Range(-26f, 26f), Random.Range(-34f, 30f)),
-                    new Vector2(size, size));
-                spark.raycastTarget = false;
-                spark.color = new Color(1f, 1f, 1f, 0f);
-                laneSparkles[column].Add(spark);
-            }
-        }
-
-        void HideSparkles(int column)
-        {
-            if (column < 0 || column >= laneSparkles.Count) return;
-            List<Image> list = laneSparkles[column];
-            for (int i = list.Count - 1; i >= 0; i--)
-                UiKit.Discard(list[i]);
-            list.Clear();
-        }
-
         void Update()
         {
+            RenderNow();
+            if (refreshPending && !Busy) RefreshWave2SpritesInPlace();
+            TickCelebration();
             UpdatePress();
             UpdateDragSpring();
             UpdateIdleHeld();
+            UpdateSway();
             UpdateUrgentAlarms();
-            if (guideTag != null && guideTag.gameObject.activeSelf && board != null && guideColumn >= 0 && guideColumn < board.ColumnCount)
+            if (guideTag != null && guideTag.gameObject.activeSelf && !Busy && board != null && guideColumn >= 0 && guideColumn < board.ColumnCount)
             {
-                Image hanger = hud != null ? hud.Hanger(guideColumn) : null;
-                float x = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(guideColumn);
-                float baseY = hanger != null ? hanger.rectTransform.anchoredPosition.y - 32f : -GameHud.RodFromTop - 32f;
+                float x = layout.X(guideColumn);
+                float baseY = -layout.RailY + 52f;
                 float bob = Mathf.Sin(Time.time * 6.2f) * 8f;
                 guideTag.anchoredPosition = new Vector2(x, baseY + bob);
                 if (guideColumn < laneBacks.Count && laneBacks[guideColumn] != null && !pickMode
                     && pressedColumn != guideColumn && dragHoverColumn != guideColumn)
                 {
                     float glow = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.0f);
-                    laneBacks[guideColumn].color = Color.Lerp(LaneIdle, new Color(1f, 0.94f, 0.68f, 0.82f), glow * 0.7f);
-                }
-            }
-            if (laneSparkles.Count == 0) return;
-            sparkleClock += Time.deltaTime;
-            for (int c = 0; c < laneSparkles.Count; c++)
-            {
-                List<Image> list = laneSparkles[c];
-                for (int i = 0; i < list.Count; i++)
-                {
-                    Image spark = list[i];
-                    if (spark == null) continue;
-                    float wave = Mathf.Sin(sparkleClock * 2.6f + i * 1.8f + c * 0.7f);
-                    float glow = wave > 0f ? wave * wave : 0f;
-                    spark.color = new Color(1f, 1f, 1f, glow);
-                    spark.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.35f, 1.15f, glow);
-                    spark.rectTransform.localRotation = Quaternion.Euler(0f, 0f, sparkleClock * 50f + i * 40f);
+                    laneBacks[guideColumn].color = Color.Lerp(LaneIdle, new Color(1f, 0.94f, 0.68f, 0.82f), glow * .26f);
                 }
             }
         }
@@ -1239,7 +1178,7 @@ namespace DressSort
             for (int c = 0; c < pressValue.Count; c++)
             {
                 bool hovered = (c == dragHoverColumn) && (isDraggingHeld || debugDragActive);
-                float target = ((c == pressedColumn && !pickMode) || hovered) ? 1f : 0f;
+                float target = c == previewColumn ? 1f : 0f;
                 float before = pressValue[c];
                 if (Mathf.Approximately(before, target)) continue;
                 float now = Mathf.MoveTowards(before, target, dt * (target > before ? 16f : 8f));
@@ -1249,6 +1188,78 @@ namespace DressSort
                 Image hanger = hud != null ? hud.Hanger(c) : null;
                 if (hanger != null)
                     hanger.rectTransform.localScale = new Vector3(1f + now * 0.08f, 1f - now * 0.12f, 1f);
+            }
+        }
+
+        // A short ripple along one visible run. Never mutate cell positions or the puzzle RNG.
+        public System.Func<bool> AllowIdle;
+        readonly RectTransform[] swaying = new RectTransform[3];
+        int swayCount, swayCursor;
+        float swayTime, swayDelay = 2.8f;
+
+        void OnDisable() => StopSway();
+
+        void StopSway()
+        {
+            for (int i = 0; i < swayCount; ++i)
+            {
+                if (swaying[i] != null) swaying[i].localRotation = Quaternion.identity;
+                swaying[i] = null;
+            }
+            swayCount = 0;
+            swayTime = 0;
+            swayDelay = 2.8f;
+        }
+
+        void UpdateSway()
+        {
+            if (board == null || Busy || pickMode || previewColumn >= 0 || isDraggingHeld ||
+                debugDragActive || denyRoutine != null || returnHeldRoutine != null ||
+                captionOwner != null || (AllowIdle != null && !AllowIdle()))
+            {
+                StopSway();
+                return;
+            }
+            if (swayCount == 0)
+            {
+                swayDelay -= Time.deltaTime;
+                if (swayDelay > 0) return;
+                for (int n = 0; n < laneItems.Count && swayCount == 0; n++)
+                {
+                    int c = (swayCursor + n) % laneItems.Count;
+                    if (board.IsLocked(c) || board.IsCovered(c) || board.IsColumnSolved(c)) continue;
+                    var items = laneItems[c];
+                    var types = board.Column(c);
+                    int run = 0;
+                    for (int r = 0; r < items.Count && r < types.Count; r++)
+                    {
+                        if (types[r] == board.MysteryIndex || board.IsWrapped(c, r) || board.HasKey(c, r)
+                            || board.AlarmLeft(c, r) >= 0 || !items[r].gameObject.activeInHierarchy)
+                        {
+                            run = 0;
+                            continue;
+                        }
+                        run = run > 0 && types[r] == types[r - 1] ? run + 1 : 1;
+                        if (run < 2) continue;
+                        swayCount = run;
+                        for (int i = 0; i < run; i++) swaying[i] = items[r - run + 1 + i].rectTransform;
+                        swayCursor = (c + 1) % laneItems.Count;
+                        if (run == swaying.Length) break;
+                    }
+                }
+                if (swayCount == 0) { swayDelay = 4; return; }
+            }
+            swayTime += Time.deltaTime;
+            for (int i = 0; i < swayCount; i++)
+            {
+                float t = Mathf.Clamp01((swayTime - .095f * i) / .73f);
+                float angle = 7f * Mathf.Sin(Mathf.PI * t) * Mathf.Sin(2 * Mathf.PI * t);
+                swaying[i].localRotation = Quaternion.Euler(0, 0, angle);
+            }
+            if (swayTime > .93f)
+            {
+                StopSway();
+                swayDelay = 4.6f + .39f * (swayCursor % 4);
             }
         }
 
@@ -1270,19 +1281,25 @@ namespace DressSort
             if (dragShadow == null)
             {
                 dragShadow = UiKit.Icon(root, "DragDropShadow", GetSoftOvalSprite(),
-                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.itemSize * 1.05f, layout.itemSize * 0.36f));
+                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.Size * 1.05f, layout.Size * 0.36f));
                 dragShadow.color = new Color(0.24f, 0.12f, 0.16f, 0.34f);
                 dragShadow.raycastTarget = false;
                 dragShadow.gameObject.SetActive(false);
             }
-            if (dragGhost == null)
+            if (exitArrow == null)
             {
-                dragGhost = UiKit.Icon(root, "DragDropGhost", null,
-                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.itemSize, layout.itemSize));
-                dragGhost.preserveAspect = true;
-                dragGhost.color = new Color(1f, 1f, 1f, 0.46f);
-                dragGhost.raycastTarget = false;
-                dragGhost.gameObject.SetActive(false);
+                exitArrow = UiKit.Icon(root, "NextOut", Ui3DKits.GetSprite("stage_arrow"),
+                    new Vector2(.5f, 1f), Vector2.zero, new Vector2(66, 38));
+                exitArrow.gameObject.SetActive(false);
+            }
+            if (inletArrow == null)
+            {
+                inletArrow = UiKit.Icon(root, "Inlet", Ui3DKits.GetSprite("stage_arrow"),
+                    new Vector2(0.5f, 1f), Vector2.zero, new Vector2(layout.Size, layout.Size));
+                inletArrow.preserveAspect = true;
+                inletArrow.color = Color.white;
+                inletArrow.raycastTarget = false;
+                inletArrow.gameObject.SetActive(false);
             }
         }
 
@@ -1339,13 +1356,14 @@ namespace DressSort
         {
             if (Busy || pickMode || board == null || board.Held == SortBoard.Empty || heldItem == null || root == null)
                 return;
+            ClearPreview();
+            StopSquish(heldItem.rectTransform);
             if (returnHeldRoutine != null)
             {
                 StopCoroutine(returnHeldRoutine);
                 returnHeldRoutine = null;
             }
             StopDeny();
-            ClearDebugFx();
             debugDragActive = false;
             isDraggingHeld = true;
             dragHoverColumn = -1;
@@ -1367,8 +1385,8 @@ namespace DressSort
 
             if (dragShadow != null)
             {
-                dragShadow.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.08f, layout.itemSize * 0.36f);
-                dragShadow.rectTransform.anchoredPosition = heldItem.rectTransform.anchoredPosition + new Vector2(0f, -layout.itemSize * 0.44f);
+                dragShadow.rectTransform.sizeDelta = new Vector2(layout.Size * 1.08f, layout.Size * 0.36f);
+                dragShadow.rectTransform.anchoredPosition = heldItem.rectTransform.anchoredPosition + new Vector2(0f, -layout.Size * 0.44f);
                 dragShadow.gameObject.SetActive(true);
                 dragShadow.rectTransform.SetAsLastSibling();
             }
@@ -1395,20 +1413,22 @@ namespace DressSort
             isDraggingHeld = false;
             SetDragHoverColumn(-1);
             if (dragShadow != null) dragShadow.gameObject.SetActive(false);
-            if (dragGhost != null) dragGhost.gameObject.SetActive(false);
+            if (inletArrow != null) inletArrow.gameObject.SetActive(false);
 
             if (commitCol >= 0 && board != null && board.CanPlay(commitCol))
             {
                 if (heldItem != null)
                 {
+                    heldItem.rectTransform.sizeDelta *= heldItem.rectTransform.localScale.x;
                     heldItem.rectTransform.localRotation = Quaternion.identity;
                     heldItem.rectTransform.localScale = Vector3.one;
                 }
                 OnColumnClicked?.Invoke(commitCol);
-                return;
+                // A modal may have opened between pointer-down and pointer-up.
+                if (Busy || heldItem == null) return;
+                heldItem.rectTransform.sizeDelta = Vector2.one * layout.HeldSize;
             }
-
-            if (commitCol >= 0)
+            else if (commitCol >= 0)
                 OnColumnClicked?.Invoke(commitCol);
 
             if (heldItem != null && holdRoot != null)
@@ -1430,17 +1450,17 @@ namespace DressSort
 
         public void CancelDragIfActive()
         {
+            if (!isDraggingHeld && !debugDragActive && returnHeldRoutine == null) return;
             if (returnHeldRoutine != null)
             {
                 StopCoroutine(returnHeldRoutine);
                 returnHeldRoutine = null;
             }
-            if (!isDraggingHeld && !debugDragActive) return;
             isDraggingHeld = false;
             debugDragActive = false;
             SetDragHoverColumn(-1);
             if (dragShadow != null) dragShadow.gameObject.SetActive(false);
-            if (dragGhost != null) dragGhost.gameObject.SetActive(false);
+            if (inletArrow != null) inletArrow.gameObject.SetActive(false);
             if (heldItem != null && holdRoot != null)
             {
                 heldItem.rectTransform.SetParent(holdRoot, false);
@@ -1489,18 +1509,24 @@ namespace DressSort
             if (!isDraggingHeld || heldItem == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             RectTransform rt = heldItem.rectTransform;
-            rt.anchoredPosition = Vector2.Lerp(rt.anchoredPosition, dragTargetAnchored, Mathf.Clamp01(dt * 28f));
+            Vector2 aim = dragTargetAnchored;
+            if (dragHoverColumn >= 0 && board.CanPlay(dragHoverColumn))
+                aim.x = Mathf.Lerp(aim.x, layout.X(dragHoverColumn), .32f);
+            float follow = 1f - Mathf.Exp(-44f * dt);
+            rt.anchoredPosition = Vector2.Lerp(rt.anchoredPosition, aim, follow);
+            float scale = previewColumn >= 0 ? layout.Size / layout.HeldSize * 1.04f : 1.04f;
+            rt.localScale = Vector3.Lerp(rt.localScale, Vector3.one * scale, follow);
 
-            // 二阶弹簧倾斜（±16°），手指横移时裙摆自然顺势摆动！
+            // 二阶弹簧倾斜（±10°），手指横移时裙摆自然顺势摆动！
             dragVelX = Mathf.Lerp(dragVelX, 0f, dt * 10f);
-            float targetAngle = Mathf.Clamp(-dragVelX * 0.014f, -16f, 16f);
+            float targetAngle = Mathf.Clamp(-dragVelX * .011f, -9f, 9f);
             float accel = (targetAngle - dragAngle) * 180f - dragAngleVel * 18f;
             dragAngleVel += accel * dt;
-            dragAngle = Mathf.Clamp(dragAngle + dragAngleVel * dt, -18f, 18f);
+            dragAngle = Mathf.Clamp(dragAngle + dragAngleVel * dt, -10f, 10f);
             rt.localRotation = Quaternion.Euler(0f, 0f, dragAngle);
 
             if (dragShadow != null && dragShadow.gameObject.activeSelf)
-                dragShadow.rectTransform.anchoredPosition = rt.anchoredPosition + new Vector2(0f, -layout.itemSize * 0.44f);
+                dragShadow.rectTransform.anchoredPosition = rt.anchoredPosition + new Vector2(0f, -layout.Size * 0.44f);
         }
 
         Vector2 ScreenToBoardAnchored(Vector2 screenPos, Camera eventCam)
@@ -1514,24 +1540,9 @@ namespace DressSort
         int FindHoverColumn(Vector2 boardAnchored)
         {
             if (board == null || board.ColumnCount <= 0) return -1;
-            float bottomLimit = SlotPosition(0, Mathf.Max(0, board.ColumnHeight - 1)).y - layout.itemSize * 1.15f;
-            if (boardAnchored.y < bottomLimit) return -1;
-
-            float pitch = 920f / Mathf.Max(1, board.ColumnCount);
-            float bestDist = pitch * 0.62f;
-            int bestCol = -1;
-            for (int c = 0; c < board.ColumnCount; c++)
-            {
-                Image hanger = hud != null ? hud.Hanger(c) : null;
-                float cx = hanger != null ? hanger.rectTransform.anchoredPosition.x : LaneXFallback(c);
-                float d = Mathf.Abs(boardAnchored.x - cx);
-                if (d < bestDist)
-                {
-                    bestDist = d;
-                    bestCol = c;
-                }
-            }
-            return bestCol;
+            float bottomLimit = SlotPosition(0, board.ColumnHeight - 1).y - layout.Size * .8f;
+            if (boardAnchored.y < bottomLimit || boardAnchored.y > -layout.RailY + 60f) return -1;
+            return layout.ColumnAt(boardAnchored.x);
         }
 
         void SetDragHoverColumn(int col)
@@ -1555,28 +1566,16 @@ namespace DressSort
                 if (h != null) h.rectTransform.localScale = new Vector3(1.08f, 0.88f, 1f);
             }
 
-            if (dragGhost != null)
+            Preview(col);
+            if (isDraggingHeld && heldItem != null)
             {
-                if (valid && heldItem != null && heldItem.sprite != null)
-                {
-                    dragGhost.sprite = heldItem.sprite;
-                    dragGhost.rectTransform.sizeDelta = new Vector2(layout.itemSize, layout.itemSize);
-                    dragGhost.rectTransform.anchoredPosition = SlotPosition(col, 0);
-                    dragGhost.gameObject.SetActive(true);
-                    dragGhost.rectTransform.SetAsLastSibling();
-                    if (dragShadow != null && dragShadow.gameObject.activeSelf)
-                        dragShadow.rectTransform.SetAsLastSibling();
-                    if (heldItem != null)
-                        heldItem.rectTransform.SetAsLastSibling();
-                }
-                else
-                {
-                    dragGhost.gameObject.SetActive(false);
-                }
+                heldItem.transform.SetAsLastSibling();
+                inletArrow.transform.SetAsLastSibling();
+                exitArrow.transform.SetAsLastSibling();
             }
         }
 
-        /// <summary>Phase 0.6 确定性验收钩子：定格手持 2.5D 裙拖拽悬停于 colIndex 上方（倾斜+软投影+目标列高亮+落位虚影）。</summary>
+        /// <summary>Phase 0.6 确定性验收钩子：定格手持 2.5D 裙拖拽悬停于 colIndex 上方（倾斜、软投影与挂入回手双箭头）。</summary>
         public void DebugSetDragPreview(int colIndex)
         {
             if (board == null || root == null) return;
@@ -1591,13 +1590,13 @@ namespace DressSort
             EnsureDragVisuals();
 
             Vector2 targetTop = SlotPosition(colIndex, 0);
-            Vector2 dragPos = targetTop + new Vector2(36f, 68f);
+            Vector2 dragPos = targetTop + new Vector2(layout.Size * .10f, -layout.Size * .61f);
 
             heldItem.rectTransform.SetParent(root, false);
             PlaceOnBoard(heldItem.rectTransform, dragPos);
-            heldItem.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.15f, layout.itemSize * 1.15f);
-            heldItem.rectTransform.localScale = Vector3.one * 1.08f;
-            heldItem.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 13.5f);
+            heldItem.rectTransform.sizeDelta = Vector2.one * layout.HeldSize;
+            heldItem.rectTransform.localScale = Vector3.one * (layout.Size / layout.HeldSize * 1.04f);
+            heldItem.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 8f);
 
             SetDragHoverColumn(colIndex);
             if (colIndex < pressValue.Count) pressValue[colIndex] = 1f;
@@ -1609,94 +1608,14 @@ namespace DressSort
 
             if (dragShadow != null)
             {
-                dragShadow.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.08f, layout.itemSize * 0.36f);
-                dragShadow.rectTransform.anchoredPosition = dragPos + new Vector2(0f, -layout.itemSize * 0.44f);
+                dragShadow.rectTransform.sizeDelta = new Vector2(layout.Size * 1.08f, layout.Size * 0.36f);
+                dragShadow.rectTransform.anchoredPosition = dragPos + new Vector2(0f, -layout.Size * 0.44f);
                 dragShadow.gameObject.SetActive(true);
                 dragShadow.rectTransform.SetAsLastSibling();
             }
             heldItem.rectTransform.SetAsLastSibling();
         }
 
-        /// <summary>Phase 0.6 确定性验收钩子：在 colIndex 立刻定格呈现满列金光柱 + 满列勾印章 + 漫天彩纸星爆 + 夸奖字！</summary>
-        public void DebugTriggerColumnClearFx(int colIndex)
-        {
-            ClearDebugFx();
-            if (board == null || root == null || colIndex < 0) return;
-            int col = Mathf.Clamp(colIndex, 0, Mathf.Max(0, board.ColumnCount - 1));
-
-            Image wash = col < laneWashes.Count ? laneWashes[col] : null;
-            if (wash != null)
-            {
-                wash.color = new Color(1f, 0.96f, 0.78f, 0.58f);
-                RectTransform w = wash.rectTransform;
-                Image pillar = UiKit.Slice(root, "DebugClearPillar", UiKit.Rounded, w.anchorMin, w.anchoredPosition,
-                    new Vector2(w.sizeDelta.x * 1.12f, w.sizeDelta.y), new Color(1f, 0.95f, 0.70f, 0.42f));
-                pillar.pixelsPerUnitMultiplier = 0.4f;
-                pillar.raycastTarget = false;
-                pillar.rectTransform.SetAsLastSibling();
-                debugFxObjects.Add(pillar.gameObject);
-            }
-
-            Image check = col < laneChecks.Count ? laneChecks[col] : null;
-            if (check != null)
-            {
-                check.transform.localScale = Vector3.one;
-                check.transform.localRotation = Quaternion.identity;
-                check.transform.SetAsLastSibling();
-            }
-
-            List<Image> views = col < laneItems.Count ? laneItems[col] : null;
-            Vector2 top = SlotPosition(col, 0);
-            Vector2 bottom = SlotPosition(col, views != null && views.Count > 0 ? views.Count - 1 : 0);
-            Vector2 middle = (top + bottom) * 0.5f;
-
-            // 确定性漫天彩纸与闪星快照（零协程依赖，EditMode 截图 100% 稳定可见）
-            Color[] confettiCols =
-            {
-                new Color32(0xFF, 0x62, 0x94, 0xFF),
-                new Color32(0xFF, 0xCA, 0x3A, 0xFF),
-                new Color32(0x4E, 0xD6, 0xB8, 0xFF),
-                new Color32(0xA8, 0x7A, 0xFF, 0xFF),
-                new Color32(0xFF, 0x8F, 0x52, 0xFF),
-            };
-            Sprite sparkSp = hud != null ? hud.sparkleSprite : null;
-            for (int i = 0; i < 18; i++)
-            {
-                float ang = (i / 18f) * Mathf.PI * 2f + 0.25f;
-                float rad = 64f + (i % 3) * 58f;
-                Vector2 pos = top + new Vector2(Mathf.Cos(ang) * rad * 1.15f, Mathf.Sin(ang) * rad * 0.85f - (i % 4) * 42f);
-                bool isSpark = sparkSp != null && i % 3 == 0;
-                Image bit = UiKit.Icon(root, "DebugConfetti_" + i, isSpark ? sparkSp : UiKit.Rounded,
-                    new Vector2(0.5f, 1f), pos, isSpark ? new Vector2(44f, 44f) : new Vector2(22f, 12f));
-                bit.color = isSpark ? Color.white : confettiCols[i % confettiCols.Length];
-                bit.raycastTarget = false;
-                bit.rectTransform.localRotation = Quaternion.Euler(0f, 0f, i * 37f);
-                bit.rectTransform.SetAsLastSibling();
-                debugFxObjects.Add(bit.gameObject);
-            }
-
-            Text praise = UiKit.Label(root, "DebugPraiseWord", ComboWords[0], new Vector2(0.5f, 1f),
-                middle + new Vector2(0f, 32f), new Vector2(280f, 96f), 54, ComboColors[0]);
-            praise.raycastTarget = false;
-            var ol = praise.gameObject.AddComponent<Outline>();
-            ol.effectColor = Color.white;
-            ol.effectDistance = new Vector2(3f, -3f);
-            var sh = praise.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0.28f, 0.12f, 0.18f, 0.45f);
-            sh.effectDistance = new Vector2(0f, -4f);
-            praise.rectTransform.SetAsLastSibling();
-            debugFxObjects.Add(praise.gameObject);
-        }
-
-        void ClearDebugFx()
-        {
-            for (int i = debugFxObjects.Count - 1; i >= 0; i--)
-            {
-                if (debugFxObjects[i] != null)
-                    UiKit.Discard(debugFxObjects[i].transform);
-            }
-            debugFxObjects.Clear();
-        }
 
         // ------------------------------------------------------------ 小动作
 
@@ -1760,37 +1679,6 @@ namespace DressSort
             }
         }
 
-        void SpawnGhost(Image source)
-        {
-            if (source == null || source.sprite == null) return;
-            RectTransform from = source.rectTransform;
-            Image ghost = UiKit.Icon(from.parent, "Ghost", source.sprite, from.anchorMin,
-                from.anchoredPosition, from.sizeDelta);
-            ghost.preserveAspect = true;
-            RectTransform rect = ghost.rectTransform;
-            rect.anchorMax = from.anchorMax;
-            rect.pivot = from.pivot;
-            rect.anchoredPosition = from.anchoredPosition;
-            rect.localRotation = from.localRotation;
-            rect.localScale = from.localScale;
-            rect.SetSiblingIndex(Mathf.Max(0, from.GetSiblingIndex()));
-            StartCoroutine(FadeGhost(ghost));
-        }
-
-        IEnumerator FadeGhost(Image ghost)
-        {
-            float t = 0f;
-            const float life = 0.18f;
-            while (t < life && ghost != null)
-            {
-                t += Time.deltaTime;
-                float k = t / life;
-                ghost.color = new Color(1f, 0.92f, 0.96f, 0.42f * (1f - k));
-                ghost.rectTransform.localScale *= 1f - Time.deltaTime * 1.2f;
-                yield return null;
-            }
-            UiKit.Discard(ghost);
-        }
 
         Vector3 WorldOf(RectTransform parentSpace, Vector2 anchored)
         {
@@ -1823,8 +1711,11 @@ namespace DressSort
             StopDeny();
             if (column >= 0 && column < laneItems.Count)
             {
-                foreach (Image view in laneItems[column])
-                    if (view != null) denyRects.Add(view.rectTransform);
+                if (pouches[column].gameObject.activeSelf)
+                    denyRects.Add(pouches[column].rectTransform);
+                else if (!board.IsCovered(column) && !board.IsLocked(column) && !Folding(column))
+                    foreach (Image view in laneItems[column])
+                        if (view != null) denyRects.Add(view.rectTransform);
                 if (column < padlocks.Count && padlocks[column] != null && padlocks[column].gameObject.activeSelf)
                     denyRects.Add(padlocks[column].rectTransform);
                 if (column < coverViews.Count && coverViews[column] != null && coverViews[column].gameObject.activeSelf)
@@ -1865,13 +1756,9 @@ namespace DressSort
         {
             for (int c = 0; c < board.ColumnCount; c++)
             {
-                bool on = board.IsColumnSolved(c);
-                if (c < laneWashes.Count && laneWashes[c] != null)
-                    laneWashes[c].color = on ? SolvedWash : new Color(1f, 1f, 1f, 0f);
-                if (on)
-                    ShowSparkles(c);
-                else
-                    HideSparkles(c);
+                bool on = board.IsColumnSolved(c) && !board.IsCovered(c) && !board.IsLocked(c);
+                if (!Folding(c)) SetPacked(c, on && !pickMode);
+                if (bubbles[c] != null) bubbles[c].gameObject.SetActive(!on || pickMode);
                 if (c < laneChecks.Count && laneChecks[c] != null)
                     laneChecks[c].transform.localScale = on ? Vector3.one : Vector3.zero;
                 Image hanger = hud != null ? hud.Hanger(c) : null;
@@ -1889,11 +1776,14 @@ namespace DressSort
 
         IEnumerator PlayRoutine(int column)
         {
+            ClearPreview();
+            ConfigureHints(-1);
+            if (returnHeldRoutine != null) CancelDragIfActive();
             StopDeny();
             Busy = true;
 
-            Vector2 itemSize = new Vector2(layout.itemSize, layout.itemSize);
-            Vector2 holdSize = itemSize * 1.15f;
+            Vector2 itemSize = new Vector2(layout.Size, layout.Size);
+            Vector2 holdSize = Vector2.one * layout.HeldSize;
             List<Image> views = laneItems[column];
 
             // 子分支 1：刚把衣服挂上挂钩、手里为空，点列只把列底那件顶到手里
@@ -1911,7 +1801,6 @@ namespace DressSort
                 hasKeyFlightOrigin = board.HasKey(column, ejectIdx);
                 keyFlightOriginWorld = ejected.rectTransform.position;
                 views.RemoveAt(ejectIdx);
-                SetBottomHint(ejected, false);
                 board.Play(column);
 
                 ejected.rectTransform.SetParent(holdRoot, true);
@@ -1936,13 +1825,12 @@ namespace DressSort
                         arc = -34f,
                         scale = true,
                         ease = EaseKind.OutCubic,
-                        spin = -360f,
+                        tilt = 8f,
                         stretch = true,
-                        trail = true,
                         landAt = 0.82f,
                         onLand = () =>
                         {
-                            Sfx.Play(SfxId.Drop);
+                            Sfx.Play(SfxId.HandCatch);
                             Squish(ejRect, 0.26f, 0.36f);
                         },
                     },
@@ -1952,14 +1840,13 @@ namespace DressSort
                 AttachHeldDragHandler(heldItem);
                 if (board.LastSettles != null && board.LastSettles.Length > 0)
                 {
-                    yield return PulseHold();
+                    StartCoroutine(PulseHold());
                     yield return AnimateReadySettles();
                 }
                 SnapParcels(true);
                 SnapBadges();
-                SnapBottomHints();
-                yield return OpenLocks();
-                yield return OpenCovers();
+                if (board.LastUnlocked.Length > 0) yield return OpenLocks();
+                if (board.LastOpened.Length > 0) yield return OpenCovers();
                 SnapSolvedChrome();
                 SnapCovers();
                 SnapLocks();
@@ -1978,8 +1865,8 @@ namespace DressSort
                     yield break;
                 }
                 DetachHeldDragHandler(fillIn);
-                Sfx.Play(SfxId.Lift);
-                Sfx.Play(SfxId.Whoosh);
+                if (fillIn.transform.parent == root) holdSize = fillIn.rectTransform.sizeDelta;
+                else Sfx.Play(SfxId.Lift);
                 heldItem = null;
                 moveCount++;
 
@@ -2013,13 +1900,12 @@ namespace DressSort
                     arc = 40f,
                     scale = true,
                     ease = EaseKind.OutBack,
-                    spin = 360f,
+                    tilt = -8f,
                     stretch = true,
-                    trail = true,
                     landAt = 0.75f,
                     onLand = () =>
                     {
-                        Sfx.Play(SfxId.Land);
+                        Sfx.Play(SfxId.HangerClip);
                         Squish(fillRect, 0.22f, 0.34f);
                     },
                 });
@@ -2031,7 +1917,7 @@ namespace DressSort
                         rect = rRect,
                         from = rRect.anchoredPosition,
                         to = SlotPosition(column, r),
-                        delay = 0.14f + r * 0.02f,
+                        delay = 0.105f + r * 0.010f,
                         duration = 0.15f,
                         ease = EaseKind.OutBack,
                     });
@@ -2057,7 +1943,7 @@ namespace DressSort
                     scale = true,
                     ease = EaseKind.OutCubic,
                     landAt = 0.85f,
-                    onLand = () => Sfx.Play(SfxId.Drop),
+                    onLand = () => Sfx.Play(SfxId.HandCatch),
                 });
 
                 yield return RunMotions(fillMotions);
@@ -2066,15 +1952,14 @@ namespace DressSort
                 AttachHeldDragHandler(heldItem);
                 if (board.LastSettles != null && board.LastSettles.Length > 0)
                 {
-                    yield return PulseHold();
+                    StartCoroutine(PulseHold());
                     yield return AnimateReadySettles();
                 }
                 SnapParcels(true);
                 SnapBadges();
-                SnapBottomHints();
                 if (board.IsColumnSolved(column))
-                    yield return Celebrate(column);
-                yield return OpenCovers();
+                    Celebrate(column);
+                if (board.LastOpened.Length > 0) yield return OpenCovers();
                 SnapSolvedChrome();
                 SnapCovers();
                 SnapLocks();
@@ -2089,9 +1974,12 @@ namespace DressSort
                 Busy = false;
                 yield break;
             }
+            shifting = true;
+            StopSquish(incoming.rectTransform);
+            bool dragged = incoming.transform.parent == root;
+            if (dragged) holdSize = incoming.rectTransform.sizeDelta;
             DetachHeldDragHandler(incoming);
-            Sfx.Play(SfxId.Lift);
-            Sfx.Play(SfxId.Whoosh);
+            if (!dragged) Sfx.Play(SfxId.Lift);
             heldItem = null;
             moveCount++;
 
@@ -2099,7 +1987,7 @@ namespace DressSort
             incoming.rectTransform.SetParent(laneRoots[column].parent, false);
             PlaceOnBoard(incoming.rectTransform, SlotPosition(column, 0));
             incoming.rectTransform.position = incomingWorld;
-            incoming.rectTransform.sizeDelta = new Vector2(layout.itemSize * 1.18f, layout.itemSize * 1.18f);
+            incoming.rectTransform.sizeDelta = holdSize;
             incoming.rectTransform.SetAsLastSibling();
             views.Insert(0, incoming);
 
@@ -2109,7 +1997,6 @@ namespace DressSort
             hasKeyFlightOrigin = board.HasKey(column, Mathf.Max(0, outIdx - 1));
             keyFlightOriginWorld = outgoing.rectTransform.position;
             views.RemoveAt(outIdx);
-            SetBottomHint(outgoing, false);
             ApplySiblingOrder(column);
             incoming.rectTransform.SetAsLastSibling();
 
@@ -2120,6 +2007,8 @@ namespace DressSort
             Vector2 landing = SlotPosition(column, 0);
             RectTransform incomingRect = incoming.rectTransform;
             Image targetHanger = hud != null ? hud.Hanger(column) : null;
+            bool near = dragged && Vector2.Distance(incomingRect.anchoredPosition, landing) < layout.Size;
+            bool completes = board.IsColumnSolved(column);
             float spinSign = landing.x >= incomingRect.anchoredPosition.x ? -1f : 1f;
             motions.Add(new Motion
             {
@@ -2129,37 +2018,36 @@ namespace DressSort
                 sizeFrom = holdSize,
                 sizeTo = itemSize,
                 delay = 0f,
-                duration = 0.24f,
-                arc = 42f,
+                duration = near ? .105f : .17f,
+                arc = near ? 9f : 48f,
                 scale = true,
-                ease = EaseKind.OutBack,
-                spin = 360f * spinSign,
+                ease = EaseKind.OutQuad,
+                tilt = -8f * spinSign,
                 stretch = true,
-                trail = true,
-                landAt = 0.72f,
+                landAt = 0.88f,
                 onLand = () =>
                 {
-                    Sfx.Play(SfxId.Land);
-                    WxBridge.Vibrate(WxBridge.Buzz.Light);
-                    Squish(incomingRect, 0.14f, 0.30f);
+                    Sfx.Play(SfxId.HangerClip);
+                    if (fx != null)
+                        fx.RingWave(incomingRect.position, layout.Size * 1.1f, new Color(1, .91f, .54f, .68f), .19f);
+                    if (!completes) WxBridge.Vibrate(WxBridge.Buzz.Light);
+                    Squish(incomingRect, .08f, .19f);
                     if (targetHanger != null)
                         Squish(targetHanger.rectTransform, 0.10f, 0.22f);
-                    if (fx != null)
-                        fx.Puff(WorldOf(root, landing + new Vector2(0f, -layout.itemSize * 0.3f)), layout.itemSize);
                 },
             });
 
             for (int r = 1; r < views.Count; r++)
             {
                 RectTransform rect = views[r].rectTransform;
-                float ripple = Mathf.Lerp(0.14f, 0.06f, r / Mathf.Max(1f, views.Count - 1f));
+                float ripple = Mathf.Lerp(0.075f, 0.035f, r / Mathf.Max(1f, views.Count - 1f));
                 motions.Add(new Motion
                 {
                     rect = rect,
                     from = rect.anchoredPosition,
                     to = SlotPosition(column, r),
-                    delay = 0.14f + r * 0.018f,
-                    duration = 0.15f,
+                    delay = (near ? .02f : .063f) + r * .007f,
+                    duration = .115f,
                     arc = 0f,
                     ease = EaseKind.OutBack,
                     onLand = () => Squish(rect, ripple, 0.26f),
@@ -2182,25 +2070,18 @@ namespace DressSort
                 to = Vector2.zero,
                 sizeFrom = itemSize,
                 sizeTo = holdSize,
-                delay = 0.16f,
-                duration = 0.3f,
-                arc = -38f,
+                delay = near ? .05f : .088f,
+                duration = .16f,
+                arc = 42f,
                 scale = true,
                 ease = EaseKind.OutCubic,
-                spin = -360f * spinSign,
+                tilt = 8f * spinSign,
                 stretch = true,
-                trail = true,
                 landAt = 0.82f,
                 onLand = () =>
                 {
-                    Sfx.Play(SfxId.Drop);
-                    Squish(outgoingRect, 0.28f, 0.4f);
-                    if (fx != null)
-                    {
-                        fx.RingWave(holdRoot.position, layout.itemSize * 1.4f, new Color(1f, 1f, 1f, 0.8f), 0.32f);
-                        fx.Puff(holdRoot.TransformPoint(new Vector3(0f, -layout.itemSize * 0.45f, 0f)),
-                            layout.itemSize * 0.8f);
-                    }
+                    if (!completes) Sfx.Play(SfxId.HandCatch);
+                    Squish(outgoingRect, .08f, .15f);
                 },
             });
 
@@ -2211,17 +2092,17 @@ namespace DressSort
             AttachHeldDragHandler(heldItem);
             if (board.LastSettles != null && board.LastSettles.Length > 0)
             {
-                yield return PulseHold();
+                StartCoroutine(PulseHold());
                 yield return AnimateReadySettles();
             }
             SnapParcels(true);
             SnapBadges();
-            SnapBottomHints();
 
+            shifting = CanBufferTap = false;
             if (board.IsColumnSolved(column))
-                yield return Celebrate(column);
-            yield return OpenLocks();
-            yield return OpenCovers();
+                Celebrate(column);
+            if (board.LastUnlocked.Length > 0) yield return OpenLocks();
+            if (board.LastOpened.Length > 0) yield return OpenCovers();
 
             SnapSolvedChrome();
             SnapCovers();
@@ -2239,10 +2120,11 @@ namespace DressSort
         {
             if (board == null || !board.CanUseHook || hookRoot == null) yield break;
             StopDeny();
+            ClearPreview();
             Busy = true;
             Sfx.Play(SfxId.Swap);
 
-            Vector2 holdSize = new Vector2(layout.itemSize * 1.15f, layout.itemSize * 1.15f);
+            Vector2 holdSize = Vector2.one * layout.HeldSize;
             Vector2 hookSize = new Vector2(122f, 122f);
             var motions = new List<Motion>();
 
@@ -2311,12 +2193,11 @@ namespace DressSort
 
             if (board.LastSettles != null && board.LastSettles.Length > 0)
             {
-                yield return PulseHold();
+                StartCoroutine(PulseHold());
                 yield return AnimateReadySettles();
             }
             SnapParcels(true);
             SnapBadges();
-            SnapBottomHints();
             SnapSolvedChrome();
             SnapCovers();
             SnapLocks();
@@ -2331,6 +2212,9 @@ namespace DressSort
 
         IEnumerator SwapRoutine(int column, int row)
         {
+            ClearPreview();
+            ConfigureHints(-1);
+            SetPacked(column, false);
             Busy = true;
             List<Image> views = laneItems[column];
             Image incoming = heldItem;
@@ -2349,8 +2233,8 @@ namespace DressSort
 
             board.Swap(column, row);
 
-            Vector2 itemSize = new Vector2(layout.itemSize, layout.itemSize);
-            Vector2 holdSize = itemSize * 1.15f;
+            Vector2 itemSize = new Vector2(layout.Size, layout.Size);
+            Vector2 holdSize = Vector2.one * layout.HeldSize;
 
             Vector3 world = incoming.rectTransform.position;
             incoming.rectTransform.SetParent(laneRoots[column].parent, false);
@@ -2381,16 +2265,15 @@ namespace DressSort
                     arc = 60f,
                     scale = true,
                     ease = EaseKind.OutBack,
-                    spin = -360f,
+                    tilt = 8f,
                     stretch = true,
-                    trail = true,
-                    landAt = 0.72f,
+                    landAt = 0.88f,
                     onLand = () =>
                     {
-                        Sfx.Play(SfxId.Land);
+                        Sfx.Play(SfxId.HangerClip);
                         WxBridge.Vibrate(WxBridge.Buzz.Light);
                         Squish(inRect, 0.24f, 0.36f);
-                        if (fx != null) fx.Puff(WorldOf(root, slot), layout.itemSize);
+                        if (fx != null) fx.Puff(WorldOf(root, slot), layout.Size);
                     },
                 },
                 new Motion
@@ -2405,16 +2288,15 @@ namespace DressSort
                     arc = 60f,
                     scale = true,
                     ease = EaseKind.OutCubic,
-                    spin = 360f,
+                    tilt = -8f,
                     stretch = true,
-                    trail = true,
                     landAt = 0.82f,
                     onLand = () =>
                     {
-                        Sfx.Play(SfxId.Drop);
-                        Squish(outRect, 0.28f, 0.4f);
+                        Sfx.Play(SfxId.HandCatch);
+                        Squish(outRect, 0.11f, 0.21f);
                         if (fx != null)
-                            fx.RingWave(holdRoot.position, layout.itemSize * 1.4f, new Color(1f, 1f, 1f, 0.8f), 0.32f);
+                            fx.RingWave(holdRoot.position, layout.Size * 1.4f, new Color(1f, 1f, 1f, 0.8f), 0.32f);
                     },
                 },
             };
@@ -2425,14 +2307,14 @@ namespace DressSort
             AttachHeldDragHandler(heldItem);
             if (board.LastSettles != null && board.LastSettles.Length > 0)
             {
-                yield return PulseHold();
+                StartCoroutine(PulseHold());
                 yield return AnimateReadySettles();
             }
             SnapParcels(true);
             SnapBadges();
             if (board.IsColumnSolved(column))
-                yield return Celebrate(column);
-            yield return OpenCovers();
+                Celebrate(column);
+            if (board.LastOpened.Length > 0) yield return OpenCovers();
 
             SnapSolvedChrome();
             SnapCovers();
@@ -2444,13 +2326,14 @@ namespace DressSort
         {
             if (heldItem == null) yield break;
             RectTransform rect = heldItem.rectTransform;
+            StopSquish(rect);
             float t = 0f;
-            const float duration = 0.18f;
+            const float duration = .12f;
             while (t < duration)
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / duration);
-                float pulse = 1f + Mathf.Sin(k * Mathf.PI) * 0.12f;
+                float pulse = 1f + Mathf.Sin(k * Mathf.PI) * .07f;
                 rect.localScale = Vector3.one * pulse;
                 yield return null;
             }
@@ -2471,7 +2354,7 @@ namespace DressSort
             }
 
             if (motions.Count == 0) yield break;
-            yield return RunMotions(motions);
+            yield return RunMotions(motions, true);
         }
 
         void CollectSettleMotions(int column, int oddIndex, List<Motion> motions)
@@ -2486,7 +2369,7 @@ namespace DressSort
             ApplySiblingOrder(column);
             odd.rectTransform.SetAsLastSibling();
 
-            for (int r = 0; r < views.Count; r++)
+            for (int r = oddIndex; r < views.Count; r++)
             {
                 bool isOdd = r == views.Count - 1;
                 RectTransform rect = views[r].rectTransform;
@@ -2496,19 +2379,18 @@ namespace DressSort
                     rect = rect,
                     from = rect.anchoredPosition,
                     to = to,
-                    delay = isOdd ? 0f : 0.04f + r * 0.018f,
-                    duration = isOdd ? 0.34f : 0.2f,
-                    arc = isOdd ? 58f : 0f,
+                    delay = isOdd ? 0f : .012f + r * .004f,
+                    duration = isOdd ? .155f : .106f,
+                    arc = isOdd ? Mathf.Min(52f, layout.Pitch * .32f) : 0f,
                     ease = isOdd ? EaseKind.OutBack : EaseKind.OutQuad,
-                    spin = isOdd ? 360f : 0f,
-                    trail = isOdd,
+                    tilt = isOdd ? 8f : 0f,
                     landAt = isOdd ? 0.75f : 1f,
                     onLand = isOdd
                         ? (System.Action)(() =>
                         {
-                            Sfx.Play(SfxId.Land);
-                            Squish(rect, 0.22f, 0.34f);
-                            if (fx != null) fx.Puff(WorldOf(root, to), layout.itemSize * 0.8f);
+                            Sfx.Play(SfxId.HangerClip);
+                            Squish(rect, .09f, .18f);
+                            if (fx != null) fx.Puff(WorldOf(root, to), layout.Size * 0.8f);
                         })
                         : () => Squish(rect, 0.08f, 0.24f),
                 });
@@ -2521,127 +2403,21 @@ namespace DressSort
             Image wash = laneWashes[column];
             if (wash == null || board.IsColumnSolved(column)) yield break;
 
-            Color peek = new Color(1f, 1f, 1f, 0.55f);
+            Color peek = new Color(.53f, .9f, 1f, .27f);
             Color clear = new Color(1f, 1f, 1f, 0f);
             float t = 0f;
             const float duration = 0.42f;
-            while (t < duration)
+            while (t < duration && wash != null)
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / duration);
                 wash.color = Color.Lerp(peek, clear, k);
                 yield return null;
             }
-            wash.color = clear;
+            if (wash != null) wash.color = clear;
         }
 
-        /// <summary>
-        /// 一列叠好：光柱冲上去、整列自下而上跳一遍、勾带着星爆和光环弹出来、彩纸喷一把、飘夸奖字。
-        /// 两步之内接着又叠好一列算连击，和弦一档比一档高、字越夸越大。
-        /// </summary>
-        IEnumerator Celebrate(int column)
-        {
-            combo = moveCount - lastClearMove <= 2 ? combo + 1 : 1;
-            lastClearMove = moveCount;
-            Sfx.PlayClear(combo);
-            WxBridge.Vibrate(WxBridge.Buzz.Medium);
-
-            Image wash = column < laneWashes.Count ? laneWashes[column] : null;
-            Image check = column < laneChecks.Count ? laneChecks[column] : null;
-            List<Image> views = laneItems[column];
-            Vector2 top = SlotPosition(column, 0);
-            Vector2 bottom = SlotPosition(column, Mathf.Max(0, views.Count - 1));
-            Vector2 middle = (top + bottom) * 0.5f;
-
-            if (check != null)
-                check.transform.localScale = Vector3.zero;
-
-            Image pillar = null;
-            if (wash != null)
-            {
-                RectTransform w = wash.rectTransform;
-                pillar = UiKit.Slice(root, "Pillar", UiKit.Rounded, w.anchorMin, w.anchoredPosition,
-                    w.sizeDelta, new Color(1f, 1f, 1f, 0f));
-                pillar.pixelsPerUnitMultiplier = 0.4f;
-                pillar.rectTransform.pivot = new Vector2(0.5f, 0f);
-                pillar.rectTransform.anchoredPosition = w.anchoredPosition - new Vector2(0f, w.sizeDelta.y * 0.5f);
-                pillar.rectTransform.SetAsLastSibling();
-            }
-
-            if (fx != null)
-            {
-                fx.Shake(root, 7f + combo * 2f, 0.22f);
-                fx.Confetti(WorldOf(root, top), 14 + combo * 4, 1050f + combo * 80f, 0.7f);
-                fx.Sparkles(WorldOf(root, middle), 6, 380f, 48f);
-                int word = Mathf.Clamp(combo, 1, ComboWords.Length) - 1;
-                string text = combo >= 2 ? ComboWords[word] + " ×" + combo : ComboWords[word];
-                fx.FloatWord(WorldOf(root, middle + new Vector2(0f, 24f)), text, ComboColors[word],
-                    46 + Mathf.Min(combo, 4) * 4);
-            }
-
-            const float wave = 0.045f;
-            for (int i = views.Count - 1; i >= 0; i--)
-            {
-                if (views[i] == null) continue;
-                int order = views.Count - 1 - i;
-                StartCoroutine(Hop(views[i].rectTransform, SlotPosition(column, i), order * wave, 30f, 0.12f, 0.24f));
-            }
-
-            float checkAt = 0.1f + views.Count * wave * 0.5f;
-            bool checkPopped = false;
-            float t = 0f;
-            float duration = Mathf.Max(0.5f, checkAt + 0.32f);
-            while (t < duration)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / duration);
-                if (wash != null)
-                {
-                    float a = t < 0.12f ? Mathf.Lerp(0f, 0.95f, t / 0.12f) : Mathf.Lerp(0.95f, SolvedWash.a, (t - 0.12f) / 0.3f);
-                    wash.color = new Color(1f, 1f, 1f, a);
-                }
-                if (pillar != null)
-                {
-                    float rise = Ease.OutCubic(Mathf.Clamp01(t / 0.22f));
-                    float fade = 1f - Mathf.Clamp01((t - 0.14f) / 0.3f);
-                    pillar.rectTransform.localScale = new Vector3(1f + rise * 0.18f, Mathf.Max(0.01f, rise), 1f);
-                    pillar.color = new Color(1f, 1f, 0.92f, 0.7f * fade);
-                }
-                if (check != null && t >= checkAt)
-                {
-                    if (!checkPopped)
-                    {
-                        checkPopped = true;
-                        if (fx != null)
-                        {
-                            Vector3 at = check.rectTransform.position;
-                            fx.Burst(at, 250f, 0.36f);
-                            fx.RingWave(at, 220f, MintRing, 0.42f);
-                            fx.Sparkles(at, 8, 520f, 52f);
-                        }
-                    }
-                    float c = Mathf.Clamp01((t - checkAt) / 0.3f);
-                    check.transform.localScale = Vector3.one * Mathf.Max(0f, Ease.OutBack(c, 3.2f));
-                    check.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-35f, 0f, Ease.OutCubic(c)));
-                }
-                yield return null;
-            }
-
-            if (pillar != null)
-                UiKit.Discard(pillar);
-            if (wash != null)
-                wash.color = SolvedWash;
-            if (check != null)
-            {
-                check.transform.localScale = Vector3.one;
-                check.transform.localRotation = Quaternion.identity;
-                check.transform.SetAsLastSibling();
-            }
-            if (fx == null)
-                BurstSparks(column);
-        }
-
-        /// <summary>开局发牌：每列从上往下掉进来，底下那件先到；最后手里那件弹出来。</summary>
+        /// <summary>开局从上往下依次落位，最后手持裙弹出。</summary>
         public Coroutine PlayDealIn(float startDelay = 0f)
         {
             StopDeny();
@@ -2658,8 +2434,8 @@ namespace DressSort
                 List<Image> views = laneItems[c];
                 for (int r = views.Count - 1; r >= 0; r--)
                 {
-                    if (views[r] == null) continue;
-                    float delay = startDelay + c * 0.04f + (views.Count - 1 - r) * 0.03f;
+                    if (views[r] == null || !views[r].gameObject.activeSelf) continue;
+                    float delay = startDelay + c * .025f + r * .018f;
                     longest = Mathf.Max(longest, delay + 0.3f);
                     routines.Add(StartCoroutine(DropIn(views[r], SlotPosition(c, r), delay)));
                 }
@@ -2709,7 +2485,7 @@ namespace DressSort
             Color hidden = full;
             hidden.a = 0f;
             view.color = hidden;
-            rect.anchoredPosition = home + new Vector2(0f, 420f);
+            rect.anchoredPosition = home + new Vector2(0f, 112f);
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
             float t = 0f;
@@ -2718,33 +2494,28 @@ namespace DressSort
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / duration);
-                rect.anchoredPosition = home + new Vector2(0f, (1f - k * k) * 420f);
+                rect.anchoredPosition = home + new Vector2(0f, (1f - k * k) * 112f);
                 view.color = Color.Lerp(hidden, full, k * 3f);
                 yield return null;
             }
             if (rect == null) yield break;
             rect.anchoredPosition = home;
             view.color = full;
-            Squish(rect, 0.18f, 0.3f);
+            Squish(rect, 0.075f, 0.22f);
         }
 
         /// <summary>
         /// 全部叠好后的收尾：每列从左到右依次跳一下、勾再弹一次，
         /// 然后礼炮彩纸、大横幅和过关和弦一起上。
         /// </summary>
-        public IEnumerator Finale(string banner)
+        public IEnumerator Finale(string banner, bool showBanner = true)
         {
             Busy = true;
-            yield return new WaitForSeconds(0.12f);
+            yield return new WaitForSeconds(.74f);
             for (int c = 0; c < laneItems.Count; c++)
             {
-                List<Image> views = laneItems[c];
-                if (views.Count == 0) continue;
-                for (int r = 0; r < views.Count; r++)
-                {
-                    if (views[r] != null)
-                        StartCoroutine(Hop(views[r].rectTransform, SlotPosition(c, r), (views.Count - 1 - r) * 0.02f, 34f, 0.1f, 0.26f));
-                }
+                if (pouches[c].gameObject.activeSelf)
+                    Squish(pouches[c].rectTransform, .09f, .23f);
                 Image check = c < laneChecks.Count ? laneChecks[c] : null;
                 if (check != null)
                 {
@@ -2752,95 +2523,69 @@ namespace DressSort
                     if (fx != null)
                         fx.Sparkles(check.rectTransform.position, 5, 300f, 40f);
                 }
-                Sfx.Play(SfxId.Land);
-                yield return new WaitForSeconds(0.07f);
+                yield return new WaitForSeconds(.045f);
             }
 
+            ResetCelebration();
             Sfx.Play(SfxId.Finale);
-            Sfx.Play(SfxId.Confetti);
             WxBridge.Vibrate(WxBridge.Buzz.Heavy);
+            if (!showBanner)
+            {
+                Busy = false;
+                yield break;
+            }
+            Sfx.Play(SfxId.Confetti);
             if (fx != null)
             {
                 Rect area = fx.Layer.rect;
-                fx.Shake(root, 12f, 0.3f);
                 Vector3 left = fx.Layer.TransformPoint(new Vector3(area.xMin + 40f, area.yMin + 260f, 0f));
                 Vector3 right = fx.Layer.TransformPoint(new Vector3(area.xMax - 40f, area.yMin + 260f, 0f));
-                fx.Confetti(left, 34, 2000f, 0.25f, 68f);
-                fx.Confetti(right, 34, 2000f, 0.25f, 112f);
-                StartCoroutine(fx.ConfettiRain(40, 0.9f));
-                yield return fx.Banner(banner, 0.75f);
+                fx.Confetti(left, 20, 2000f, 0.25f, 68f);
+                fx.Confetti(right, 20, 2000f, 0.25f, 112f);
+                ResetCelebration();
+                yield return fx.Banner(banner, .68f, Ui3DKits.GetSprite("soft_ribbon"));
             }
             else
                 yield return new WaitForSeconds(1f);
             Busy = false;
         }
 
-        void BurstSparks(int column)
-        {
-            Vector2 origin = SlotPosition(column, 0);
-            for (int i = 0; i < 6; i++)
-            {
-                float angle = (i / 6f) * Mathf.PI * 2f - Mathf.PI * 0.5f;
-                Image spark = UiKit.Slice(root, "Spark", UiKit.Circle, new Vector2(0.5f, 1f),
-                    origin, new Vector2(14f, 14f), new Color(1f, 0.92f, 0.45f, 1f));
-                spark.raycastTarget = false;
-                StartCoroutine(FlySpark(spark.rectTransform, origin,
-                    origin + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 70f));
-            }
-        }
-
-        IEnumerator FlySpark(RectTransform rect, Vector2 from, Vector2 to)
-        {
-            float t = 0f;
-            Image image = rect.GetComponent<Image>();
-            while (t < 0.32f)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / 0.32f);
-                rect.anchoredPosition = Vector2.Lerp(from, to, 1f - Mathf.Pow(1f - k, 2f));
-                float fade = 1f - k;
-                if (image != null)
-                    image.color = new Color(1f, 0.92f, 0.45f, fade);
-                rect.localScale = Vector3.one * (1.1f - k * 0.8f);
-                yield return null;
-            }
-            UiKit.Discard(rect);
-        }
-
-        IEnumerator RunMotions(List<Motion> motions)
+        IEnumerator RunMotions(List<Motion> motions, bool settling = false)
         {
             float longest = 0f;
             for (int i = 0; i < motions.Count; i++)
                 longest = Mathf.Max(longest, motions[i].delay + motions[i].duration);
 
+            // Only a normal shift may accept another tap, and only during its last motion.
+            bool buffer = shifting && (settling || board.LastSettles.Length == 0)
+                && board.LastUnlocked.Length == 0 && board.LastOpened.Length == 0
+                && !board.IsWin() && !board.OutOfMoves && !board.AlarmRang;
             var landed = new bool[motions.Count];
-            var ghostClock = new float[motions.Count];
+            float trailTime = 0f;
             float t = 0f;
             while (t < longest)
             {
                 t += Time.deltaTime;
+                CanBufferTap = buffer && longest - t <= .09f;
                 for (int i = 0; i < motions.Count; i++)
                 {
                     Motion m = motions[i];
                     ApplyMotion(m, t);
+                    if (i == 0 && shifting && !settling && fx != null && t >= trailTime &&
+                        t < m.duration * .86f && m.rect != null && (m.to - m.from).sqrMagnitude > 90000f)
+                    {
+                        fx.Silk(m.rect.position, layout.Size * .4f, true);
+                        trailTime = t + .023f;
+                    }
                     float k = m.duration <= 0f ? 1f : (t - m.delay) / m.duration;
                     float landAt = m.landAt > 0f ? m.landAt : 1f;
-                    if (m.trail && k > 0.05f && k < landAt)
-                    {
-                        ghostClock[i] -= Time.deltaTime;
-                        if (ghostClock[i] <= 0f)
-                        {
-                            ghostClock[i] = 0.028f;
-                            SpawnGhost(m.rect != null ? m.rect.GetComponent<Image>() : null);
-                        }
-                    }
                     if (!landed[i] && k >= landAt)
                     {
                         landed[i] = true;
                         m.onLand?.Invoke();
                     }
                 }
-                yield return null;
+                if (t < longest) yield return null;
             }
 
             for (int i = 0; i < motions.Count; i++)
@@ -2852,9 +2597,9 @@ namespace DressSort
                 m.rect.anchoredPosition = m.to;
                 if (m.scale)
                     m.rect.sizeDelta = m.sizeTo;
-                if (Mathf.Abs(m.spin) > 0.01f)
+                if (Mathf.Abs(m.tilt) > 0.01f)
                     m.rect.localRotation = Quaternion.identity;
-                if ((m.stretch || Mathf.Abs(m.spin) > 0.01f) && !squishes.ContainsKey(m.rect))
+                if ((m.stretch || Mathf.Abs(m.tilt) > 0.01f) && !squishes.ContainsKey(m.rect))
                     m.rect.localScale = Vector3.one;
             }
         }
@@ -2867,21 +2612,16 @@ namespace DressSort
             float k = m.duration <= 0f ? 1f : Mathf.Clamp01(local / m.duration);
             float e = SampleEase(m.ease, k);
             float landAt = m.landAt > 0f ? m.landAt : 1f;
-            float stretch = (m.stretch && k < landAt) ? Mathf.Sin(k / landAt * Mathf.PI) * 0.14f : 0f;
+            float stretch = (m.stretch && k < landAt) ? Mathf.Sin(k / landAt * Mathf.PI) * 0.065f : 0f;
 
-            if (Mathf.Abs(m.spin) > 0.01f)
+            if (k < landAt && (m.stretch || m.tilt != 0f))
             {
-                // 3D Y 轴余弦卡片翻面感 + 轻盈飞行倾角（保留 2.5D 柔雾黏土烘焙裙的立体美感，绝不上下倒转！）
-                float flipCos = Mathf.Cos(e * Mathf.PI * 2f);
-                float flipScaleX = Mathf.Lerp(0.28f, 1.0f, Mathf.Abs(flipCos));
-                float bankZ = Mathf.Sin(k * Mathf.PI) * -14f * Mathf.Sign(m.spin);
-                m.rect.localRotation = Quaternion.Euler(0f, 0f, bankZ);
-                m.rect.localScale = new Vector3(flipScaleX * (1f - stretch * 0.45f), 1f + stretch, 1f);
+                float bank = Mathf.Sin(k / landAt * Mathf.PI) * m.tilt;
+                m.rect.localRotation = Quaternion.Euler(0f, 0f, bank);
+                m.rect.localScale = new Vector3(1f - stretch * .45f, 1f + stretch, 1f);
             }
-            else if (m.stretch && k < landAt)
-            {
-                m.rect.localScale = new Vector3(1f - stretch, 1f + stretch, 1f);
-            }
+            else if (m.tilt != 0f)
+                m.rect.localRotation = Quaternion.identity;
             Vector2 p = Vector2.LerpUnclamped(m.from, m.to, e);
             if (Mathf.Abs(m.arc) > 0.01f)
             {

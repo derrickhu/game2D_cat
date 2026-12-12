@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace DressSort
 {
-    public class GamePanel : Panel
+    public partial class GamePanel : Panel
     {
         GameHud hud;
         BoardView board;
@@ -33,6 +33,27 @@ namespace DressSort
         bool failWired;
         bool finished;
         bool clearing;
+        int queuedColumn = -1;
+        bool InputBlocked => lessonLayer != null || finished || clearing || leaving || failOpen || toolAdBusy
+            || (hud.pauseLayer != null && hud.pauseLayer.gameObject.activeSelf);
+
+        void CancelInput()
+        {
+            queuedColumn = -1;
+            if (board == null) return;
+            board.ClearPreview();
+            board.CancelDragIfActive();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) CancelInput();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) CancelInput();
+        }
 
         protected override void Build()
         {
@@ -42,7 +63,6 @@ namespace DressSort
             if (frameBg != null)
                 frameBg.enabled = false;
 
-            // Phase 0.6：保留全新 3D 糖果质感 HUD，但关卡棋盘采用清爽通透的 2.5D 精品店舞台 + 20k 面柔雾烘焙裙与道具！
             hud = GameHud.Assemble((RectTransform)transform, app.Database);
 
             if (hud == null)
@@ -51,7 +71,6 @@ namespace DressSort
                 return;
             }
 
-            hud.Set3DBoardChrome(false);
             Stretch(hud.transform as RectTransform);
             hud.transform.SetAsFirstSibling();
             if (hud.topBar != null)
@@ -60,27 +79,24 @@ namespace DressSort
                 hud.pauseLayer.SetParent(transform, false);
             if (app.Database != null)
             {
-                hud.laneSolved = app.Database.boardLaneSolved;
-                hud.checkSolved = app.Database.boardCheckSolved;
                 hud.sparkleSprite = app.Database.rewardSparkle;
                 hud.BindMechanics(app.Database);
             }
             hud.EnsureClear(app.Database);
             hud.EnsureStepsAd(app.Database);
-            hud.EnsureHook(app.Database);
             EnsureFailReady();
             Sfx.BindClick(hud.stepsAdButton, OnStepsAd);
             Sfx.BindSilent(hud.hookButton, OnHookClicked);
             hud.Wire(OnSwap, OnUndo, OnShuffle,
-                () => { CancelSwap(); CloseFail(); hud.ShowPause(true); },
+                () => { CancelInput(); CancelSwap(); CloseFail(); hud.ShowPause(true); },
                 () => hud.ShowPause(false),
                 OnRestart,
                 OnFailHome,
                 OnClearNow);
 
-            board = BoardView.Create(hud.boardRoot != null ? (Transform)hud.boardRoot : root,
-                new BoardView.Layout { overlap = 0.70f });
+            board = BoardView.Create(hud.boardRoot);
             board.AttachHud(hud);
+            board.AllowIdle = () => !InputBlocked && !app.RewardOverGame;
             fx = BoardFx.Create(hud.transform, app.Database);
             board.AttachFx(fx);
             board.OnColumnClicked = OnColumnClicked;
@@ -121,13 +137,14 @@ namespace DressSort
 
         public override void OnHide()
         {
+            CloseLesson();
             CloseFail();
             CancelSwap();
-            if (board != null)
-                board.CancelDragIfActive();
+            CancelInput();
         }
 
         public SortBoard Logic => logic;
+        internal RectTransform WinGiftSlot => logic != null && logic.IsWin() ? hud.holdSlot : null;
 
         public void DealWithSeed(int seed)
         {
@@ -146,8 +163,10 @@ namespace DressSort
         /// <summary>intro：新进一关才放难关开场，洗牌和重开只重新发牌。</summary>
         void Deal(int seed, bool intro = false)
         {
+            CloseLesson();
             finished = false;
             clearing = false;
+            queuedColumn = -1;
             dealSerial++;
             failShown = false;
             leaving = false;
@@ -173,36 +192,25 @@ namespace DressSort
             logic.SetTargets(level.targets);
             logic.Deal(level.scrambleMoves, seed, level.parcels, level.alarms);
 
-            if (hud != null)
-            {
-                hud.ApplyTheme(
-                    app.Database.BoardBgFor(level.index),
-                    app.Database.BoardHangerFor(level.index),
-                    app.Database.BoardRodFor(level.index),
-                    level.columns);
-                if (hud.backdrop != null)
-                    hud.backdrop.color = app.Database.BoardTintFor(level.index);
-            }
-
             board.Bind(logic, level.palette, level.mystery, app.Database.iconCheck);
             UpdateHud(false);
             if (hud != null)
                 hud.ShowToast(LevelCatalog.IntroFor(level), true);
 
-            bool hard = intro && LevelCatalog.IsHard(level) && fx != null && isActiveAndEnabled;
             if (!Application.isPlaying || !isActiveAndEnabled) return;
-            board.PlayDealIn(hard ? 1.35f : 0f);
-            if (hard)
-            {
-                Sfx.Play(SfxId.HardLevel);
-                WxBridge.Vibrate(WxBridge.Buzz.Heavy);
-                fx.StartCoroutine(fx.Splash("高能预警", "卡了就用道具"));
-            }
+            if (intro && LevelCatalog.IsHard(level)) Sfx.Play(SfxId.HardLevel);
+            board.PlayDealIn();
+            if (intro) ShowLesson();
         }
 
         void OnColumnClicked(int column)
         {
-            if (finished || board.Busy) return;
+            if (InputBlocked || logic == null) return;
+            if (board.Busy)
+            {
+                if (board.CanBufferTap && logic.CanPlay(column)) queuedColumn = column;
+                return;
+            }
             if (!logic.CanPlay(column))
             {
                 Sfx.Play(SfxId.Deny);
@@ -231,7 +239,12 @@ namespace DressSort
 
         IEnumerator PlayRoutine(int column)
         {
+            int serial = dealSerial;
+            queuedColumn = -1;
             yield return board.PlayColumn(column);
+            if (serial != dealSerial || clearing || leaving) yield break;
+            int next = queuedColumn;
+            queuedColumn = -1;
             UpdateHud();
             if (logic.LastUnlocked.Length > 0)
                 hud.ShowToast("钥匙打开了一把锁");
@@ -243,7 +256,9 @@ namespace DressSort
             else if (logic.LastOpened.Length > 0)
                 hud.ShowToast("防尘罩拉开了");
             else if (level != null && level.index == 1 && logic.Steps == 1)
-                hud.ShowToast("看！列底那件顶到手里啦，继续把同款叠满整列", true);
+                hud.ShowToast("把同款挂满一列，就能收进衣袋", true);
+            else if (level != null && level.index == 1 && logic.Steps == 2)
+                hud.ShowToast("");
             else if (logic.LastPlayKind == SortBoard.PlayKind.EjectToHand)
                 hud.ShowToast("已取出列底裙子，随时可点挂钩互换");
             else if (logic.LastPlayKind == SortBoard.PlayKind.FillAndReturnHook)
@@ -253,7 +268,7 @@ namespace DressSort
             {
                 finished = true;
                 hud.ShowToast("");
-                yield return board.Finale("整理完成！");
+                yield return PlayFinale();
                 Complete();
                 yield break;
             }
@@ -269,7 +284,10 @@ namespace DressSort
             {
                 finished = true;
                 PresentFail();
+                yield break;
             }
+            if (next >= 0 && !InputBlocked && !board.PickMode && logic.CanPlay(next))
+                OnColumnClicked(next);
         }
 
         void Update()
@@ -353,13 +371,17 @@ namespace DressSort
 
         void OnClearNow()
         {
+            CancelInput();
             if (!WxBridge.AllowGm || clearing || level == null || logic == null) return;
             clearing = true;
             finished = true;
             CloseFail();
             CancelSwap();
             if (hud != null)
+            {
+                hud.ShowPause(false);
                 hud.ShowToast("");
+            }
             StartCoroutine(ClearNowRoutine());
         }
 
@@ -368,9 +390,17 @@ namespace DressSort
             if (board != null)
             {
                 board.StopAllCoroutines();
-                yield return board.Finale("整理完成！");
+                yield return PlayFinale();
             }
             Complete();
+        }
+
+        IEnumerator PlayFinale()
+        {
+            // Material stages always open the reward page. Show the title only once.
+            bool onBoard = CraftCatalog.IsGiftLevel(level.index) && level.reward == null &&
+                (level.blueprint == null || app.Wardrobe.HasBlueprint(level.blueprint));
+            return board.Finale("整理完成！", onBoard);
         }
 
         void Complete()
@@ -379,6 +409,7 @@ namespace DressSort
             int stars = 1 + Mathf.Clamp(spare / Mathf.Max(1, level.moveLimit / 3), 0, 2);
             Analytics.LevelClear(stars);
             app.PendingLevel = level;
+            app.PendingStars = stars;
             // 图纸要进工坊，GM 也入库。关卡进度仍然不写。
             bool freshPrint = false;
             if (level.blueprint != null)
@@ -446,6 +477,7 @@ namespace DressSort
 
         void OnUndo()
         {
+            CancelInput();
             if (board.Busy) return;
             if (!logic.CanUndo)
             {
@@ -467,6 +499,7 @@ namespace DressSort
 
         void OnShuffle()
         {
+            CancelInput();
             if (board.Busy || !ToolsOpen) return;
             if (logic == null || !logic.CanShuffleUnsolved())
             {
@@ -513,12 +546,13 @@ namespace DressSort
 
         IEnumerator ShuffleWin()
         {
-            yield return board.Finale("整理完成！");
+            yield return PlayFinale();
             Complete();
         }
 
         void OnSwap()
         {
+            CancelInput();
             if (board.Busy || !ToolsOpen) return;
             if (board.PickMode)
             {
@@ -581,6 +615,7 @@ namespace DressSort
 
         void OnHookClicked()
         {
+            CancelInput();
             if (board == null || board.Busy || logic == null || clearing || finished || logic.IsWin() || logic.AlarmRang) return;
             CancelSwap();
             if (!logic.HookUnlocked)
@@ -644,13 +679,14 @@ namespace DressSort
             {
                 finished = true;
                 hud.ShowToast("");
-                yield return board.Finale("整理完成！");
+                yield return PlayFinale();
                 Complete();
             }
         }
 
         void OnStepsAd()
         {
+            CancelInput();
             if (toolAdBusy || logic == null || clearing || logic.IsWin()) return;
             bool isAlarm = logic.AlarmRang;
             if (isAlarm && alarmAdUsed) return;
@@ -784,13 +820,14 @@ namespace DressSort
             {
                 finished = true;
                 hud.ShowToast("");
-                yield return board.Finale("整理完成！");
+                yield return PlayFinale();
                 Complete();
             }
         }
 
         void OnRestart()
         {
+            CancelInput();
             if (board.Busy) return;
             hud.ShowPause(false);
             if (level != null && logic != null && !logic.IsWin())
@@ -816,6 +853,7 @@ namespace DressSort
                 hud.levelLabel.text = (app.GmPlay ? "GM 第 " : "第 ") + level.index + " 关";
             int left = Mathf.Max(0, logic.MoveLimit - logic.Steps);
             hud.SetSteps(left, animate && Application.isPlaying);
+            hud.SetProgress(logic.SolvedCount, logic.ColumnCount);
             hud.SetCounts(swapsLeft, shufflesLeft);
             hud.PaintHook(app.Database, logic.HookUnlocked, logic.Hook != SortBoard.Empty, logic.Held == SortBoard.Empty);
             bool offerSteps = !failOpen && stepsAdCount < MaxStepsAds && left > 0 && left <= 5
@@ -824,7 +862,7 @@ namespace DressSort
                 hud.SetStepsAdCaption("看广告 +" + NextStepsGrant + "步");
             hud.SetStepsAd(offerSteps);
             if (board != null)
-                board.ConfigureHints(PickGuideColumn(), level.index <= 3);
+                board.ConfigureHints(PickGuideColumn());
         }
 
         int PickGuideColumn()

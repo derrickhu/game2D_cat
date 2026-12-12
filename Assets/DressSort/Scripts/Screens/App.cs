@@ -47,6 +47,7 @@ namespace DressSort
 
         /// <summary>刚通关的那一关，Reward 页要用。</summary>
         public LevelDef PendingLevel { get; set; }
+        public int PendingStars { get; set; }
 
         public LevelDef CurrentLevel { get; set; }
 
@@ -78,6 +79,8 @@ namespace DressSort
         CameraDirector3D cameraDirector;
         HeroStageSingleton heroStage;
         Image pageCover;
+        CanvasGroup gameInput;
+        public bool RewardOverGame { get; private set; }
         bool firstShow = true;
 
         public Camera ActiveCamera => activeCamera != null ? activeCamera : Camera.main;
@@ -490,6 +493,7 @@ namespace DressSort
         {
             Add<HomePanel>(ScreenId.Home);
             Add<GamePanel>(ScreenId.Game);
+            gameInput = panels[ScreenId.Game].gameObject.AddComponent<CanvasGroup>();
             Add<RewardPanel>(ScreenId.Reward);
             Add<DressUpPanel>(ScreenId.DressUp);
             Add<PackPanel>(ScreenId.Pack);
@@ -573,8 +577,36 @@ namespace DressSort
             frame.gameObject.SetActive(false);
         }
 
+        void DismissReward()
+        {
+            if (!RewardOverGame) return;
+            var reward = panels[ScreenId.Reward];
+            reward.OnHide();
+            reward.gameObject.SetActive(false);
+            RewardOverGame = false;
+            gameInput.interactable = gameInput.blocksRaycasts = true;
+        }
+
         public void Show(ScreenId id)
         {
+            // 通关时保留棋盘、相机和音乐。只有离开关卡才走整页切换。
+            if (current == ScreenId.Game && id == ScreenId.Reward)
+            {
+                if (RewardOverGame) return;
+                RewardOverGame = true;
+                gameInput.interactable = gameInput.blocksRaycasts = false;
+                var reward = panels[id];
+                reward.gameObject.SetActive(true);
+                reward.OnShow();
+                return;
+            }
+            if (RewardOverGame && id == ScreenId.Game)
+            {
+                DismissReward();
+                panels[ScreenId.Game].OnShow();
+                return;
+            }
+
             // 首页 ↔ 换装间共享同一座 3D 精品屋平滑推镜（0.35s Cubic Ease-Out），绝不闪黄幕/黑屏！
             bool smoothBoutiqueSwap = (current == ScreenId.Home && id == ScreenId.DressUp)
                 || (current == ScreenId.DressUp && id == ScreenId.Home);
@@ -602,6 +634,7 @@ namespace DressSort
 
         void ApplyShow(ScreenId id)
         {
+            DismissReward();
             // 领奖页还算这一局。GM 开盒预览时不能在这里把标记清掉，否则收下就变正常关。
             if (id != ScreenId.Game && id != ScreenId.Reward)
                 GmPlay = false;

@@ -78,11 +78,11 @@ namespace DressSort
             P(8, 8, 56, 74, parcels: 8, covers: new[] { 0, 0, 1, 0, 0, 2, 0, 0 }, alarms: 1),
         };
 
-        /// <summary>棋盘用的裙子，顺序固定，关卡按关号错开取连续几款。</summary>
+        /// <summary>棋盘展示款独立于衣柜解锁。首关取前三款，后续按实图主色和廓形选款。</summary>
         static readonly string[] DressOrder =
         {
-            "teal_sailor", "black_ribbon", "pink_gingham", "lemon_print",
-            "orange_slice", "ivory_lace", "strawberry", "grape_school",
+            "cherry_red", "teal_sailor", "honey_bow", "grape_school",
+            "black_ribbon", "sky_dot", "strawberry", "matcha_pinafore",
         };
 
         public static void CopyBoardDressIds(List<string> dst)
@@ -141,11 +141,10 @@ namespace DressSort
         static List<ItemDef> BuildPalette(GameDatabase db, int index, int columns, WardrobeService wardrobe)
         {
             var result = new List<ItemDef>(columns);
-            if (index <= 10)
+            if (index <= 2)
             {
-                int start = (index * 3) % DressOrder.Length;
                 for (int i = 0; i < columns; i++)
-                    result.Add(db.Find(DressOrder[(start + i) % DressOrder.Length]));
+                    result.Add(db.Find(DressOrder[i]));
                 return result;
             }
 
@@ -157,7 +156,8 @@ namespace DressSort
                 if (baseDress != null && seen.Add(baseDress.id))
                     pool.Add(baseDress);
             }
-            for (int i = 0; i < db.items.Count; i++)
+            int extraCount = index > 10 ? db.items.Count : 0;
+            for (int i = 0; i < extraCount; i++)
             {
                 ItemDef candidate = db.items[i];
                 if (candidate == null || candidate.slot != ItemSlot.Dress || !candidate.boardEligible) continue;
@@ -165,14 +165,6 @@ namespace DressSort
                 if (wardrobe != null && !wardrobe.IsUnlocked(candidate)) continue;
                 if (seen.Add(candidate.id))
                     pool.Add(candidate);
-            }
-
-            if (pool.Count <= DressOrder.Length)
-            {
-                int start = (index * 3) % DressOrder.Length;
-                for (int i = 0; i < columns; i++)
-                    result.Add(db.Find(DressOrder[(start + i) % DressOrder.Length]));
-                return result;
             }
 
             var rng = new System.Random(index * 131071 + pool.Count * 37);
@@ -183,7 +175,7 @@ namespace DressSort
             var sils = new string[pool.Count];
             for (int i = 0; i < pool.Count; i++)
             {
-                labs[i] = RgbToLab(pool[i].accent);
+                labs[i] = RgbToLab(BoardFabric.ColorOf(pool[i]));
                 sils[i] = WardrobeStyleCatalog.SilhouetteKeyOf(pool[i]);
             }
 
@@ -204,7 +196,9 @@ namespace DressSort
                 }
             }
             if (seedIdx < 0)
-                seedIdx = DressOrder.Length + (index % (pool.Count - DressOrder.Length));
+                seedIdx = pool.Count > DressOrder.Length
+                    ? DressOrder.Length + index % (pool.Count - DressOrder.Length)
+                    : (index * 3) % pool.Count;
 
             var pickedIndices = new List<int>(columns) { seedIdx };
             result.Add(pool[seedIdx]);
@@ -284,26 +278,28 @@ namespace DressSort
             return t > 0.008856f ? Mathf.Pow(t, 1f / 3f) : (7.787f * t + 16f / 116f);
         }
 
-        /// <summary>机制第一次出现的那关给一句说明，其余关卡给通用提示。</summary>
+        /// <summary>首次出现的机制。数值用于已读存档。</summary>
+        public enum Lesson { None = 0, Parcel = 1, Cover = 2, Target = 3, Lock = 4, Alarm = 5 }
+
+        public static Lesson FirstLesson(int index)
+        {
+            if (index == FirstWith(p => p.parcels > 0)) return Lesson.Parcel;
+            if (index == FirstWith(p => Any(p.covers))) return Lesson.Cover;
+            if (index == FirstWith(p => Any(p.targets))) return Lesson.Target;
+            if (index == FirstWith(p => Any(p.locks))) return Lesson.Lock;
+            if (index == FirstWith(p => p.alarms > 0)) return Lesson.Alarm;
+            return Lesson.None;
+        }
+
         public static string IntroFor(LevelDef def)
         {
             if (def == null) return "";
             int i = def.index;
             if (i == 1)
-                return "点高亮列：手里裙子插到最上，列底那件顶到手里";
-            if (i == FirstWith(p => p.alarms > 0))
-                return "新机制：挂闹钟的裙子，数字归零前要把它顶出来";
-            if (i == FirstWith(p => Any(p.locks)))
-                return "新机制：锁住的列先别急，顶出带钥匙的那件就能打开";
-            if (i == FirstWith(p => Any(p.targets)))
-                return "新机制：把气泡同款叠满这一列过关，中途可借放其它裙子";
-            if (i == FirstWith(p => Any(p.covers)))
-                return "新机制：防尘罩里的列，叠好上面数字那么多列就会拉开";
-            if (i == FirstWith(p => p.parcels > 0))
-                return "新机制：包裹落到最下面才会拆开";
+                return "点高亮列，从上挂入，最下面一件回手";
             if (IsHard(def))
                 return "难关来了，善用临时挂钩和道具";
-            return "点一列，手里这件插到最上，列底那件顶出来";
+            return "";
         }
 
         public static bool IsHard(LevelDef def)

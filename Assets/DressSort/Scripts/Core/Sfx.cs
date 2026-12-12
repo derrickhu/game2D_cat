@@ -47,6 +47,12 @@ namespace DressSort
         CarDepart,
         CarArrive,
         StageReward,
+        HangerClip,
+        HandCatch,
+        Fold1,
+        Fold2,
+        Fold3,
+        Fold4,
     }
 
     public enum BgmId
@@ -77,6 +83,7 @@ namespace DressSort
             "dress_whoosh", "dress_land", "dress_drop", "column_clear_2", "column_clear_3", "column_clear_4",
             "level_finale", "confetti_pop", "deal_in", "steps_warn", "hard_level",
             "pack_gate", "pack_hop", "pack_seat", "car_depart", "car_arrive", "pack_reward",
+            "wardrobe_clip", "wardrobe_catch", "wardrobe_fold1", "wardrobe_fold2", "wardrobe_fold3", "wardrobe_fold4",
         };
 
         static AudioSource oneShot;

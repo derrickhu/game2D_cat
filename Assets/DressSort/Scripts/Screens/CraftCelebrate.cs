@@ -10,7 +10,7 @@ namespace DressSort
     /// </summary>
     public class CraftCelebrate : MonoBehaviour
     {
-        const int Stitches = 16;
+
         const int Beads = 22;
 
         static readonly Color Cocoa = new Color(0.42f, 0.24f, 0.2f, 1f);
@@ -26,13 +26,6 @@ namespace DressSort
             new Color(1f, 0.97f, 0.9f),
         };
 
-        struct Stitch
-        {
-            public RectTransform rect;
-            public float angle;
-            public float spin;
-        }
-
         struct Bead
         {
             public RectTransform rect;
@@ -43,7 +36,7 @@ namespace DressSort
 
         RectTransform hoop;
         RectTransform picture;
-        RectTransform orbit;
+        readonly List<RectTransform> ingredients = new List<RectTransform>();
         CanvasGroup caption;
         CanvasGroup nameGroup;
         RectTransform wearRect;
@@ -52,7 +45,7 @@ namespace DressSort
         Button keepButton;
         Image dim;
         Image shock;
-        readonly Stitch[] stitches = new Stitch[Stitches];
+
         readonly List<Bead> beads = new List<Bead>();
         float age;
         bool popped;
@@ -90,14 +83,14 @@ namespace DressSort
             shadeRect.offsetMin = Vector2.zero;
             shadeRect.offsetMax = Vector2.zero;
             shade.type = Image.Type.Sliced;
-            shade.color = new Color(0.34f, 0.18f, 0.2f, 0f);
+            shade.color = new Color(.08f,.07f,.22f, 0f);
             shade.raycastTarget = true;
             dim = shade;
 
             RectTransform stage = UiKit.Rect(transform, "Stage", new Vector2(0.5f, 0.58f), Vector2.zero, Vector2.zero);
 
             hoop = UiKit.Rect(stage, "Hoop", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            Sprite frameSprite = HoopSprite();
+            Sprite frameSprite = Ui3DKits.GetSprite("loom_hoop") ?? HoopSprite();
             if (frameSprite != null)
             {
                 float frameW = 720f;
@@ -126,16 +119,17 @@ namespace DressSort
             picture.localScale = Vector3.zero;
             hoop.localScale = Vector3.zero;
 
-            orbit = UiKit.Rect(hoop, "Orbit", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            for (int i = 0; i < Stitches; i++)
-            {
-                float ang = i * Mathf.PI * 2f / Stitches;
-                Color ink = BeadsColors[i % BeadsColors.Length];
-                Image dot = UiKit.Icon(orbit, "Stitch", UiKit.Circle, new Vector2(0.5f, 0.5f),
-                    Vector2.zero, Vector2.one * (i % 2 == 0 ? 28f : 18f));
-                dot.color = ink;
-                stitches[i] = new Stitch { rect = dot.rectTransform, angle = ang, spin = i % 2 == 0 ? 140f : -90f };
-            }
+            int[] recipe = CraftCatalog.RecipeOf(item.id);
+            if (recipe != null)
+                for (int m = 0; m < recipe.Length; m++)
+                {
+                    if (recipe[m] <= 0) continue;
+                    var mat = UiKit.Icon(stage, "Ingredient", CraftView.MatIcon(db, m),
+                        new Vector2(.5f,.5f), Vector2.zero, Vector2.one * 148);
+                    mat.raycastTarget = false;
+                    mat.rectTransform.localScale = Vector3.zero;
+                    ingredients.Add(mat.rectTransform);
+                }
 
             var words = new GameObject("Words", typeof(RectTransform), typeof(CanvasGroup));
             words.transform.SetParent(stage, false);
@@ -154,14 +148,14 @@ namespace DressSort
                 new Vector2(0f, 418f), new Vector2(640f, 48f), Ui3DKits.T2, Ui3DKits.Gold,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
 
-            Text name = Ui3DKits.MakeText(stage, "Name", item.displayName, new Vector2(0.5f, 0.5f),
+            Text name = Ui3DKits.MakeText(stage, "Name", "已放入衣柜", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -438f), new Vector2(760f, 64f), 44, Color.white,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
             Ui3DKits.AddSoftShadow(name, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
             nameGroup = name.gameObject.AddComponent<CanvasGroup>();
             nameGroup.alpha = 0f;
 
-            wearButton = Ui3DKits.MakeJellyButton(stage, "WearButton", Ui3DKits.Keys.BtnMint, "现在换上",
+            wearButton = Ui3DKits.MakeJellyButton(stage, "WearButton", "lobby_lime", "现在换上",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -552f), new Vector2(520f, 104f),
                 Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f,
                 onClick: () => onWear?.Invoke());
@@ -171,7 +165,7 @@ namespace DressSort
             wearButton.interactable = false;
             KeepColor(wearButton);
 
-            keepButton = Ui3DKits.MakeJellyButton(stage, "KeepButton", Ui3DKits.Keys.BtnCocoa, "先放衣柜",
+            keepButton = Ui3DKits.MakeJellyButton(stage, "KeepButton", "lobby_blue", "先放衣柜",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -672f), new Vector2(400f, 86f),
                 Ui3DKits.T2, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.93f,
                 onClick: () => onKeep?.Invoke());
@@ -192,12 +186,12 @@ namespace DressSort
             age += dt;
 
             float shade = Smooth(age / 0.22f);
-            dim.color = new Color(0.34f, 0.18f, 0.2f, shade * 0.58f);
+            dim.color = new Color(.08f,.07f,.22f, shade * .82f);
 
             float hoopK = OutBack(Mathf.Clamp01(age / 0.46f));
             hoop.localScale = Vector3.one * hoopK;
 
-            float picK = OutBack(Mathf.Clamp01((age - 0.1f) / 0.4f));
+            float picK = OutBack(Mathf.Clamp01((age - 0.39f) / 0.36f));
             picture.localScale = Vector3.one * picK;
             float breathe = age > 0.7f ? 1f + Mathf.Sin(age * 2.4f) * 0.028f : 1f;
             picture.localScale *= breathe;
@@ -207,31 +201,35 @@ namespace DressSort
             shock.color = new Color(1f, 0.98f, 0.93f, (1f - wave) * 0.85f);
             shock.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.35f, 1.35f, wave);
 
-            float radius = Mathf.Lerp(30f, 338f, OutBack(Mathf.Clamp01(age / 0.5f)));
-            orbit.localRotation = Quaternion.Euler(0f, 0f, age * 16f);
-            for (int i = 0; i < stitches.Length; i++)
+            if (ingredients.Count > 0)
             {
-                float ang = stitches[i].angle;
-                stitches[i].rect.anchoredPosition = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * radius;
-                stitches[i].rect.localRotation = Quaternion.Euler(0f, 0f, age * stitches[i].spin);
+                for (int i = 0; i < ingredients.Count; i++)
+                {
+                    float t = Mathf.Clamp01((age - .018f * i) / .44f);
+                    float angle = i * Mathf.PI * 2f / ingredients.Count + t * .65f;
+                    var mat = ingredients[i];
+                    mat.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (350 * (1 - t*t));
+                    mat.localScale = Vector3.one * Smooth(Mathf.Clamp01(t * 6)) * (1 - Smooth(Mathf.Clamp01((t - .62f) / .38f)));
+                }
             }
 
+            if (age >= .6f) ingredients.Clear();
             if (caption != null)
                 caption.alpha = Smooth(Mathf.Clamp01((age - 0.18f) / 0.28f));
             if (nameGroup != null)
                 nameGroup.alpha = Smooth(Mathf.Clamp01((age - 0.28f) / 0.28f));
 
-            float wearK = OutBack(Mathf.Clamp01((age - 0.42f) / 0.34f));
-            float keepK = OutBack(Mathf.Clamp01((age - 0.52f) / 0.34f));
+            float wearK = OutBack(Mathf.Clamp01((age - 0.6f) / 0.34f));
+            float keepK = OutBack(Mathf.Clamp01((age - 0.67f) / 0.34f));
             wearRect.localScale = Vector3.one * wearK;
             keepRect.localScale = Vector3.one * keepK;
-            if (age > 0.72f)
+            if (age > 0.95f)
             {
                 wearButton.interactable = true;
                 keepButton.interactable = true;
             }
 
-            if (!popped && age >= 0.16f)
+            if (!popped && age >= 0.48f)
             {
                 popped = true;
                 Sfx.Play(SfxId.Confetti);

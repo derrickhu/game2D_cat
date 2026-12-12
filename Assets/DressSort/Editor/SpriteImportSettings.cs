@@ -119,6 +119,26 @@ namespace DressSort.EditorTools
         static void ApplyUi3DDefaultSliceBorder(TextureImporter importer, string path)
         {
             string file = Path.GetFileNameWithoutExtension(path);
+            if (file == "lobby_panel" || file == "lobby_slot")
+            {
+                importer.spriteBorder = new Vector4(52, 52, 52, 52);
+                return;
+            }
+            if (file == "atelier_cover")
+            {
+                importer.spriteBorder = new Vector4(0, 30, 0, 112);
+                return;
+            }
+            if (file == "stage_key")
+            {
+                importer.spriteBorder = new Vector4(92f, 118f, 92f, 88f);
+                return;
+            }
+            if (file == "stage_inset")
+            {
+                importer.spriteBorder = new Vector4(80f, 80f, 80f, 80f);
+                return;
+            }
             if (file.StartsWith("btn_", StringComparison.Ordinal))
             {
                 // 448x192 3D candy jelly pills (exact borders synced with ui-3d-artist #24)

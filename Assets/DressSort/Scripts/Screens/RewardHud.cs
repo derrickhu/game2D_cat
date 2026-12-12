@@ -4,297 +4,123 @@ using UnityEngine.UI;
 
 namespace DressSort
 {
-    /// <summary>
-    /// 过关领奖页 3D 休闲风 HUD：
-    /// 顶部暖金 3D 丝带标题 + 中央 3D 胜利礼盒与金芒舞台 + 底部三层高光泽 3D 果冻行动按钮（严格适配 720×1280 与 1170×2532 安全区）。
-    /// 保留所有公共字段与方法签名以 100% 兼容 RewardPanel / RewardPrefabBuilder / DressSortVerify。
-    /// </summary>
+    /// <summary>共享一个安全区坐标系，礼物与奖励占据同一展示位。</summary>
     public class RewardHud : MonoBehaviour
     {
-        public const float PodiumY = 0.355f;
-        public const float GiftW = 356f;
-        public const float DressSize = 340f;
-
-        public Image backdrop;
-        public RectTransform stage;
-        public RectTransform gift;
-        public Image closed;
-        public Image boxBase;
-        public Image lid;
-        public Image rays;
-        public Image dress;
-        public Image blueprintIcon;
-        public RectTransform plate;
-        public Text nameLabel;
-        public Text hintLabel;
-        public Button takeButton;
-        public Text takeLabel;
-        public Button continueButton;
-        public Text continueLabel;
-        public RectTransform fxLayer;
-        public Image popperLeft;
-        public Image popperRight;
-        public Button tapButton;
-
-        RectTransform ribbonRoot;
+        public RectTransform stage, gift, plate, fxLayer, ribbonRoot, content;
+        public Image closed, rays;
+        Image backdrop;
+        readonly Image[] medals = new Image[3];
+        public Text nameLabel, hintLabel, takeLabel, continueLabel;
+        public Button takeButton, continueButton, tapButton;
+        static readonly Vector2 Center = new Vector2(.5f, .5f);
 
         public static RewardHud Assemble(RectTransform parent, GameDatabase db)
         {
-            var go = new GameObject("RewardScreen", typeof(RectTransform), typeof(RewardHud));
-            go.transform.SetParent(parent, false);
-            Stretch((RectTransform)go.transform);
-            var hud = go.GetComponent<RewardHud>();
+            var hud = UiKit.Stretch(parent, "RewardScreen").gameObject.AddComponent<RewardHud>();
             hud.BuildChildren(db);
             return hud;
         }
 
         void BuildChildren(GameDatabase db)
         {
-            // 1. 暖绒庆典幕布底图（低饱和暖桃玫瑰柔光，衬托前景 3D 金色礼盒与奖品）
-            backdrop = UiKit.Icon(transform, "Backdrop", db != null ? db.rewardBg : null,
-                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 1920f));
-            Stretch(backdrop.rectTransform);
-            backdrop.preserveAspect = false;
-            backdrop.color = db != null && db.rewardBg != null
-                ? new Color(1f, 0.96f, 0.94f, 1f)
-                : new Color32(0x3B, 0x1E, 0x29, 0xFF);
+            backdrop = UiKit.Backdrop(transform, Ui3DKits.GetSprite("soft_theatre"));
             backdrop.raycastTarget = true;
-
-            // 暖奶油顶部微光晕，增强 3D 展示台氛围层次
-            Image veil = UiKit.Icon(transform, "WarmGlow", Ui3DKits.FallbackCircle,
-                new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(960f, 960f));
-            veil.color = new Color(1f, 0.92f, 0.78f, 0.18f);
-            veil.raycastTarget = false;
-
-            // 2. 顶部高光泽 3D 金丝带标题（居中避让微信右上胶囊）
-            ribbonRoot = UiKit.Rect(transform, "Ribbon", new Vector2(0.5f, 1f),
-                new Vector2(0f, -(ScreenFit.TopPad + 116f)), new Vector2(680f, 128f));
-
-            Image tailL = UiKit.Icon(ribbonRoot, "TailL", Ui3DKits.FallbackPill,
-                new Vector2(0.5f, 0.5f), new Vector2(-286f, -14f), new Vector2(120f, 64f));
-            tailL.color = new Color32(0xD6, 0x7E, 0x12, 0xFF);
-            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-            tailL.raycastTarget = false;
-
-            Image tailR = UiKit.Icon(ribbonRoot, "TailR", Ui3DKits.FallbackPill,
-                new Vector2(0.5f, 0.5f), new Vector2(286f, -14f), new Vector2(120f, 64f));
-            tailR.color = tailL.color;
-            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-            tailR.raycastTarget = false;
-
-            RectTransform ribFace = UiKit.Rect(ribbonRoot, "Face", new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(580f, 118f));
-            Image ribImg = ribFace.gameObject.AddComponent<Image>();
-            ribImg.raycastTarget = false;
-            Ui3DKits.ApplySprite(ribImg, Ui3DKits.Keys.BtnGold, new Vector2(580f, 118f),
-                db != null ? db.rewardRibbon : null, preserveAspect: false);
-            Ui3DKits.AddSoftShadow(ribImg, new Vector2(0f, -8f));
-
-            // 两侧 3D 耀金小星徽点缀
-            Sprite starSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoStar, false);
-            if (starSp != null)
-            {
-                Image starL = UiKit.Icon(ribFace, "StarL", starSp, new Vector2(0f, 0.5f),
-                    new Vector2(54f, 6f), new Vector2(58f, 58f));
-                starL.preserveAspect = true;
-                starL.raycastTarget = false;
-                starL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 14f);
-
-                Image starR = UiKit.Icon(ribFace, "StarR", starSp, new Vector2(1f, 0.5f),
-                    new Vector2(-54f, 6f), new Vector2(58f, 58f));
-                starR.preserveAspect = true;
-                starR.raycastTarget = false;
-                starR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -14f);
-            }
-
-            Text title = Ui3DKits.MakeText(ribFace, "Title", "整理完成", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 6f), new Vector2(440f, 88f), 50, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-            Ui3DKits.AddSoftShadow(title, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
-
-            // 3. 中央 3D 礼盒与旋转金芒展示台
-            stage = UiKit.Rect(transform, "Stage", new Vector2(0.5f, PodiumY), Vector2.zero, Vector2.zero);
-            rays = UiKit.Icon(stage, "Rays", db != null ? db.rewardRays : null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 290f), new Vector2(940f, 940f));
-            rays.raycastTarget = false;
-
-            gift = UiKit.Rect(stage, "Gift", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            Sprite closedFallback = db != null ? db.rewardGiftClosed : null;
-            float k = closedFallback != null ? GiftW / closedFallback.rect.width : 1f;
-            Vector2 closedSize = new Vector2(GiftW, GiftW);
-            Vector2 baseSize = SizeOf(db != null ? db.rewardGiftBase : null, k, new Vector2(GiftW, GiftW * 0.72f));
-            Vector2 lidSize = SizeOf(db != null ? db.rewardGiftLid : null, k, new Vector2(GiftW, GiftW * 0.54f));
-
-            // 礼盒底座与投影
-            Image groundShadow = UiKit.Icon(gift, "GroundShadow", Ui3DKits.FallbackCircle,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(GiftW * 0.96f, 52f));
-            groundShadow.color = new Color(0.18f, 0.07f, 0.11f, 0.36f);
-            groundShadow.raycastTarget = false;
-
-            boxBase = UiKit.Icon(gift, "Base", db != null ? db.rewardGiftBase : null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, baseSize.y * 0.5f), baseSize);
-            boxBase.raycastTarget = false;
-
-            dress = UiKit.Icon(gift, "Dress", null, new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(DressSize, DressSize));
-            dress.raycastTarget = false;
-
-            blueprintIcon = UiKit.Icon(dress.transform, "BlueprintIcon", null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 6f), new Vector2(170f, 170f));
-            blueprintIcon.raycastTarget = false;
-
-            // 优先使用 Blender 棚拍 2.5D 3D 质感丝绒金冠胜利礼盒（Resources/Dress3D/Board25D/prop_victory_box.png）
-            closed = UiKit.Icon(gift, "Closed", closedFallback, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, closedSize.y * 0.48f), closedSize);
-            closed.preserveAspect = true;
-            closed.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(closed, new Vector2(0f, -8f), Ui3DKits.CocoaShadow);
-            ArtPackLoader.BindPropUiSprite(closed, "prop_victory_box", closedFallback);
-
-            lid = UiKit.Icon(gift, "Lid", db != null ? db.rewardGiftLid : null, new Vector2(0.5f, 0.5f),
-                Vector2.zero, lidSize);
-            lid.raycastTarget = false;
-
-            tapButton = UiKit.HitArea(stage, "Tap", new Vector2(0.5f, 0.5f), new Vector2(0f, 290f),
-                new Vector2(760f, 820f), () => { });
-
-            // 4. 奖励名字与提示铭牌（悬于丝带与展品之间，零遮挡 + 暖可可强描边）
-            Image plateImage = UiKit.Slice(transform, "Plate", Ui3DKits.FallbackPill,
-                new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(880f, 118f),
-                new Color(0.24f, 0.11f, 0.16f, 0.36f));
-            plateImage.raycastTarget = false;
-            plate = plateImage.rectTransform;
-
-            nameLabel = Ui3DKits.MakeText(plate, "Name", "", new Vector2(0.5f, 0.5f), new Vector2(0f, 24f),
-                new Vector2(836f, 62f), 46, Color.white, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-            hintLabel = Ui3DKits.MakeText(plate, "Hint", "", new Vector2(0.5f, 0.5f), new Vector2(0f, -28f),
-                new Vector2(836f, 42f), 28, Ui3DKits.CreamLight, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-            StyleCaption();
-
-            // 5. 底部黄金拇指区高光泽 3D 果冻按钮（自动抬高避让 Home Indicator）
-            takeButton = MakeJellyAction("TakeButton", Ui3DKits.Keys.BtnRose, "收下并试穿",
-                out takeLabel, breathing: true);
-            continueButton = MakeJellyAction("ContinueButton", Ui3DKits.Keys.BtnMint, "继续下一关",
-                out continueLabel, breathing: false);
-
-            // 6. 礼花与彩带层
             fxLayer = UiKit.Stretch(transform, "Confetti");
-            popperLeft = UiKit.Icon(transform, "PopperL", db != null ? db.rewardPopper : null,
-                new Vector2(0f, 0.29f), new Vector2(126f, 0f), new Vector2(198f, 200f));
-            popperLeft.raycastTarget = false;
-            popperRight = UiKit.Icon(transform, "PopperR", db != null ? db.rewardPopper : null,
-                new Vector2(1f, 0.29f), new Vector2(-126f, 0f), new Vector2(198f, 200f));
-            popperRight.raycastTarget = false;
-            popperRight.transform.SetAsLastSibling();
-            popperLeft.transform.SetAsLastSibling();
+            content = UiKit.Rect(transform, "Content", Center, Vector2.zero, new Vector2(1080, 1720));
+            stage = UiKit.Rect(content, "Stage", Center, Vector2.zero, Vector2.zero);
+            rays = UiKit.Icon(stage, "Rays", Ui3DKits.GetSprite("soft_rays"),
+                Center, Vector2.zero, Vector2.one * 1220);
+            gift = UiKit.Rect(stage, "Gift", Center, Vector2.zero, Vector2.zero);
+            closed = UiKit.Icon(gift, "Closed", Ui3DKits.GetSprite("atelier_gift"), Center, Vector2.zero, Vector2.one * 420);
+            Ui3DKits.AddSoftShadow(closed, Vector2.down * 12, new Color32(24, 14, 49, 120));
+            tapButton = UiKit.HitArea(stage, "Tap", Center, Vector2.zero, new Vector2(964, 760), () => { });
 
-            ApplyChrome(db);
+            for (int i = 0; i < medals.Length; i++)
+            {
+                medals[i] = UiKit.Icon(content, "Star" + i, Ui3DKits.GetSprite("soft_star_icon"),
+                    Center, Vector2.zero, Vector2.one);
+                medals[i].gameObject.SetActive(false);
+            }
+            ribbonRoot = UiKit.Icon(content, "Ribbon", Ui3DKits.GetSprite("soft_ribbon"),
+                Center, Vector2.zero, new Vector2(834, 262)).rectTransform;
+
+            plate = UiKit.Rect(content, "Plate", Center, Vector2.zero, new Vector2(960, 154));
+            nameLabel = Line("Name", 29, 62, Color.white);
+            hintLabel = Line("Hint", -42, 36, new Color32(227, 222, 255, 255));
+            takeButton = Action("TakeButton", "soft_bar_blue", "收下并试穿", out takeLabel);
+            continueButton = Action("ContinueButton", "soft_bar_lime", "继续下一关", out continueLabel);
+            ApplyChrome(false);
         }
 
-        /// <summary>按当前屏幕分辨率刷新安全区顶/底定位与 3D 按钮样式。</summary>
-        public void ApplyChrome(GameDatabase db)
+        Text Line(string key, float y, int size, Color color)
         {
-            if (ribbonRoot != null)
-                ribbonRoot.anchoredPosition = new Vector2(0f, -(ScreenFit.TopPad + 116f));
-
-            StyleCaption();
-
-            float bottomBase = Mathf.Max(26f, ScreenFit.BottomPad) + 64f;
-            PlaceBottomButton(continueButton, bottomBase, 560f, 100f);
-            PlaceBottomButton(takeButton, bottomBase + 116f, 560f, 104f);
+            var label = Ui3DKits.MakeText(plate, key, "", Center, Vector2.up * y,
+                new Vector2(940, size * 1.42f), size, color);
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 26;
+            label.resizeTextMaxSize = size;
+            Ui3DKits.AddSoftShadow(label, Vector2.down * 5, new Color32(22, 14, 43, 220));
+            return label;
         }
 
-        /// <summary>供 RewardPanel 定位可选的「看视频 材料翻倍」3D 翡翠按钮（永远在 takeButton 上方，零叠压）。</summary>
-        public float DoubleButtonBottomY => Mathf.Max(26f, ScreenFit.BottomPad) + 64f + 232f;
+        Button Action(string name, string key, string caption, out Text text)
+        {
+            var button = Ui3DKits.MakeJellyButton(content, name, key, caption, Center,
+                Vector2.zero, new Vector2(616, 151), 54, Color.white,
+                outlineText: false, pressedScale: .91f);
+            text = button.GetComponentInChildren<Text>();
+            Ui3DKits.AddSoftShadow(text, Vector2.down * 5, new Color32(24, 30, 62, 140));
+            return button;
+        }
+
+        public void ShowStars(int earned, float time)
+        {
+            for (int i = 0; i < medals.Length; i++)
+            {
+                var star = medals[i];
+                star.gameObject.SetActive(i < earned);
+                if (i >= earned) continue;
+                float x = i - (earned - 1) * .5f;
+                star.rectTransform.sizeDelta = Vector2.one * (178 - Mathf.Abs(x) * 34);
+                star.rectTransform.localRotation = Quaternion.Euler(0, 0, -x * 16);
+                float k = Ease.OutBack(Mathf.Clamp01((time - .13f - i * .081f) / .26f), 1.6f);
+                star.rectTransform.localScale = Vector3.one * k;
+                star.rectTransform.anchoredPosition = ribbonRoot.anchoredPosition +
+                    new Vector2(x * 158, (158 - Mathf.Abs(x) * 40) * k);
+            }
+        }
+
+        public void SetBackdrop(bool overGame, float amount = 1f)
+        {
+            backdrop.color = overGame ? new Color(.50f, .54f, .77f, .84f * amount) : Color.white;
+        }
+
+        public void ApplyChrome(bool withDouble)
+        {
+            float safe = ScreenFit.CanvasH - ScreenFit.TopPad - ScreenFit.BottomPad;
+            content.anchoredPosition = Vector2.up * ((ScreenFit.BottomPad - ScreenFit.TopPad) * .5f);
+            content.localScale = Vector3.one * Mathf.Min(1, safe / 1720f, ScreenFit.CanvasW / 1080f);
+            float air = Mathf.Clamp((safe - 1720f) * .16f, 0, 90);
+            ribbonRoot.anchoredPosition = Vector2.up * ((withDouble ? 588 : 535) + air);
+            stage.anchoredPosition = Vector2.up * ((withDouble ? 193 : 125) + air * .4f);
+            plate.anchoredPosition = Vector2.down * ((withDouble ? 102 : 202) + air * .3f);
+            DoubleButtonY = -293 - air;
+            ((RectTransform)takeButton.transform).anchoredPosition = Vector2.down * ((withDouble ? 457 : 416) + air);
+            var next = (RectTransform)continueButton.transform;
+            next.sizeDelta = new Vector2(650, 167);
+            next.anchoredPosition = Vector2.down * ((withDouble ? 636 : 598) + air);
+        }
+
+        public float DoubleButtonY { get; private set; }
 
         public void Wire(UnityAction onTap, UnityAction onTake, UnityAction onContinue)
         {
             Sfx.BindSilent(tapButton, onTap);
             Sfx.BindSilent(takeButton, onTake);
             Sfx.BindSilent(continueButton, onContinue);
-        }
-
-        void StyleCaption()
-        {
-            if (plate != null)
-            {
-                float topY = -(ScreenFit.TopPad + 252f);
-                plate.anchorMin = new Vector2(0.5f, 1f);
-                plate.anchorMax = new Vector2(0.5f, 1f);
-                plate.anchoredPosition = new Vector2(0f, topY);
-                plate.sizeDelta = new Vector2(880f, 118f);
-            }
-            if (hintLabel != null && plate != null && hintLabel.transform.parent != plate)
-                hintLabel.transform.SetParent(plate, false);
-
-            StyleLine(nameLabel, Color.white, 46, 30, new Vector2(0f, 24f), new Vector2(836f, 62f), 2.5f);
-            StyleLine(hintLabel, Ui3DKits.CreamLight, 28, Ui3DKits.MinFontSize, new Vector2(0f, -28f), new Vector2(836f, 42f), 2f);
-        }
-
-        static void StyleLine(Text label, Color color, int size, int min, Vector2 offset, Vector2 box, float rim)
-        {
-            if (label == null) return;
-            label.color = color;
-            label.fontSize = size;
-            label.fontStyle = FontStyle.Normal;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-            label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            label.rectTransform.anchoredPosition = offset;
-            label.rectTransform.sizeDelta = box;
-            FitText(label, Mathf.Max(Ui3DKits.MinFontSize, min), size);
-            Outline outline = label.GetComponent<Outline>() ?? label.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ui3DKits.CocoaOutline;
-            outline.effectDistance = new Vector2(rim, -rim);
-        }
-
-        static void PlaceBottomButton(Button button, float bottomY, float width, float height)
-        {
-            if (button == null) return;
-            var rect = (RectTransform)button.transform;
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, bottomY);
-            rect.sizeDelta = new Vector2(width, height);
-        }
-
-        Button MakeJellyAction(string name, string spriteKey, string caption, out Text label, bool breathing)
-        {
-            Button btn = Ui3DKits.MakeJellyButton(transform, name, spriteKey, caption,
-                new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(560f, 102f),
-                Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f);
-            Ui3DKits.AddSoftShadow(btn.targetGraphic, new Vector2(0f, -6f));
-            label = btn.GetComponentInChildren<Text>();
-            if (label != null)
-            {
-                FitText(label, Ui3DKits.T3, Ui3DKits.T1);
-                Ui3DKits.AddSoftShadow(label, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
-            }
-            if (breathing)
-                btn.gameObject.AddComponent<Ui3DBreathe>();
-            return btn;
-        }
-
-        static Vector2 SizeOf(Sprite sprite, float k, Vector2 fallback) =>
-            sprite != null ? sprite.rect.size * k : fallback;
-
-        static void FitText(Text label, int min, int max)
-        {
-            label.horizontalOverflow = HorizontalWrapMode.Wrap;
-            label.verticalOverflow = VerticalWrapMode.Truncate;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = Mathf.Max(Ui3DKits.MinFontSize, min);
-            label.resizeTextMaxSize = max;
-        }
-
-        static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
         }
     }
 }

@@ -242,7 +242,7 @@ namespace DressSort
             for (int m = 0; m < mats.Length; m++)
             {
                 if (mats[m] <= 0) continue;
-                Sprite icon = db.craftMats != null && m < db.craftMats.Count ? db.craftMats[m] : null;
+                Sprite icon = CraftView.MatIcon(db, m);
                 list.Add(new PackHud.PopupItem { Icon = icon, Count = mats[m] });
             }
             return list;

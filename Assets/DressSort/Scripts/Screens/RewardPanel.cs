@@ -6,26 +6,20 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 过关领奖。外观在 Resources/Prefabs/RewardScreen，这里播开盒动画并填文案。
+    /// 过关领奖。RewardHud 创建展示位，这里处理揭晓、试穿和材料翻倍。
     /// 直送弹出衣服；图纸是一张浅色小纸，上面铺裙子小图；材料按个数各弹一个。
     /// </summary>
     public class RewardPanel : Panel
     {
-        const float DressLift = 200f;
         const float PaperAspect = 596f / 774f;
-        static readonly Color GlowGold = new Color(1f, 0.86f, 0.42f, 0.92f);
+        static readonly Color GlowGold = new Color(1f, 0.86f, 0.42f, 0.28f);
 
         static Sprite blueprintPaper;
 
         RewardHud hud;
-        RectTransform stage;
         RectTransform gift;
         Image closed;
-        Image boxBase;
-        Image lid;
         Image rays;
-        Image dress;
-        Image blueprintIcon;
         RectTransform plate;
         Text nameLabel;
         Text hintLabel;
@@ -36,12 +30,11 @@ namespace DressSort
         Button doubleButton;
         bool canTryOn;
         bool matsDoubled;
+        bool leaving;
+        RectTransform sourceSlot;
         bool matAdBusy;
         RectTransform fxLayer;
-        Image popperLeft;
-        Image popperRight;
 
-        Vector2 closedSize, baseSize, lidSize;
         ItemDef reward;
         bool isBlueprint;
         bool revealed;
@@ -49,7 +42,7 @@ namespace DressSort
         class Prize
         {
             public RectTransform rect;
-            public Image badge;
+            public int quantity;
             public bool card;
             public Vector2 rest;
             public RectTransform glow;
@@ -77,6 +70,12 @@ namespace DressSort
             public float sway;
         }
 
+        static readonly Color32[] ConfettiColors =
+        {
+            new Color32(255, 195, 46, 255), new Color32(245, 75, 128, 255),
+            new Color32(68, 221, 255, 255), new Color32(159, 252, 93, 255)
+        };
+
         readonly List<Bit> bits = new List<Bit>();
         readonly Stack<Bit> spare = new Stack<Bit>();
 
@@ -103,14 +102,9 @@ namespace DressSort
             rect.offsetMax = Vector2.zero;
             rect.SetAsFirstSibling();
 
-            stage = hud.stage;
             gift = hud.gift;
             closed = hud.closed;
-            boxBase = hud.boxBase;
-            lid = hud.lid;
             rays = hud.rays;
-            dress = hud.dress;
-            blueprintIcon = hud.blueprintIcon;
             plate = hud.plate;
             nameLabel = hud.nameLabel;
             hintLabel = hud.hintLabel;
@@ -119,21 +113,11 @@ namespace DressSort
             continueButton = hud.continueButton;
             continueLabel = hud.continueLabel;
             fxLayer = hud.fxLayer;
-            popperLeft = hud.popperLeft;
-            popperRight = hud.popperRight;
-            closedSize = closed.rectTransform.sizeDelta;
-            baseSize = boxBase.rectTransform.sizeDelta;
-            lidSize = lid.rectTransform.sizeDelta;
-            hud.ApplyChrome(app.Database);
-            continueButton = hud.continueButton;
-            continueLabel = hud.continueLabel;
             hud.Wire(OnTap, OnTake, OnContinue);
         }
 
         public override void OnShow()
         {
-            if (hud != null)
-                hud.ApplyChrome(app.Database);
             LevelDef level = app.PendingLevel;
             reward = level != null ? level.reward : null;
             isBlueprint = reward == null && app.PendingNewPrint && level != null && level.blueprint != null;
@@ -147,19 +131,30 @@ namespace DressSort
                 ? (level != null ? app.LevelAt(level.index + 1) : null)
                 : app.NextLevel;
             continueLabel.text = next != null ? "继续第" + next.index + "关" : "回首页";
+            leaving = false;
             revealed = false;
             matsDoubled = false;
             matAdBusy = false;
+            hud.ApplyChrome(OfferDouble);
             ClearBits();
             BuildPrizes();
+            rays.color = new Color(1, 1, 1, prizes.Count > 1 ? .46f : .82f);
             ResetPose();
+            sourceSlot = app.RewardOverGame ? app.PanelOf<GamePanel>(ScreenId.Game).WinGiftSlot : null;
+            if (sourceSlot != null) sourceSlot.gameObject.SetActive(false);
             PrepareDoubleButton();
-            if (prizes.Count == 0) return;
+            if (prizes.Count == 0 || !Application.isPlaying)
+            {
+                ApplyReveal();
+                return;
+            }
             StartCoroutine(ShowRoutine());
         }
 
         public override void OnHide()
         {
+            if (sourceSlot != null) sourceSlot.gameObject.SetActive(true);
+            sourceSlot = null;
             StopAllCoroutines();
             ClearBits();
             ClearPrizes();
@@ -168,17 +163,15 @@ namespace DressSort
         void ResetPose()
         {
             idle = 0f;
-            rainLeft = 0f;
-            gift.anchoredPosition = new Vector2(0f, 1100f);
+            rainLeft = rainClock = 0f;
+            hud.ShowStars(app.PendingStars, 0);
+            gift.anchoredPosition = Vector2.zero;
             gift.localScale = Vector3.one;
             gift.localRotation = Quaternion.identity;
             closed.gameObject.SetActive(true);
-            boxBase.gameObject.SetActive(false);
-            lid.gameObject.SetActive(false);
-            lid.color = Color.white;
-            dress.gameObject.SetActive(false);
-            if (blueprintIcon != null)
-                blueprintIcon.gameObject.SetActive(false);
+            closed.rectTransform.localScale = Vector3.zero;
+            closed.rectTransform.localRotation = Quaternion.identity;
+            hud.ribbonRoot.localScale = Vector3.zero;
             rays.gameObject.SetActive(false);
             rays.rectTransform.localScale = Vector3.zero;
             plate.localScale = Vector3.zero;
@@ -193,9 +186,7 @@ namespace DressSort
                 doubleButton.transform.localScale = Vector3.zero;
                 doubleButton.gameObject.SetActive(false);
             }
-            popperLeft.rectTransform.localScale = Vector3.zero;
-            popperRight.rectTransform.localScale = Vector3.zero;
-            Vector2 mouth = new Vector2(0f, baseSize.y * 0.72f);
+            Vector2 mouth = Vector2.down * 80;
             for (int i = 0; i < prizes.Count; i++)
             {
                 prizes[i].rect.gameObject.SetActive(false);
@@ -212,91 +203,38 @@ namespace DressSort
 
         IEnumerator ShowRoutine()
         {
-            yield return Drop();
-            yield return Wiggle();
-            OpenLid();
+            rainLeft = .6f;
+            StartCoroutine(PopIn(hud.ribbonRoot, .32f));
+            Sfx.Play(SfxId.GiftLand);
+            var box = closed.rectTransform;
+            Vector2 start = sourceSlot != null ? (Vector2)gift.InverseTransformPoint(sourceSlot.position) : Vector2.zero;
+            const float duration = .62f;
+            for (float t = 0; t < duration; t += Time.deltaTime)
+            {
+                hud.SetBackdrop(app.RewardOverGame, Mathf.SmoothStep(0, 1, t / .16f));
+                hud.ShowStars(app.PendingStars, t);
+                float k = t / duration;
+                float lift = EaseOutBack(Mathf.Min(1, t / .32f));
+                box.anchoredPosition = Vector2.LerpUnclamped(start, Vector2.zero, lift);
+                float scale = Mathf.LerpUnclamped(sourceSlot != null ? .52f : 0f, 1f, lift) *
+                    (1f - Mathf.SmoothStep(0, 1, (k - .79f) / .21f));
+                box.localScale = Vector3.one * scale;
+                box.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(5 * Mathf.PI * k) * 7f);
+                yield return null;
+            }
+            hud.ShowStars(app.PendingStars, 1);
+            closed.gameObject.SetActive(false);
+            Sfx.Play(SfxId.GiftPop);
+            StartCoroutine(GrowRays());
+            Celebrate();
             yield return RisePrizes();
             FinishReveal();
-            yield return PopIn(plate, 0.28f);
-            if (OfferDouble)
-                yield return PopIn((RectTransform)doubleButton.transform, 0.22f);
-            yield return PopIn((RectTransform)takeButton.transform, 0.22f);
-            yield return PopIn((RectTransform)continueButton.transform, 0.22f);
-        }
-
-        IEnumerator Drop()
-        {
-            const float duration = 0.42f;
-            for (float t = 0f; t < duration; t += Time.deltaTime)
-            {
-                float k = t / duration;
-                gift.anchoredPosition = new Vector2(0f, Mathf.Lerp(1100f, 0f, k * k));
-                yield return null;
-            }
-            gift.anchoredPosition = Vector2.zero;
-            Sfx.Play(SfxId.GiftLand);
-
-            const float squash = 0.18f;
-            for (float t = 0f; t < squash; t += Time.deltaTime)
-            {
-                float k = Mathf.Sin(t / squash * Mathf.PI);
-                gift.localScale = new Vector3(1f + k * 0.12f, 1f - k * 0.14f, 1f);
-                yield return null;
-            }
-            gift.localScale = Vector3.one;
-        }
-
-        IEnumerator Wiggle()
-        {
-            const float duration = 0.66f;
-            for (float t = 0f; t < duration; t += Time.deltaTime)
-            {
-                float k = t / duration;
-                float angle = Mathf.Sin(k * Mathf.PI * 6f) * Mathf.Lerp(3f, 9f, k);
-                gift.localRotation = Quaternion.Euler(0f, 0f, angle);
-                float swell = 1f + k * 0.06f;
-                gift.localScale = new Vector3(swell, 1f + Mathf.Abs(Mathf.Sin(k * Mathf.PI * 6f)) * 0.04f * k + k * 0.04f, 1f);
-                yield return null;
-            }
-            gift.localRotation = Quaternion.identity;
-            gift.localScale = Vector3.one;
-        }
-
-        /// <summary>闭合的盒子换成盒身加盒盖，盒盖原地起跳飞走，同时放光和礼花。</summary>
-        void OpenLid()
-        {
-            Sfx.Play(SfxId.GiftPop);
-            closed.gameObject.SetActive(false);
-            boxBase.gameObject.SetActive(true);
-            lid.gameObject.SetActive(true);
-            lid.rectTransform.anchoredPosition = new Vector2(0f, closedSize.y - lidSize.y * 0.5f);
-            lid.rectTransform.localRotation = Quaternion.identity;
-            StartCoroutine(FlyLid());
-            StartCoroutine(GrowRays());
-            FirePoppers();
-            BurstSparkles(new Vector2(0f, baseSize.y));
-            rainLeft = 3.2f;
-        }
-
-        IEnumerator FlyLid()
-        {
-            RectTransform rect = lid.rectTransform;
-            Vector2 pos = rect.anchoredPosition;
-            Vector2 velocity = new Vector2(420f, 1650f);
-            float angle = 0f;
-            const float life = 0.9f;
-            for (float t = 0f; t < life; t += Time.deltaTime)
-            {
-                float dt = Time.deltaTime;
-                velocity.y -= 3200f * dt;
-                pos += velocity * dt;
-                angle -= 320f * dt;
-                rect.anchoredPosition = pos;
-                rect.localRotation = Quaternion.Euler(0f, 0f, angle);
-                lid.color = new Color(1f, 1f, 1f, Mathf.Clamp01((life - t) / 0.3f));
-                yield return null;
-            }
-            lid.gameObject.SetActive(false);
+            StartCoroutine(PopIn(plate, .24f));
+            yield return new WaitForSeconds(.09f);
+            if (OfferDouble) StartCoroutine(PopIn((RectTransform)doubleButton.transform, .21f));
+            StartCoroutine(PopIn((RectTransform)takeButton.transform, .22f));
+            yield return new WaitForSeconds(.07f);
+            yield return PopIn((RectTransform)continueButton.transform, .24f);
         }
 
         IEnumerator GrowRays()
@@ -314,8 +252,8 @@ namespace DressSort
         IEnumerator RisePrizes()
         {
             for (int i = 0; i < prizes.Count; i++)
-                StartCoroutine(RiseOne(prizes[i], i * 0.08f));
-            float wait = 0.55f + Mathf.Max(0, prizes.Count - 1) * 0.08f;
+                StartCoroutine(RiseOne(prizes[i], i * 0.055f));
+            float wait = 0.55f + Mathf.Max(0, prizes.Count - 1) * 0.055f;
             yield return new WaitForSeconds(wait);
         }
 
@@ -325,12 +263,13 @@ namespace DressSort
                 yield return new WaitForSeconds(delay);
             if (prize.rect == null) yield break;
             prize.rect.gameObject.SetActive(true);
-            Vector2 from = new Vector2(0f, baseSize.y * 0.72f);
+            Vector2 from = Vector2.down * 55;
             const float duration = 0.5f;
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
                 float e = EaseOutBack(t / duration);
-                prize.rect.anchoredPosition = Vector2.LerpUnclamped(from, prize.rest, e);
+                prize.rect.anchoredPosition = Vector2.LerpUnclamped(from, prize.rest, e)
+                    + Vector2.up * (Mathf.Sin(Mathf.PI * t / duration) * (prizes.Count > 1 ? 74 : 36));
                 prize.rect.localScale = Vector3.one * Mathf.LerpUnclamped(0.15f, 1f, e);
                 yield return null;
             }
@@ -352,28 +291,24 @@ namespace DressSort
         /// <summary>自检脚本和点击跳过：直接摆到揭开后的样子。</summary>
         public void ApplyReveal()
         {
-            if (prizes.Count == 0) return;
+            hud.SetBackdrop(app.RewardOverGame);
             bool stillClosed = closed != null && closed.gameObject.activeSelf;
             StopAllCoroutines();
             gift.anchoredPosition = Vector2.zero;
             gift.localScale = Vector3.one;
             gift.localRotation = Quaternion.identity;
+            hud.ShowStars(app.PendingStars, 1);
             closed.gameObject.SetActive(false);
-            boxBase.gameObject.SetActive(true);
-            lid.gameObject.SetActive(false);
+            hud.ribbonRoot.localScale = Vector3.one;
             rays.gameObject.SetActive(true);
             rays.rectTransform.localScale = Vector3.one;
-            dress.gameObject.SetActive(false);
             for (int i = 0; i < prizes.Count; i++)
             {
                 prizes[i].rect.gameObject.SetActive(true);
                 prizes[i].rect.anchoredPosition = prizes[i].rest;
                 prizes[i].rect.localScale = Vector3.one;
             }
-            if (popperLeft.rectTransform.localScale.x < 0.5f)
-                FirePoppers();
-            popperLeft.rectTransform.localScale = Vector3.one;
-            popperRight.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            if (Application.isPlaying && stillClosed) Celebrate();
             FinishReveal();
             plate.localScale = Vector3.one;
             if (OfferDouble)
@@ -389,8 +324,6 @@ namespace DressSort
             takeButton.transform.localScale = Vector3.one;
             continueButton.gameObject.SetActive(true);
             continueButton.transform.localScale = Vector3.one;
-            if (rainLeft <= 0f)
-                rainLeft = 2f;
             if (stillClosed)
                 Sfx.Play(SfxId.GiftPop);
         }
@@ -399,17 +332,17 @@ namespace DressSort
         {
             if (revealed) return;
             revealed = true;
-            string mats = CraftCatalog.Describe(app.PendingMaterials);
+            string mats = CraftCatalog.Any(app.PendingMaterials) ? "材料已放入工坊" : "";
             if (isBlueprint && reward != null)
             {
-                nameLabel.text = "获得图纸「" + reward.displayName + "」";
-                hintLabel.text = string.IsNullOrEmpty(mats) ? "材料够了就能在工坊制作" : "还获得 " + mats;
+                nameLabel.text = reward.slot == ItemSlot.Dress ? "获得新裙装图纸" : "获得图纸「" + reward.displayName + "」";
+                hintLabel.text = string.IsNullOrEmpty(mats) ? "材料够了就能在工坊制作" : mats;
             }
             else if (reward != null)
             {
-                if (!app.GmPlay)
+                if (Application.isPlaying && !app.GmPlay)
                     app.Wardrobe.Unlock(reward);
-                nameLabel.text = "解锁了「" + reward.displayName + "」";
+                nameLabel.text = reward.slot == ItemSlot.Dress ? "解锁新裙装" : "解锁了「" + reward.displayName + "」";
                 hintLabel.text = reward.slot == ItemSlot.Wings ? "翅膀已收进衣柜" : "已经放进衣柜";
             }
             else
@@ -419,7 +352,7 @@ namespace DressSort
             }
         }
 
-        /// <summary>直送一件衣服。图纸是浅色小纸，裙子小图铺在纸上。材料按份数各一个。</summary>
+        /// <summary>直送一件衣服。图纸是浅色小纸，裙子小图铺在纸上。材料按种类合并。</summary>
         void BuildPrizes()
         {
             ClearPrizes();
@@ -439,9 +372,8 @@ namespace DressSort
             if (mats == null) return;
             for (int m = 0; m < mats.Length && m < CraftCatalog.MatCount; m++)
             {
-                Sprite icon = CraftView.MatIcon(Db, m);
-                for (int n = 0; n < mats[m]; n++)
-                    SpawnPrize(icon, null, false);
+                if (mats[m] > 0)
+                    SpawnMaterial(CraftView.MatIcon(Db, m), mats[m]);
             }
         }
 
@@ -556,35 +488,21 @@ namespace DressSort
             rect.offsetMax = new Vector2(-inset, -inset);
         }
 
-        void SpawnPrize(Sprite sprite, Sprite badge, bool card)
+        void SpawnMaterial(Sprite sprite, int quantity)
         {
-            Image image = UiKit.Icon(gift, card ? "Blueprint" : "Prize", sprite, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.one * 200f);
+            Image image = UiKit.Icon(gift, "Prize", sprite, new Vector2(.5f, .5f),
+                Vector2.zero, Vector2.one * 200);
             image.preserveAspect = true;
             image.raycastTarget = false;
-            if (image.sprite == null)
-            {
-                image.sprite = UiKit.Circle;
-                image.color = Palette.Lemon;
-            }
-            var prize = new Prize { rect = image.rectTransform, card = card };
-            if (badge != null)
-            {
-                Image mark = UiKit.Icon(image.transform, "Dress", badge, new Vector2(0.5f, 0.5f),
-                    Vector2.zero, Vector2.one * 100f);
-                mark.preserveAspect = true;
-                mark.raycastTarget = false;
-                prize.badge = mark;
-            }
-            prizes.Add(prize);
+            prizes.Add(new Prize { rect = image.rectTransform, quantity = quantity });
         }
 
         void LayoutPrizes()
         {
             int n = prizes.Count;
             if (n == 0) return;
-            float paperH = n <= 1 ? 340f : n <= 3 ? 286f : n <= 6 ? 220f : 180f;
-            float mat = paperH * 0.56f;
+            float paperH = n <= 1 ? 422f : n <= 3 ? 395f : n <= 6 ? 345f : 290f;
+            float mat = n == 1 ? (reward != null ? 470f : 330f) : paperH * .64f;
             var widths = new float[n];
             float width = 0f;
             for (int i = 0; i < n; i++)
@@ -606,7 +524,7 @@ namespace DressSort
                 width = limit;
             }
             float x = -width * 0.5f;
-            float lift = baseSize.y + (n <= 1 ? DressLift : 140f);
+            const float lift = 0f;
             for (int i = 0; i < n; i++)
             {
                 float h = prizes[i].card ? paperH : mat;
@@ -622,12 +540,8 @@ namespace DressSort
                     for (int s = 0; s < prizes[i].sparks.Length; s++)
                         prizes[i].sparks[s].sizeDelta = new Vector2(spark, spark);
                 }
-                if (prizes[i].badge != null)
-                {
-                    float mark = h * (200f / 630f);
-                    prizes[i].badge.rectTransform.sizeDelta = new Vector2(mark, mark);
-                    prizes[i].badge.rectTransform.anchoredPosition = new Vector2(0f, h * (165f / 630f));
-                }
+                if (prizes[i].quantity > 0)
+                    EnsureTimes(prizes[i]).rectTransform.localScale = Vector3.one;
                 float arc = n <= 1 ? 0f : Mathf.Sin((i + 0.5f) / n * Mathf.PI) * 28f;
                 prizes[i].rest = new Vector2(x + widths[i] * 0.5f, lift + arc);
                 x += widths[i] + gap;
@@ -657,32 +571,32 @@ namespace DressSort
                     doubleButton.gameObject.SetActive(false);
                 return;
             }
-            float y = hud != null ? hud.DoubleButtonBottomY : 320f;
+            float y = hud.DoubleButtonY;
             if (doubleButton == null)
             {
-                doubleButton = Ui3DKits.MakeJellyButton(hud.transform, "DoubleMatsButton",
-                    Ui3DKits.Keys.BtnEmerald, "看视频 材料翻倍", new Vector2(0.5f, 0f),
-                    new Vector2(0f, y), new Vector2(560f, 98f), Ui3DKits.T2, Color.white,
-                    outlineText: true, pressedScale: 0.93f, onClick: OnDoubleMaterials);
+                doubleButton = Ui3DKits.MakeJellyButton(hud.content, "DoubleMatsButton",
+                    "soft_bar_mango", "看视频 材料翻倍", new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, y), new Vector2(616f, 146f), 46, Color.white,
+                    outlineText: false, pressedScale: 0.91f, onClick: OnDoubleMaterials);
                 Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -6f));
 
-                Sprite adSp = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay, false);
+                Sprite adSp = Ui3DKits.GetSprite("soft_play_icon", false);
                 if (adSp != null)
                 {
                     Image adIcon = UiKit.Icon(doubleButton.transform, "AdIcon", adSp, new Vector2(0f, 0.5f),
-                        new Vector2(74f, 4f), new Vector2(58f, 58f));
+                        new Vector2(101f, 8f), new Vector2(69f, 69f));
                     adIcon.preserveAspect = true;
                     adIcon.raycastTarget = false;
                 }
                 Text label = doubleButton.GetComponentInChildren<Text>();
                 if (label != null)
                 {
-                    label.rectTransform.anchoredPosition = new Vector2(22f, 4f);
+                    label.rectTransform.anchoredPosition = new Vector2(30f, 8f);
                     label.rectTransform.sizeDelta = new Vector2(436f, 74f);
                     label.alignment = TextAnchor.MiddleCenter;
                     label.resizeTextForBestFit = true;
                     label.resizeTextMinSize = Ui3DKits.T3;
-                    label.resizeTextMaxSize = Ui3DKits.T2;
+                    label.resizeTextMaxSize = 46;
                     Ui3DKits.AddSoftShadow(label, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
                 }
             }
@@ -701,7 +615,7 @@ namespace DressSort
 
         void OnDoubleMaterials()
         {
-            if (!OfferDouble || matAdBusy) return;
+            if (!OfferDouble || matAdBusy || leaving || !revealed) return;
             int[] mats = app.PendingMaterials;
             matAdBusy = true;
             doubleButton.interactable = false;
@@ -711,6 +625,8 @@ namespace DressSort
             {
                 matAdBusy = false;
                 matsDoubled = true;
+                hud.ApplyChrome(false);
+                hud.ShowStars(app.PendingStars, 1);
                 if (!app.GmPlay)
                     app.Wardrobe.AddMaterials(mats);
                 Analytics.AdShow(scene, WxBridge.RewardAdUnitId);
@@ -732,7 +648,7 @@ namespace DressSort
             });
         }
 
-        /// <summary>看完广告回来：材料保持原样，每份下面弹出 ×2。</summary>
+        /// <summary>翻倍后按实际发放总数更新每种材料。</summary>
         IEnumerator PlayDouble()
         {
             Sfx.Play(SfxId.Confetti);
@@ -740,7 +656,7 @@ namespace DressSort
             for (int i = 0; i < prizes.Count; i++)
             {
                 Prize prize = prizes[i];
-                if (prize.card || prize.rect == null) continue;
+                if (prize.quantity <= 0 || prize.rect == null) continue;
                 StartCoroutine(PopTimes(prize, shown * 0.07f));
                 shown++;
             }
@@ -755,6 +671,7 @@ namespace DressSort
                 yield return new WaitForSeconds(delay);
             if (prize.rect == null) yield break;
             Text label = EnsureTimes(prize);
+            label.text = "×" + (prize.quantity * 2);
             BurstSparkles(prize.rest);
             Image face = prize.rect.GetComponent<Image>();
             Color ink = face != null ? face.color : Color.white;
@@ -791,7 +708,7 @@ namespace DressSort
             if (prize.times != null) return prize.times;
             float h = Mathf.Max(64f, prize.rect.sizeDelta.y);
             int size = Mathf.Clamp(Mathf.RoundToInt(h * 0.42f), 30, 52);
-            Text label = UiKit.Label(prize.rect, "Times", "×2", new Vector2(0.5f, 0f),
+            Text label = UiKit.Label(prize.rect, "Times", "×" + prize.quantity, new Vector2(0.5f, 0f),
                 new Vector2(0f, 8f), new Vector2(Mathf.Max(88f, h * 1.1f), size + 18f), size,
                 new Color(1f, 0.84f, 0.22f, 1f));
             RectTransform rect = label.rectTransform;
@@ -821,6 +738,8 @@ namespace DressSort
 
         void OnTake()
         {
+            if (leaving || matAdBusy || !revealed) return;
+            leaving = true;
             Sfx.Play(SfxId.Claim);
             if (canTryOn && reward != null)
             {
@@ -840,6 +759,8 @@ namespace DressSort
 
         void OnContinue()
         {
+            if (leaving || matAdBusy || !revealed) return;
+            leaving = true;
             Sfx.Play(SfxId.Claim);
             if (app.GmPlay)
             {
@@ -880,7 +801,7 @@ namespace DressSort
                     if (prize.glowImage != null)
                     {
                         Color glow = GlowGold;
-                        glow.a = Mathf.Lerp(0.45f, 0.95f, pulse);
+                        glow.a = Mathf.Lerp(.16f, .32f, pulse);
                         prize.glowImage.color = glow;
                     }
                     if (prize.sparks == null) continue;
@@ -906,7 +827,7 @@ namespace DressSort
                 rainClock -= dt;
                 if (rainClock <= 0f)
                 {
-                    rainClock = 0.05f;
+                    rainClock = .052f;
                     SpawnRain();
                 }
             }
@@ -915,38 +836,24 @@ namespace DressSort
 
         // ---------- 礼花 ----------
 
-        void FirePoppers()
+        void Celebrate()
         {
-            StartCoroutine(Recoil(popperLeft.rectTransform, 1f));
-            StartCoroutine(Recoil(popperRight.rectTransform, -1f));
-            Rect area = PageRect();
-            float y = (0.27f - 0.5f) * area.height + 80f;
-            float x = area.width * 0.5f - 130f - 60f;
-            for (int i = 0; i < 34; i++)
+            float x = PageRect().width * .42f;
+            for (int i = 0; i < 17; i++)
             {
-                Shoot(new Vector2(-x, y), Random.Range(48f, 82f));
-                Shoot(new Vector2(x, y), 180f - Random.Range(48f, 82f));
+                Shoot(new Vector2(-x, -165), Random.Range(62f, 90f));
+                Shoot(new Vector2(x, -165), Random.Range(90f, 118f));
             }
-        }
-
-        IEnumerator Recoil(RectTransform rect, float side)
-        {
-            const float duration = 0.34f;
-            for (float t = 0f; t < duration; t += Time.deltaTime)
-            {
-                float k = t / duration;
-                float s = EaseOutBack(Mathf.Min(1f, k * 1.6f)) * (1f + Mathf.Sin(k * Mathf.PI) * 0.18f);
-                rect.localScale = new Vector3(s * side, s, 1f);
-                yield return null;
-            }
-            rect.localScale = new Vector3(side, 1f, 1f);
+            BurstSparkles(Vector2.zero);
+            Sfx.Play(SfxId.Confetti);
+            rainLeft = 1.3f;
         }
 
         void Shoot(Vector2 from, float degrees)
         {
             Bit bit = Spawn(from);
             if (bit == null) return;
-            float speed = Random.Range(1300f, 2300f);
+            float speed = Random.Range(1770f, 2650f);
             float rad = degrees * Mathf.Deg2Rad;
             bit.velocity = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * speed;
             bit.gravity = 1900f;
@@ -970,11 +877,11 @@ namespace DressSort
 
         void BurstSparkles(Vector2 center)
         {
-            if (Db.rewardSparkle == null) return;
+            var star = Ui3DKits.GetSprite("soft_star_icon");
             Vector2 at = (Vector2)fxLayer.InverseTransformPoint(gift.TransformPoint(center));
             for (int i = 0; i < 8; i++)
             {
-                Bit bit = Spawn(at, Db.rewardSparkle, Random.Range(46f, 72f));
+                Bit bit = Spawn(at, star, Random.Range(42f, 66f));
                 if (bit == null) continue;
                 float rad = (i / 8f) * Mathf.PI * 2f;
                 bit.velocity = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * Random.Range(500f, 760f);
@@ -988,13 +895,11 @@ namespace DressSort
 
         Bit Spawn(Vector2 at, Sprite sprite = null, float size = 0f)
         {
-            List<Sprite> pool = Db.rewardConfetti;
-            if (sprite == null)
+            bool confetti = sprite == null;
+            if (confetti)
             {
-                if (pool == null || pool.Count == 0) return null;
-                sprite = pool[Random.Range(0, pool.Count)];
-                if (sprite == null) return null;
-                size = Random.Range(40f, 64f);
+                sprite = UiKit.Rounded;
+                size = Random.Range(23f, 39f);
             }
             Bit bit = spare.Count > 0 ? spare.Pop() : null;
             if (bit == null || bit.rect == null)
@@ -1004,8 +909,9 @@ namespace DressSort
             }
             bit.rect.gameObject.SetActive(true);
             bit.image.sprite = sprite;
-            bit.image.color = Color.white;
-            bit.rect.sizeDelta = Vector2.one * size;
+            bit.image.preserveAspect = !confetti;
+            bit.image.color = confetti ? ConfettiColors[Random.Range(0, ConfettiColors.Length)] : Color.white;
+            bit.rect.sizeDelta = new Vector2(confetti ? size * .55f : size, size);
             bit.rect.anchoredPosition = at;
             bit.rect.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             bit.rect.localScale = Vector3.one;
@@ -1032,7 +938,9 @@ namespace DressSort
                 float flip = Mathf.Cos(bit.age * 6f + i);
                 bit.rect.localScale = new Vector3(bit.sway > 0f ? Mathf.Max(0.25f, Mathf.Abs(flip)) : 1f, 1f, 1f);
                 float fade = Mathf.Clamp01((bit.life - bit.age) / 0.5f);
-                bit.image.color = new Color(1f, 1f, 1f, fade);
+                Color color = bit.image.color;
+                color.a = fade;
+                bit.image.color = color;
                 if (bit.age >= bit.life || pos.y < floor)
                 {
                     bit.rect.gameObject.SetActive(false);

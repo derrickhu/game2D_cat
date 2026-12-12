@@ -156,7 +156,7 @@ namespace DressSort
             {
                 position = pos,
                 rotation = Quaternion.LookRotation((look - pos).normalized, Vector3.up),
-                refVerticalFov = 27.5f,
+                refVerticalFov = 25.7f,
                 backgroundColor = new Color32(0xFA, 0xF0, 0xE6, 0xFF),
             };
         }
@@ -165,12 +165,12 @@ namespace DressSort
         CameraPose ComputeDressUpPose()
         {
             Vector3 pos = BoutiqueWorldOrigin + new Vector3(0f, 0.88f, -6.55f);
-            Vector3 look = BoutiqueWorldOrigin + new Vector3(0f, 0.14f, 0f);
+            Vector3 look = BoutiqueWorldOrigin + new Vector3(0f, 0.08f, 0f);
             return new CameraPose
             {
                 position = pos,
                 rotation = Quaternion.LookRotation((look - pos).normalized, Vector3.up),
-                refVerticalFov = 27.0f,
+                refVerticalFov = 28.5f,
                 backgroundColor = new Color32(0xFA, 0xEF, 0xE9, 0xFF),
             };
         }

@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 试衣间动效样机</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f1ec;color:#372d44;font:15px/1.65 system-ui;display:flex;min-height:100svh;align-items:center;justify-content:center;gap:5vw;padding:16px}button{cursor:pointer;border:none;font:inherit;color:inherit;background:transparent;touch-action:manipulation}
+main{width:min(43svh,400px,96vw);aspect-ratio: .49;position:relative;container-type:inline-size;background:radial-gradient(ellipse at 48% 25%,#65516d,#352844 80%);color:#fff5df;border-radius:7cqw;overflow:hidden;box-shadow:0 24px 65px #39264538;user-select:none;touch-action:manipulation;border-radius:32px}
+header,footer{position:absolute;display:flex;align-items:center;justify-content:space-between;width:87%;left:6.5%;top:5%;font-size:3.6cqw}strong{font-size:5.4cqw}header span,footer button{border-radius:20px;background:#1b102946;padding:1cqw 3cqw;box-shadow:0 1px #ffffff23}
+#case{position:absolute;inset:16% 4% 26%;border-radius:5cqw;background:radial-gradient(ellipse at 50% 40%,#463757,#292337);box-shadow:inset 0 6px 12px #19142a80,0 1px 1px #ffdfcd64}
+#rail{position:absolute;left:4%;top:16%;width:92%;height:2cqw;background:linear-gradient(#926451,#ffe8bd 33%,#d69464 70%,#8d5547);border-radius:6px;box-shadow:0 3px 5px #190c23}
+#lanes{position:absolute;display:flex;top:16%;width:90%;left:5%;height:55%;justify-content:center}
+.lane{position:relative;width:var(--pitch);padding:0;border-radius:3cqw;outline-offset:1px}
+.lane:before{content:'';position:absolute;top:-1cqw;left:calc(50% - 2cqw);width:4cqw;height:5cqw;border-radius:3cqw;background:linear-gradient(110deg,#ac704f,#fff1bb,#b37453);box-shadow:0 2px 2px #0005}
+.item{position:absolute;width:var(--size);height:var(--size);left:50%;margin-left:calc(var(--size) * -.5);pointer-events:none;display:grid;place-items:center}
+img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 .9cqw .55cqw #10091488);pointer-events:none}
+.lane.live{background:linear-gradient(#ffe2ac28,#ffddaa0a);box-shadow:inset 0 0 0 1px #ffdda880}
+.live .item:last-child img{filter:drop-shadow(0 0 4px #fff1b7);transform:translateY(1cqw)}
+.live:after{content:'⌄';position:absolute;bottom:-4cqw;left:0;width:100%;font:bold 6cqw/1 system-ui;color:#ffda91}
+.done{background:#17112745}.done .item{opacity:.37;filter:saturate(.55)}.done:after{content:'✓';position:absolute;top:-2cqw;left:calc(50% - 3.5cqw);width:7cqw;height:7cqw;background:#92e3c9;color:#243b44;border-radius:50%;font:bold 5cqw/7cqw system-ui}
+.ready:before{box-shadow:0 0 3cqw #ffda7c;background:#fff2bb}
+#hand{--size:23cqw;bottom:15%;z-index:2}
+#base{position:absolute;left:33%;bottom:14%;width:34%;height:4.4%;border-radius:50%;background:radial-gradient(ellipse,#86617a,#be848c 62%,#ffdeb1 66%,#b57d65 70%);box-shadow:0 1cqw #784958,0 2cqw 6cqw #ffb29835}
+footer{top:auto;bottom:4%;justify-content:center;gap:3cqw}footer button{padding:1.6cqw 5cqw;border:1px solid #ffedce41}
+aside{max-width:335px}small{color:#945572;font-weight:bold;letter-spacing:.15em}h1{font-size:30px;line-height:1.25;margin:12px 0 18px}p{color:#655b6b}nav{display:flex;gap:4px;background:#e9e0df;border-radius:15px;padding:4px;margin:14px 0}nav button{flex:1;border-radius:12px;padding:7px 0}button.on{background:#fffaf6;box-shadow:0 2px 7px #37182c18;font-weight:600}#tip{position:absolute;bottom:8.7%;width:100%;text-align:center;font-size:3.5cqw;color:#ffe5bb}
+.blue{background:radial-gradient(ellipse at 42% 31%,#5a67a2,#24274f)}.blue #case{background:linear-gradient(#272e50,#455077,#414969,#333957,#292e50)}.blue #rail{background:linear-gradient(#5a6588,#b1bde1,#f4f2ff,#8998c8,#596594,#465079)}.blue #base{background:radial-gradient(ellipse,#56658f,#8795c3 62%,#f6f7ff 66%,#9caad5 70%);box-shadow:0 1cqw #6575a6}
+@media(max-width:720px){body{flex-direction:column;gap:18px;padding:9px}main{width:min(38svh,94vw)}aside{width:96%;max-width:400px}h1{font-size:22px;margin:3px 0}nav{margin:7px 0}}
+</style>
+<main><header><span id="score"></span><strong>一裙又一裙</strong><span id="steps"></span></header>
+<div id="case"></div><div id="rail"></div><div id="lanes"></div><div id="base"></div><div id="hand" class="item"></div><div id="tip"></div>
+<footer><button onclick="undo()">↶ 撤回</button><button onclick="reset()">重新试</button><button id="sound" onclick="toggleSound()">声音 关</button></footer></main>
+<aside><small>一裙又一裙　/　关卡设计研究</small><h1>暮莓试衣间</h1>
+<nav id="colors"><button class="on">暮莓金</button><button>旧版蓝底</button></nav>
+<nav id="levels"><button>3 列</button><button class="on">5 列</button><button>8 列</button></nav>
+<nav id="sets"><button class="on">分色选款</button><button>原选款</button></nav>
+<nav id="mode"><button class="on">连续收好</button><button>混排试读</button></nav>
+<p>在「连续收好」里，先按住第一列，看最下方哪件会回手。松开后，手里的裙子从顶部挂入。再从左往右依次点，试试连续收好几列。</p>
+<p>切到 3 列，对比第一关两组选款。切到 8 列，检查缩小时能否分清相邻款式。「混排试读」用来检查找同款时的难度。</p>
+<p style="font-size:13px">局部交互样机 · 使用项目原图与演示残局。蓝底为旧配色近似示意，仅改变场景材质，便于单独比较配色。音效为合成示意。未模拟道具、自动整理与完整关卡。</p></aside>
+<script>
+const $=s=>document.querySelector(s),lanes=$('#lanes'),hand=$('#hand')
+const fresh='cherry_red teal_sailor honey_bow grape_school black_ribbon sky_dot strawberry matcha_pinafore'.split(' '),old='teal_sailor black_ribbon pink_gingham lemon_print orange_slice ivory_lace strawberry grape_school'.split(' ')
+let mixed=0,n=5,set=0,cols,h,historyList=[],busy=false,next=null,ctx,enabled=false
+function toggleSound(){ctx??=new AudioContext();ctx.resume();enabled=!enabled;$('#sound').textContent=enabled?'声音 开':'声音 关'}
+function pop(freq,delay=0){if(!enabled)return;let t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*.7,t+.08);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.0001,t+.115);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.12)}
+function choose(id,fn){let b=[...document.querySelectorAll('#'+id+' button')];b.forEach((el,i)=>el.onclick=()=>{if(busy)return;b.forEach(x=>x.classList.toggle('on',el===x));fn(i)})}
+choose('colors',i=>$('main').classList.toggle('blue',!!i));choose('levels',i=>{n=[3,5,8][i];reset()});choose('sets',i=>{set=i;draw()})
+choose('mode',i=>{mixed=i;reset()})
+function reset(){if(busy)return;historyList=[];cols=Array.from({length:n},(_,i)=>[...Array(n-1).fill(i),i+1]);h=0
+ if(mixed){
+  for(let pass=0;pass<Math.floor(n/2);pass++)for(let j=0;j<n;j++){
+   const a=cols[(j+1+pass)%n];a.push(h);h=a.shift()
+  }
+ }
+ draw()}
+function undo(){if(busy||!historyList.length)return;[cols,h]=historyList.pop();draw()}
+function icon(v){let name=v===n?'prop_mystery_box':'dress_'+(set?old[(v+({3:3,5:4,8:2})[n])%8]:fresh[v]);return '<img draggable="false" src="../Assets/DressSort/Resources/Dress3D/Board25D/'+name+'.png">'}
+const done=a=>a.every(x=>x===a[0])
+function draw(){
+ let pitch=Math.min(26,90/n),size=pitch*.94,step=Math.min(size*1.08,96/n),height=7+size+step*(n-1)
+ lanes.style.cssText='--pitch:'+pitch+'cqw;--size:'+size+'cqw;height:'+height+'cqw'
+ lanes.innerHTML='';hand.innerHTML=icon(h)
+ cols.forEach((a,i)=>{
+ let b=document.createElement('button');b.className='lane'+(done(a)?' done':a.slice(0,-1).every(x=>x===h)?' ready':'');b.setAttribute('aria-label','第'+(i+1)+'列')
+ b.innerHTML=a.map((v,r)=>'<div class="item" style="top:'+(5+r*step)+'cqw">'+icon(v)+'</div>').join('')
+ b.onpointerdown=()=>{if(!done(a))b.classList.add('live')}
+ b.onpointerleave=b.onpointercancel=b.onpointerup=()=>b.classList.remove('live')
+ b.onclick=()=>play(i);lanes.append(b)})
+ let count=cols.filter(done).length;$('#score').textContent='✓ '+count+' / '+n;$('#steps').textContent='已用 '+historyList.length+' 步';$('#tip').textContent=count===n?'全部收好啦':h===n?'手持礼盒':'手持'
+}
+function fly(el,dest,ms,delay,tilt){
+ const a=el.getBoundingClientRect(),b=dest.getBoundingClientRect(),x=b.left-a.left+(b.width-a.width)/2,y=b.top-a.top+(b.height-a.height)/2
+ el.style.zIndex=4
+ return el.animate([{transform:'none'},{transform:'translate('+(x*.52+tilt)+'px,'+(y*.56-9)+'px) rotate('+tilt+'deg) scale('+(1+b.width/a.width)/2+')',offset:.48},{transform:'translate('+x+'px,'+y+'px) scale('+b.width/a.width+')'}],{duration:ms,delay,fill:'forwards',easing:'cubic-bezier(.32,0,.25,1)'}).finished
+}
+async function play(i){
+ if(done(cols[i]))return
+ if(busy){next=i;return}
+ busy=true;historyList.push(structuredClone([cols,h]))
+ const b=lanes.children[i],items=[...b.children],out=items.at(-1),dy=items[1].offsetTop-items[0].offsetTop
+ cols[i].unshift(h);h=cols[i].pop()
+ pop(610,.15);pop(390,.235)
+ items.slice(0,-1).forEach((e,r)=>e.animate([{transform:'none'},{transform:'translateY('+dy*1.05+'px)',offset:.8},{transform:'translateY('+dy+'px)'}],{duration:116,delay:70+r*7,fill:'forwards'}))
+ await Promise.all([fly(hand,items[0],172,0,-7),fly(out,hand,164,88,7)])
+ hand.getAnimations().forEach(a=>a.cancel());draw()
+ hand.animate([{transform:'scale(1.09,.94)'},{transform:'none'}],135)
+ if(done(cols[i])){
+ pop(1100,.025);pop(1480,.095)
+ const lane=lanes.children[i]
+ ;[...lane.children].reverse().forEach((e,r)=>e.animate([{opacity:1,filter:'brightness(1.35)',transform:'translateY(-3px)'},{opacity:.37,transform:'none'}],{delay:r*155/n,duration:175,fill:'backwards'}))
+ }
+ busy=false;let j=next;next=null;if(j!==null)play(j)
+}
+reset()
+</script></html>

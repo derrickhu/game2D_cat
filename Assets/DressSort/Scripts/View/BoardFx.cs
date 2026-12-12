@@ -115,6 +115,7 @@ namespace DressSort
             bit.rect.gameObject.SetActive(true);
             bit.rect.SetAsLastSibling();
             bit.image.sprite = sprite;
+            bit.image.preserveAspect = true;
             bit.image.color = tint;
             bit.rect.anchorMin = bit.rect.anchorMax = new Vector2(0.5f, 0.5f);
             bit.rect.sizeDelta = Vector2.one * size;
@@ -232,6 +233,45 @@ namespace DressSort
             if (bit == null) return;
             bit.grow = 0.6f;
             bit.life = life;
+        }
+
+        // Same pool as the other board effects, including the short trail behind a flying dress.
+        public void Silk(Vector3 world, float size, bool trail = false)
+        {
+            var at = Local(world);
+            Bit light = Spawn(Glow, at, size * 1.65f, new Color(1, .87f, .48f, trail ? .52f : .8f));
+            light.life = trail ? .12f : .24f;
+            light.grow = -.84f;
+            var star = Ui3DKits.GetSprite("stage_spark");
+            for (int i = 0; i < (trail ? 1 : 5); ++i)
+            {
+                float a = i * 2.4f + .4f;
+                Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                var b = Spawn(star, at + dir * size * .17f, size * (trail ? .66f : .54f - i * .055f), Color.white);
+                if (b == null) break;
+                b.velocity = dir * (trail ? 58 : 345) + Vector2.up * 42;
+                b.drag = 3;
+                b.spin = i % 2 == 0 ? 135 : -135;
+                b.life = trail ? .18f : .36f + i * .035f;
+                b.grow = -.72f;
+            }
+        }
+
+        public void Ribbons(Vector3 world, int count, float speed)
+        {
+            Vector2 at = Local(world);
+            for (int i = 0; i < count; ++i)
+            {
+                var bit = Spawn(UiKit.Rounded, at, Random.Range(19f, 34f), Color.HSVToRGB(i * .618f % 1f, .76f, 1));
+                bit.image.preserveAspect = false;
+                bit.rect.sizeDelta = new Vector2(bit.startSize * .58f, bit.startSize);
+                bit.velocity = new Vector2(Random.Range(-1f, 1f), Random.Range(.18f, .86f)) * speed;
+                bit.gravity = 1900;
+                bit.drag = 1.9f;
+                bit.life = Random.Range(.62f, .96f);
+                bit.spin = Random.Range(-540f, 540f);
+                bit.flip = true;
+            }
         }
 
         public void Sparkles(Vector3 world, int count, float speed, float size = 56f)
@@ -357,18 +397,31 @@ namespace DressSort
         }
 
         /// <summary>过关横幅：飘带从小弹大，停一会儿再缩回去。</summary>
-        public IEnumerator Banner(string text, float hold)
+        public IEnumerator Banner(string text, float hold, Sprite lettering = null)
         {
             Sprite ribbon = db != null ? db.rewardRibbon : null;
             RectTransform root = UiKit.Rect(layer, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, 120f),
                 new Vector2(900f, 267f));
             Image glow = UiKit.Icon(root, "Glow", Glow, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 700f));
-            glow.color = new Color(1f, 0.95f, 0.75f, 0.85f);
-            if (ribbon != null)
-                UiKit.Icon(root, "Ribbon", ribbon, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 267f));
-            Text label = Word(text, new Vector2(0f, 26f), 84, Color.white, new Color32(0x8A, 0x1E, 0x3A, 0xFF));
-            label.rectTransform.SetParent(root, false);
-            label.rectTransform.anchoredPosition = new Vector2(0f, 26f);
+            if (lettering != null)
+            {
+                var shade = UiKit.Stretch(layer, "Banner");
+                shade.SetSiblingIndex(root.GetSiblingIndex());
+                var dim = shade.gameObject.AddComponent<Image>();
+                dim.color = new Color32(9, 13, 44, 153);
+                dim.raycastTarget = false;
+                glow.color = new Color(1f, .85f, .5f, .4f);
+                UiKit.Icon(root, "Title", lettering, Vector2.one * .5f, Vector2.zero, new Vector2(766f, 236f));
+            }
+            else
+            {
+                glow.color = new Color(1f, .95f, .75f, .85f);
+                if (ribbon != null)
+                    UiKit.Icon(root, "Ribbon", ribbon, Vector2.one * .5f, Vector2.zero, new Vector2(900f, 267f));
+                Text label = Word(text, new Vector2(0f, 26f), 84, Color.white, new Color32(0x8A, 0x1E, 0x3A, 0xFF));
+                label.rectTransform.SetParent(root, false);
+                label.rectTransform.anchoredPosition = new Vector2(0f, 26f);
+            }
 
             float t = 0f;
             const float inTime = 0.38f;

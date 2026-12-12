@@ -12,7 +12,10 @@ namespace DressSort
 
         public static Sprite MatIcon(GameDatabase db, int mat)
         {
-            if (db == null || db.craftMats == null || mat < 0 || mat >= db.craftMats.Count) return null;
+            if (mat < 0 || mat >= CraftCatalog.MatCount) return null;
+            Sprite art = Ui3DKits.GetSprite("loom_" + CraftCatalog.MatKeys[mat]);
+            if (art != null) return art;
+            if (db == null || db.craftMats == null || mat >= db.craftMats.Count) return null;
             return db.craftMats[mat];
         }
 

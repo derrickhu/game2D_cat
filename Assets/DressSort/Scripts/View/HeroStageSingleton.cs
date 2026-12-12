@@ -129,8 +129,43 @@ namespace DressSort
             SetRoomSkin(currentRoomSkin);
         }
 
+        SpriteRenderer backdrop, podium;
+        Sprite dayRoom, showRoom;
+
+        SpriteRenderer StageLayer(Sprite sprite, int order)
+        {
+            var layer = new GameObject(sprite.name).AddComponent<SpriteRenderer>();
+            layer.transform.SetParent(boutiqueRoot.transform, false);
+            layer.sprite = sprite;
+            layer.sortingOrder = order;
+            return layer;
+        }
+
+        // 与推镜同步，按脚底投影定位台面，保持真实角色与道具的深度和触控。
+        static void FitLayer(Camera cam, SpriteRenderer layer, float z, float y, float width, float height)
+        {
+            var origin = cam.ViewportToWorldPoint(new Vector3(0, 0, z));
+            float w = Vector3.Distance(origin, cam.ViewportToWorldPoint(new Vector3(width, 0, z)));
+            float h = Vector3.Distance(origin, cam.ViewportToWorldPoint(new Vector3(0, height, z)));
+            var size = layer.sprite.bounds.size;
+            layer.transform.SetPositionAndRotation(cam.ViewportToWorldPoint(new Vector3(.5f, y, z)), cam.transform.rotation);
+            layer.transform.localScale = new Vector3(w / size.x, h / size.y, 1);
+        }
+
         void BuildRoomGeometry()
         {
+            var room = Ui3DKits.GetSprite("lobby_room");
+            var baseArt = Ui3DKits.GetSprite("lobby_plinth");
+            if (room && baseArt)
+            {
+                showRoom = room;
+                dayRoom = Ui3DKits.GetSprite("lobby_day") ?? room;
+                backdrop = StageLayer(room, -60);
+                podium = StageLayer(baseArt, -50);
+                propTrimMat = MakeBoutiqueMat("Mat_BoutiqueGold", null,
+                    new Color(0.94f, 0.80f, 0.56f, 1f), 0.34f, 28f, 0.24f);
+                return;
+            }
             roomMat = MakeBoutiqueMat("Mat_BoutiqueRoom", TexRes + "room_ch1_boutique",
                 new Color(1f, 0.97f, 0.94f, 1f), 0.14f, 16f, 0.10f);
             floorAccentMat = MakeBoutiqueMat("Mat_BoutiqueRug", null,
@@ -423,6 +458,7 @@ namespace DressSort
             BuildBoutiqueWorld();
             activeHostSlot = hostSlot;
             activeScreen = screen;
+            if (backdrop) backdrop.sprite = screen == ScreenId.Home ? dayRoom : showRoom;
             syncToWorldPlinth = alignWith3DPlinth;
 
             if (sharedStage == null && PaperDoll3DStage.CanCreate() && hostSlot != null)
@@ -458,6 +494,7 @@ namespace DressSort
         {
             BuildBoutiqueWorld();
             activeScreen = screen;
+            if (backdrop) backdrop.sprite = screen == ScreenId.Home ? dayRoom : showRoom;
             bool showBoutique = screen == ScreenId.Home || screen == ScreenId.DressUp;
             if (boutiqueRoot != null)
                 boutiqueRoot.SetActive(showBoutique);
@@ -478,6 +515,11 @@ namespace DressSort
         public void SetRoomSkin(int bgIndex)
         {
             currentRoomSkin = Mathf.Clamp(bgIndex, 0, RoomWallTints.Length - 1);
+            if (backdrop)
+            {
+                backdrop.color = currentRoomSkin == 4 ? Color.white : RoomWallTints[currentRoomSkin];
+                podium.color = currentRoomSkin == 4 ? Color.white : RoomRugTints[currentRoomSkin];
+            }
             if (roomMat != null && roomMat.mainTexture == null)
                 roomMat.SetColor("_Color", RoomWallTints[currentRoomSkin]);
             if (floorAccentMat != null)
@@ -533,6 +575,14 @@ namespace DressSort
             Vector3 feetVp = cam.WorldToViewportPoint(CameraDirector3D.BoutiqueWorldOrigin);
             Vector3 headVp = cam.WorldToViewportPoint(CameraDirector3D.BoutiqueWorldOrigin + new Vector3(0f, 1.54f, 0f));
             if (feetVp.z <= 0.1f || headVp.z <= 0.1f) return;
+
+            if (backdrop && podium)
+            {
+                float h = 1.03f + Mathf.Max(0, feetVp.y - .33f) * 1.55f;
+                FitLayer(cam, backdrop, feetVp.z + 2, h * .5f - .01f, 1.01f, h);
+                float platformH = .19f * cam.aspect;
+                FitLayer(cam, podium, feetVp.z + 1, feetVp.y - platformH * .17f, .85f, platformH);
+            }
 
             // PaperDoll3DStage RT 中角色脚底位于 UV.y ≈ 0.128，头顶位于 UV.y ≈ 0.905（跨度 0.777）
             float dollVpH = Mathf.Clamp(headVp.y - feetVp.y, 0.22f, 0.75f);

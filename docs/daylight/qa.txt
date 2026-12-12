@@ -1,0 +1,27 @@
+BERRY PASS hit rank
+BERRY PASS hit workshop
+BERRY PASS hit checkin
+BERRY PASS hit quest
+BERRY PASS hit circle
+BERRY PASS hit event
+BERRY PASS dress
+BERRY PASS locked preview
+BERRY PASS restore
+BERRY PASS tab 1
+BERRY PASS tab 2
+BERRY PASS tab 0
+BERRY PASS save home
+BERRY PASS back home
+BERRY PASS day restored
+BERRY PASS start next 7
+BERRY PASS pause open
+BERRY PASS closed Btn_继续
+BERRY PASS pause open
+BERRY PASS closed Btn_重新开始
+BERRY PASS pause open
+BERRY PASS closed Btn_返回首页
+BERRY PASS back from pause
+BERRY END errors=0 frames=331
+BERRY layout + palette + sound PASS
+BERRY palette silhouettes PASS
+BERRY atlas PASS 22

@@ -76,7 +76,7 @@ namespace DressSort
         {
             if (hud == null || hud.DrawerInner == null || resetPreviewButton != null) return;
             resetPreviewButton = Ui3DKits.MakeJellyButton(hud.DrawerInner, "ResetPreview",
-                Ui3DKits.Keys.BtnCocoa, "还原穿搭", new Vector2(0.5f, 0f),
+                "lobby_lilac", "还原穿搭", new Vector2(0.5f, 0f),
                 new Vector2(364f, 70f), new Vector2(228f, 92f), Ui3DKits.T3, Ui3DKits.CreamLight,
                 outlineText: true, pressedScale: 0.92f, onClick: ResetPreview);
             Ui3DKits.AddSoftShadow(resetPreviewButton.targetGraphic, new Vector2(0f, -5f));
@@ -357,7 +357,7 @@ namespace DressSort
             if (hud == null) return;
             if (previewLocked == null)
             {
-                hud.SetSaveJelly("保存搭配", Ui3DKits.Keys.BtnRose, 460f, Ui3DKits.T1, darkInk: false);
+                hud.SetSaveJelly("保存搭配", "lobby_lime", 540f, 47, darkInk: false);
                 if (resetPreviewButton != null)
                     resetPreviewButton.gameObject.SetActive(false);
                 if (hud.saveButton != null)
@@ -366,7 +366,7 @@ namespace DressSort
             }
 
             string desc = app.Wardrobe.DescribeSource(previewLocked, out _);
-            hud.SetSaveJelly(desc, Ui3DKits.Keys.BtnMint, 650f, Ui3DKits.T3, darkInk: false);
+            hud.SetSaveJelly(desc, "lobby_blue", 650f, Ui3DKits.T3, darkInk: false);
             if (hud.saveButton != null)
                 ((RectTransform)hud.saveButton.transform).anchoredPosition = new Vector2(-118f, 70f);
             if (resetPreviewButton != null)
