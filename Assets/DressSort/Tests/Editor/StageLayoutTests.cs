@@ -67,7 +67,8 @@ namespace DressSort.Tests.Editor
             {
                 var stage = new StageLayout(columns, rows, height);
                 float bottom = stage.RailY + StageLayout.PinHeight + stage.Size + (rows - 1) * stage.Step;
-                Assert.Less(bottom, height - stage.HoldY - stage.HeldSize * .5f);
+                float airGap = height - stage.HoldY - stage.HeldSize * .5f - bottom;
+                Assert.GreaterOrEqual(airGap, 140f);
                 Assert.GreaterOrEqual(stage.Step, stage.Size);
                 Assert.Less(stage.LaneWidth, stage.Pitch);
                 Assert.Greater(stage.HeldSize, stage.Size);
@@ -80,7 +81,7 @@ namespace DressSort.Tests.Editor
         {
             var stage = new StageLayout(8, 8, 1880);
             Assert.Less(stage.Size, new StageLayout(5, 6, 1880).Size);
-            Assert.Greater(stage.Size * .8f, 84f);
+            Assert.Greater(stage.Size * .8f, 80f);
             Assert.GreaterOrEqual(stage.Pitch - stage.Size, 14f);
             Assert.GreaterOrEqual(stage.Step, stage.Size);
             for (int i = 0; i < 8; ++i)

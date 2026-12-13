@@ -15,17 +15,28 @@ namespace DressSort
         {
             Columns = Mathf.Max(1, columns);
             rows = Mathf.Max(1, rows);
-            Pitch = Mathf.Min(280f, 982f / Columns);
-            HoldY = Mathf.Clamp(availableHeight * .230f, 418f, 520f);
-            float ceiling = Mathf.Min(Columns == 3 ? 215f : Columns == 4 ? 202f : 175f, Pitch * .88f);
-            float room = Mathf.Max(1f, availableHeight - HoldY - 142f - 226f - PinHeight);
-            Size = Mathf.Min(ceiling, room / (1f + (rows - 1) * 1.02f));
+            Pitch = Mathf.Min(Columns == 3 ? 250f : Columns == 4 ? 222f : Columns == 5 ? 186f : 280f, 982f / Columns);
+            // Match the airy, delicate 19.5:9 8x8 proportion across all column/row counts
+            // and always reserve generous breathing space above the held dress & temp hook.
+            float heightScale = Mathf.Clamp(availableHeight / 2161f, 0.80f, 1.0f);
+            float ratio = Mathf.Lerp(0.90f, 1.0f, (heightScale - 0.80f) / 0.20f);
+            HoldY = Mathf.Clamp(availableHeight * .226f, 408f, 515f);
+            float colCap = Columns <= 3 ? 152f
+                : Columns == 4 ? 140f
+                : Columns == 5 ? 128f
+                : Columns == 6 ? 118f
+                : Columns == 7 ? 112f
+                : 108f;
+            float ceiling = Mathf.Min(colCap * ratio, Pitch * .88f);
+            float airGap = Mathf.Clamp(availableHeight * .086f, 142f, 178f);
+            float room = Mathf.Max(1f, availableHeight - HoldY - (96f + airGap) - 226f - PinHeight);
+            Size = Mathf.Min(ceiling, room / (1f + (rows - 1) * 1.04f));
             // Keep clean horizontal & vertical separation between adjacent outlines (zero overlap).
             Step = Mathf.Min(Size * 1.06f, (room - Size) / Mathf.Max(1, rows - 1));
-            HeldSize = Mathf.Clamp(Size * 1.34f, 179f, 236f);
+            HeldSize = Mathf.Clamp(Size * 1.48f, 162f, 192f);
             LaneWidth = Mathf.Min(Pitch - 9f, Size + 14f);
             float spare = room - Size - Step * (rows - 1);
-            RailY = 226f + Mathf.Max(0f, spare) * .42f;
+            RailY = 226f + Mathf.Max(0f, spare) * .45f;
         }
 
         public float X(int column) => (column - (Columns - 1) * .5f) * Pitch;
