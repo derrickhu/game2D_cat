@@ -16,14 +16,14 @@ namespace DressSort
             Columns = Mathf.Max(1, columns);
             rows = Mathf.Max(1, rows);
             Pitch = Mathf.Min(280f, 982f / Columns);
-            HoldY = Mathf.Clamp(availableHeight * .242f, 435f, 542f);
-            float ceiling = Mathf.Min(Columns == 3 ? 215f : Columns == 4 ? 202f : 175f, Pitch * .945f);
-            float room = Mathf.Max(1f, availableHeight - HoldY - 150f - 226f - PinHeight);
-            Size = Mathf.Min(ceiling, room / (1f + (rows - 1) * .89f));
-            // Keep space between adjacent outlines before resorting to overlap.
+            HoldY = Mathf.Clamp(availableHeight * .230f, 418f, 520f);
+            float ceiling = Mathf.Min(Columns == 3 ? 215f : Columns == 4 ? 202f : 175f, Pitch * .88f);
+            float room = Mathf.Max(1f, availableHeight - HoldY - 142f - 226f - PinHeight);
+            Size = Mathf.Min(ceiling, room / (1f + (rows - 1) * 1.02f));
+            // Keep clean horizontal & vertical separation between adjacent outlines (zero overlap).
             Step = Mathf.Min(Size * 1.06f, (room - Size) / Mathf.Max(1, rows - 1));
             HeldSize = Mathf.Clamp(Size * 1.34f, 179f, 236f);
-            LaneWidth = Mathf.Min(Pitch - 5f, Size + 16f);
+            LaneWidth = Mathf.Min(Pitch - 9f, Size + 14f);
             float spare = room - Size - Step * (rows - 1);
             RailY = 226f + Mathf.Max(0f, spare) * .42f;
         }

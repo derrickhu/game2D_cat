@@ -509,6 +509,8 @@ namespace DressSort.Tests.Editor
 
                 Assert.IsTrue(board.Verified, "SortBoard.Deal failed solvability verification at L" + lvIdx);
                 Assert.Greater(board.Recipe.Count, 0, "Empty recipe at L" + lvIdx);
+                for (int c = 0; c < board.ColumnCount; c++)
+                    Assert.IsFalse(board.IsColumnSolved(c), "Pre-solved column " + c + " at start of L" + lvIdx);
 
                 for (int s = 0; s < board.Recipe.Count; s++)
                 {

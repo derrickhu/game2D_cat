@@ -732,8 +732,10 @@ namespace DressSort
                 key.color = Color.white;
             }
             key.gameObject.SetActive(true);
-            key.rectTransform.anchoredPosition = new Vector2(-size * 0.27f, size * 0.13f);
-            key.rectTransform.sizeDelta = new Vector2(size * 0.56f, size * 0.56f);
+            bool dense = size < 120f;
+            float keySize = size * (dense ? 0.50f : 0.56f);
+            key.rectTransform.anchoredPosition = new Vector2(size * (dense ? -0.23f : -0.27f), size * 0.13f);
+            key.rectTransform.sizeDelta = new Vector2(keySize, keySize);
         }
 
         void SetAlarm(Image view, int left, float size)
@@ -766,8 +768,9 @@ namespace DressSort
                 alarm.color = Color.white;
             }
             alarm.gameObject.SetActive(true);
-            float s = size * 0.66f;
-            alarm.rectTransform.anchoredPosition = new Vector2(size * 0.23f, size * 0.10f);
+            bool dense = size < 120f;
+            float s = size * (dense ? 0.59f : 0.66f);
+            alarm.rectTransform.anchoredPosition = new Vector2(size * (dense ? 0.20f : 0.23f), size * 0.10f);
             alarm.rectTransform.sizeDelta = new Vector2(s, s);
             alarm.rectTransform.localRotation = Quaternion.identity;
             // 闹钟上方是双铃，象牙白表盘圆心位于中心略偏下

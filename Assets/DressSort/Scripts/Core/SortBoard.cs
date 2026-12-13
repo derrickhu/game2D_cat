@@ -454,10 +454,13 @@ namespace DressSort
         public void Deal(int scrambleMoves, int seed, int parcels = 0, int alarms = 0)
         {
             Verified = false;
+            bool forbidPreSolved = scrambleMoves >= ColumnCount;
             for (int attempt = 0; attempt < 80 && !Verified; attempt++)
             {
                 var random = new Random(unchecked(seed + attempt * 7919));
                 Generate(scrambleMoves, random, parcels);
+                if (forbidPreSolved && HasAnySolvedColumn())
+                    continue;
                 Verified = PlaceKeysAndAlarms(random, alarms);
             }
             if (!Verified)
@@ -470,6 +473,15 @@ namespace DressSort
             history.Clear();
             settleHistory.Clear();
             ResetLast();
+        }
+
+        bool HasAnySolvedColumn()
+        {
+            for (int c = 0; c < ColumnCount; c++)
+            {
+                if (IsColumnSolved(c)) return true;
+            }
+            return false;
         }
 
         void Generate(int scrambleMoves, Random random, int parcels)
@@ -657,9 +669,23 @@ namespace DressSort
 
         void Scramble(List<int> pool, int moves, Random random)
         {
-            if (pool.Count == 0) return;
+            if (pool.Count == 0 || moves <= 0) return;
             int previous = -1;
-            for (int k = 0; k < moves; k++)
+            int done = 0;
+            if (moves >= pool.Count)
+            {
+                var cover = new List<int>(pool);
+                Shuffle(cover, random);
+                for (int i = 0; i < cover.Count; i++)
+                {
+                    int c = cover[i];
+                    previous = c;
+                    ReverseMove(c);
+                    recipe.Add(c);
+                    done++;
+                }
+            }
+            for (int k = done; k < moves; k++)
             {
                 int c = pool[random.Next(pool.Count)];
                 if (c == previous && pool.Count > 1)
