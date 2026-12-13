@@ -11,7 +11,7 @@ namespace DressSort
     /// </summary>
     public class RewardPanel : Panel
     {
-        const float PaperAspect = 596f / 774f;
+        const float PaperAspect = 527f / 782f;
         static readonly Color GlowGold = new Color(1f, 0.86f, 0.42f, 0.28f);
 
         static Sprite blueprintPaper;
@@ -410,8 +410,9 @@ namespace DressSort
             {
                 Image face = UiKit.Icon(sheet, "Face", art, new Vector2(0.5f, 0.5f),
                     Vector2.zero, Vector2.one * 100f);
-                face.preserveAspect = false;
+                face.preserveAspect = true;
                 Fill(face.rectTransform, 0f);
+                Ui3DKits.AddSoftShadow(face, new Vector2(0f, -10f), new Color(0.14f, 0.08f, 0.24f, 0.42f));
             }
             else
             {
@@ -427,12 +428,13 @@ namespace DressSort
                 mark.preserveAspect = true;
                 mark.raycastTarget = false;
                 RectTransform dressRect = mark.rectTransform;
-                // 裙子图标四周有透明边，框画大一点才铺满纸心。发型/翅膀小图居中，别撑破金边。
-                dressRect.anchorMin = hair ? new Vector2(0.14f, 0.12f) : new Vector2(-0.04f, 0.06f);
-                dressRect.anchorMax = hair ? new Vector2(0.86f, 0.84f) : new Vector2(1.04f, 0.90f);
+                // 3D 烫金图纸框顶部有立体五角星徽章，装扮图标居中落在下方内凹奶油展区，绝不压星压框。
+                dressRect.anchorMin = hair ? new Vector2(0.16f, 0.14f) : new Vector2(0.08f, 0.12f);
+                dressRect.anchorMax = hair ? new Vector2(0.84f, 0.72f) : new Vector2(0.92f, 0.75f);
                 dressRect.offsetMin = Vector2.zero;
                 dressRect.offsetMax = Vector2.zero;
                 WardrobeStyleCatalog.BindItemIconZeroFlash(mark, item);
+                Ui3DKits.AddSoftShadow(mark, new Vector2(0f, -6f), new Color(0.32f, 0.20f, 0.12f, 0.26f));
             }
 
             if (Db != null && Db.rewardSparkle != null)

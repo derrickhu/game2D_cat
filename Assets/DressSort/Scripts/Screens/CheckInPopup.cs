@@ -292,7 +292,7 @@ namespace DressSort
                     icon.sprite = paper != null ? paper : Ui3DKits.GetSprite("atelier_tab_track", true);
                     icon.preserveAspect = true;
                     icon.color = Color.white;
-                    icon.rectTransform.sizeDelta = new Vector2(120f, 146f);
+                    icon.rectTransform.sizeDelta = new Vector2(106f, 156f);
                     if (wide) icon.rectTransform.anchoredPosition = new Vector2(-86f, 2f);
                     if (mark == null)
                         mark = UiKit.Icon(icon.transform, "Mark", null, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one);
@@ -300,8 +300,8 @@ namespace DressSort
                     mark.preserveAspect = true;
                     mark.gameObject.SetActive(hair != null);
                     RectTransform picture = mark.rectTransform;
-                    picture.anchorMin = new Vector2(0.08f, 0.08f);
-                    picture.anchorMax = new Vector2(0.92f, 0.92f);
+                    picture.anchorMin = new Vector2(0.15f, 0.14f);
+                    picture.anchorMax = new Vector2(0.85f, 0.72f);
                     picture.offsetMin = Vector2.zero;
                     picture.offsetMax = Vector2.zero;
                     if (hair != null)
