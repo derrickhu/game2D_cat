@@ -231,6 +231,32 @@ namespace DressSort
 #endif
         }
 
+        /// <summary>监听切前台并透传本次回流的 launch_scene / referrerAppId / query，供 PublishSdk 归因使用。</summary>
+        public static bool OnShowLaunchOptions(Action<string, string, System.Collections.Generic.Dictionary<string, string>> onShow)
+        {
+#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+            if (Application.isEditor) return false;
+            WeChatWASM.WX.OnShow(res =>
+            {
+                string scene = res != null && res.scene > 0 ? Convert.ToInt64(res.scene).ToString() : "";
+                string refAppId = res != null && res.referrerInfo != null ? (res.referrerInfo.appId ?? "") : "";
+                var query = new System.Collections.Generic.Dictionary<string, string>();
+                if (res != null && res.query != null)
+                {
+                    foreach (var kv in res.query)
+                    {
+                        if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null)
+                            query[kv.Key] = kv.Value;
+                    }
+                }
+                onShow?.Invoke(scene, refAppId, query);
+            });
+            return true;
+#else
+            return false;
+#endif
+        }
+
         /// <summary>切到后台时收口本局。编辑器里没有，返回 false。</summary>
         public static bool OnHide(Action hide)
         {

@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.gp.publish-sdk": "file:../../publish_sdk/packages/sdk-unity",
     "com.qq.weixin.minigame": "file:com.qq.weixin.minigame",
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#v10.0.0",
     "com.unity.ide.visualstudio": "2.0.22",
