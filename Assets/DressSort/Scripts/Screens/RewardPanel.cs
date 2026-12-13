@@ -11,7 +11,7 @@ namespace DressSort
     /// </summary>
     public class RewardPanel : Panel
     {
-        const float PaperAspect = 527f / 782f;
+        const float PaperAspect = 607f / 782f;
         static readonly Color GlowGold = new Color(1f, 0.86f, 0.42f, 0.28f);
 
         static Sprite blueprintPaper;
@@ -428,9 +428,9 @@ namespace DressSort
                 mark.preserveAspect = true;
                 mark.raycastTarget = false;
                 RectTransform dressRect = mark.rectTransform;
-                // 3D 烫金图纸框顶部有立体五角星徽章，装扮图标居中落在下方内凹奶油展区，绝不压星压框。
-                dressRect.anchorMin = hair ? new Vector2(0.16f, 0.14f) : new Vector2(0.08f, 0.12f);
-                dressRect.anchorMax = hair ? new Vector2(0.84f, 0.72f) : new Vector2(0.92f, 0.75f);
+                // 柔软 3D 展开图纸顶部为卷轴折边，装扮图标居中落在下方柔软奶白纸面，避开卷边与右下微卷角。
+                dressRect.anchorMin = hair ? new Vector2(0.16f, 0.14f) : new Vector2(0.08f, 0.11f);
+                dressRect.anchorMax = hair ? new Vector2(0.84f, 0.72f) : new Vector2(0.90f, 0.75f);
                 dressRect.offsetMin = Vector2.zero;
                 dressRect.offsetMax = Vector2.zero;
                 WardrobeStyleCatalog.BindItemIconZeroFlash(mark, item);
