@@ -37,6 +37,10 @@ namespace DressSort
             return view;
         }
 
+        // The panel owns the intro and refill coroutines. Leaving cancels them before
+        // their last frame, so the previous run must not block the next OnShow.
+        void OnDisable() => Busy = false;
+
         public void Bind(PackBoard next, ItemDef[] dresses)
         {
             StopAllCoroutines();
@@ -447,11 +451,12 @@ namespace DressSort
             {
                 PackBoard.Boarding b = list[i];
                 yield return FlyToSeat(b, i);
-                hud.SetProgress(b.CarDone ? b.Car + 1 : b.Car, b.CarDone ? 0 : b.Seat + 1, PackBoard.SeatsOf(b.Car));
+                hud.SetProgress(b.Car, b.Seat + 1, PackBoard.SeatsOf(b.Car));
                 if (!b.CarDone) continue;
 
                 yield return new WaitForSeconds(0.25f);
                 yield return DriveAway(b.Car);
+                hud.SetProgress(b.Car + 1, 0, b.Won ? 0 : PackBoard.SeatsOf(b.Car + 1));
                 if (onCarDone != null) yield return onCarDone(b.Car);
                 if (b.Won) break;
                 hud.ShowCar(b.Car + 1);

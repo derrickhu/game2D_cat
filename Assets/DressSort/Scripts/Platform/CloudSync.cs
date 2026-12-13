@@ -110,6 +110,7 @@ namespace DressSort
 
         IEnumerator PullOnStartup()
         {
+            long startLocalAt = _m.updatedAt;
             CloudReply reply = null;
             string err = null;
             yield return Backend.Call(CloudConfig.PullPath, "{}", (s, r, e) => { reply = r; err = e; });
@@ -135,13 +136,21 @@ namespace DressSort
                 yield break;
             }
 
-            // 只在本地无档或云端明确更新时下行。
-            if (!hasLocal || remoteAt > _m.updatedAt)
+            // 按启动拉云前的快照时间戳判定，避免 startup-timeout 期间本地一次 Save()
+            // 掩盖云端更新进度、导致几秒后 push 撞 409 STALE_UPDATE 才突然覆写。
+            if (!hasLocal || remoteAt > startLocalAt)
             {
                 Import(remoteAt, meta, "startup");
                 yield break;
             }
 
+            // 本地确实比云端更新：把已知远端版本对齐到 baseRemote，避免首推无意义 409。
+            if (remoteAt > _m.baseRemote)
+            {
+                _m.baseRemote = remoteAt;
+                WriteMeta();
+                PlayerPrefs.Save();
+            }
             Confirm();
             if (_m.updatedAt > remoteAt && !_m.dirty) Touch();
             else if (_m.dirty) Schedule("startup-local-newer");

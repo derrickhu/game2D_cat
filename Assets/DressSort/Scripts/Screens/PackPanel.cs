@@ -170,7 +170,8 @@ namespace DressSort
         IEnumerator BoardRoutine(List<PackBoard.Boarding> list, bool adClosed)
         {
             int run = runId;
-            RefreshChrome();
+            // BoardAll has already advanced the model. Let each landing advance the HUD.
+            hud.SetActions(false, false);
             yield return view.PlayBoard(list, CarReward);
             if (run != runId) yield break;
             RefreshChrome();

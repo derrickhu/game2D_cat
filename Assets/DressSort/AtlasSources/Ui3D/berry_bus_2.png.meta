@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: DnJNsC/5AS6uXBGIQQzWOFKflHzfcZZTgQgVYnNn7HgeXwuPVMf4Lh8=
+guid: Wn5K5impUHpZgFJYgtDTABRrdbVfx+omKog0vRrTy9WniafctMjjyfk=
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -76,7 +76,7 @@ TextureImporter:
     maxPlaceholderSize: 32
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 2
+    textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0
@@ -132,7 +132,7 @@ TextureImporter:
     maxPlaceholderSize: 32
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 1
+    textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0

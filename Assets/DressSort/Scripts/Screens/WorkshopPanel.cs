@@ -82,6 +82,13 @@ namespace DressSort
             DismissCelebrate();
             CloseGm();
             StopAllCoroutines();
+            if (hud != null)
+                foreach (var icon in hud.stockIcons)
+                    if (icon != null)
+                    {
+                        icon.transform.localScale = Vector3.one;
+                        icon.transform.localRotation = Quaternion.identity;
+                    }
             toastRoutine = null;
         }
 
@@ -307,8 +314,8 @@ namespace DressSort
             Color ink = (owned || ready) ? Color.white : new Color32(0x5A, 0x42, 0x7E, 0xFF);
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
                 new Vector2(0.5f, 0f), new Vector2(infoLeft + 244f, 70f), new Vector2(488f, 84f),
-                34, ink, outlineText: owned || ready, pressedScale: 0.94f,
-                onClick: () => OnCard(item, card));
+                34, ink, outlineText: owned || ready, pressedScale: 0.94f);
+            Sfx.BindSilent(button, () => OnCard(item, card));
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -5f));
             if (ready)
                 button.gameObject.AddComponent<Ui3DBreathe>();
@@ -405,8 +412,8 @@ namespace DressSort
             Color ink = (owned || ready) ? Color.white : new Color32(0x5A, 0x42, 0x7E, 0xFF);
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
                 new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(376f, 76f),
-                32, ink, outlineText: owned || ready, pressedScale: 0.93f,
-                onClick: () => OnCard(item, card));
+                32, ink, outlineText: owned || ready, pressedScale: 0.93f);
+            Sfx.BindSilent(button, () => OnCard(item, card));
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -4f));
             if (ready)
                 button.gameObject.AddComponent<Ui3DBreathe>();
@@ -477,6 +484,18 @@ namespace DressSort
             }
         }
 
+        IEnumerator IndicateShortage(RectTransform icon)
+        {
+            for (float t = 0; t < 1; t += Time.deltaTime / .48f)
+            {
+                icon.localScale = Vector3.one * (1 + .32f * Mathf.Sin(t * Mathf.PI));
+                icon.localRotation = Quaternion.Euler(0, 0, 14 * Mathf.Sin(t * 4 * Mathf.PI) * (1 - t));
+                yield return null;
+            }
+            icon.localScale = Vector3.one;
+            icon.localRotation = Quaternion.identity;
+        }
+
         string DescribeShortage(ItemDef item)
         {
             int[] need = CraftCatalog.RecipeOf(item.id);
@@ -486,7 +505,11 @@ namespace DressSort
                 if (need[m] <= 0) continue;
                 int have = app.Wardrobe.MaterialCount((CraftMat)m);
                 if (have < need[m])
+                {
+                    if (hud.stockIcons[m] != null)
+                        StartCoroutine(IndicateShortage(hud.stockIcons[m].rectTransform));
                     return "还差 " + (need[m] - have) + " 份" + CraftCatalog.MatNames[m] + "，继续闯关收集";
+                }
             }
             return "还差一些材料，继续闯关收集吧";
         }
@@ -495,30 +518,29 @@ namespace DressSort
         {
             if (app.Wardrobe.IsUnlocked(item))
             {
-                Sfx.Play(SfxId.Equip);
-                app.Wardrobe.Equip(item);
-                app.Show(ScreenId.DressUp);
+                Sfx.Play(SfxId.Tap);
+                app.ShowFitting(item);
                 return;
             }
             if (!app.Wardrobe.Craft(item))
             {
                 Sfx.Play(SfxId.Deny);
+                WxBridge.Vibrate(WxBridge.Buzz.Light);
                 Toast(DescribeShortage(item));
                 return;
             }
-            Sfx.Play(SfxId.Craft);
+            Sfx.Play(SfxId.Sew);
+            WxBridge.Vibrate(WxBridge.Buzz.Light);
             Analytics.WorkshopCraft(item.id, item.slot.ToString());
             Refresh();
             DismissCelebrate();
-            celebrate = CraftCelebrate.Show(root, item, app.Database, () => WearNow(item), DismissCelebrate);
+            celebrate = CraftCelebrate.Show(root, item, app.Database, hud.stockIcons, () => WearNow(item), DismissCelebrate);
         }
 
         void WearNow(ItemDef item)
         {
             DismissCelebrate();
-            Sfx.Play(SfxId.Equip);
-            app.Wardrobe.Equip(item);
-            app.Show(ScreenId.DressUp);
+            app.ShowFitting(item);
         }
 
         void DismissCelebrate()

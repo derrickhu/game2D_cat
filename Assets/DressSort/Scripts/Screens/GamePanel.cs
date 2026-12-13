@@ -199,7 +199,7 @@ namespace DressSort
 
             if (!Application.isPlaying || !isActiveAndEnabled) return;
             if (intro && LevelCatalog.IsHard(level)) Sfx.Play(SfxId.HardLevel);
-            board.PlayDealIn();
+            board.PlayDealIn(app.PageCovered ? .065f : 0f);
             if (intro) ShowLesson();
         }
 

@@ -53,6 +53,13 @@ namespace DressSort
         Fold2,
         Fold3,
         Fold4,
+        FabricLift,
+        Rail,
+        Silk,
+        Pin,
+        Feather,
+        Sew,
+        Reveal,
     }
 
     public enum BgmId
@@ -84,6 +91,8 @@ namespace DressSort
             "level_finale", "confetti_pop", "deal_in", "steps_warn", "hard_level",
             "pack_gate", "pack_hop", "pack_seat", "car_depart", "car_arrive", "pack_reward",
             "wardrobe_clip", "wardrobe_catch", "wardrobe_fold1", "wardrobe_fold2", "wardrobe_fold3", "wardrobe_fold4",
+            "atelier_brush", "atelier_rail", "atelier_silk", "atelier_pin", "atelier_feather",
+            "atelier_sew", "atelier_reveal",
         };
 
         static AudioSource oneShot;
@@ -95,9 +104,20 @@ namespace DressSort
         static bool heard;
         static string currentTrack;
 
+        static float nextFitting, nextClip, nextCatch;
+
+        public static void Fitting(ItemSlot slot)
+        {
+            if (!Application.isPlaying || Time.unscaledTime < nextFitting) return;
+            nextFitting = Time.unscaledTime + .105f;
+            Play(slot == ItemSlot.Hair ? SfxId.Pin : slot == ItemSlot.Wings ? SfxId.Feather : SfxId.Silk);
+            WxBridge.Vibrate(WxBridge.Buzz.Light);
+        }
+
         public static void Install()
         {
             if (oneShot != null) return;
+            nextFitting = nextClip = nextCatch = 0;
             var go = new GameObject("Sfx");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<AudioListener>();
@@ -117,6 +137,21 @@ namespace DressSort
         {
             if (!Application.isPlaying) return;
             Install();
+            // Multiple columns can settle on the same frame during a shuffle.
+            if (id == SfxId.HangerClip || id == SfxId.HandCatch)
+            {
+                float now = Time.unscaledTime;
+                if (id == SfxId.HangerClip)
+                {
+                    if (now < nextClip) return;
+                    nextClip = now + .065f;
+                }
+                else
+                {
+                    if (now < nextCatch) return;
+                    nextCatch = now + .075f;
+                }
+            }
             heard = true;
             AudioClip clip = Clip(id);
             if (clip != null)
@@ -384,6 +419,15 @@ namespace DressSort
         {
             switch (id)
             {
+                case SfxId.FabricLift: return .32f;
+                case SfxId.Rail: return .44f;
+                case SfxId.HandCatch: return .54f;
+                case SfxId.HangerClip: return .68f;
+                case SfxId.Silk:
+                case SfxId.Pin:
+                case SfxId.Feather: return .46f;
+                case SfxId.Sew: return .53f;
+                case SfxId.Reveal: return .72f;
                 case SfxId.Tap:
                 case SfxId.Popup:
                     return 0.62f;
@@ -391,9 +435,11 @@ namespace DressSort
                     return 0.5f;
                 case SfxId.Stuck:
                     return 0.8f;
+                case SfxId.Finale: return .36f;
+                case SfxId.GiftPop: return .36f;
+                case SfxId.Claim: return .48f;
+                case SfxId.Confetti: return .18f;
                 case SfxId.Win:
-                case SfxId.GiftPop:
-                case SfxId.Finale:
                 case SfxId.Clear:
                 case SfxId.Clear2:
                 case SfxId.Clear3:
@@ -408,7 +454,6 @@ namespace DressSort
                 case SfxId.Drop:
                     return 0.6f;
                 case SfxId.Land:
-                case SfxId.Confetti:
                 case SfxId.HardLevel:
                     return 0.85f;
                 default:

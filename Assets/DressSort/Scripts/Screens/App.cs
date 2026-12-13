@@ -79,6 +79,8 @@ namespace DressSort
         CameraDirector3D cameraDirector;
         HeroStageSingleton heroStage;
         Image pageCover;
+        Coroutine pageTransition;
+        int pageTransitionSeq;
         CanvasGroup gameInput;
         public bool RewardOverGame { get; private set; }
         bool firstShow = true;
@@ -169,7 +171,9 @@ namespace DressSort
             if (Wardrobe == null) return;
             Wardrobe.Reload();
             SetBackground(Wardrobe.EquippedBg);
-            if (current != ScreenId.Game && current != ScreenId.Reward)
+            // 局内（主线关 / 领奖 / 活动专车）收到延迟云存档恢复时不得重进当前页，
+            // 否则活动页会二次触发 TryBeginPack()，轻则白扣每日次数，重则当场被踢回首页。
+            if (current != ScreenId.Game && current != ScreenId.Reward && current != ScreenId.Pack)
                 Show(current);
         }
 
@@ -577,6 +581,15 @@ namespace DressSort
             frame.gameObject.SetActive(false);
         }
 
+        public bool PageCovered => pageCover != null && pageCover.gameObject.activeInHierarchy;
+
+        public void ShowFitting(ItemDef item)
+        {
+            Wardrobe.Equip(item);
+            PanelOf<DressUpPanel>(ScreenId.DressUp).PendingFitting = item;
+            Show(ScreenId.DressUp);
+        }
+
         void DismissReward()
         {
             if (!RewardOverGame) return;
@@ -611,6 +624,13 @@ namespace DressSort
             bool smoothBoutiqueSwap = (current == ScreenId.Home && id == ScreenId.DressUp)
                 || (current == ScreenId.DressUp && id == ScreenId.Home);
 
+            if (pageTransition != null)
+            {
+                StopCoroutine(pageTransition);
+                pageTransition = null;
+                pageCover.gameObject.SetActive(false);
+            }
+            pageTransitionSeq++;
             if (firstShow || smoothBoutiqueSwap || pageCover == null || !Application.isPlaying)
             {
                 firstShow = false;
@@ -618,18 +638,37 @@ namespace DressSort
                 return;
             }
 
-            StopCoroutine("ShowCovered");
-            StartCoroutine(ShowCovered(id));
+            pageTransition = StartCoroutine(ShowCovered(id, pageTransitionSeq));
         }
 
-        IEnumerator ShowCovered(ScreenId id)
+        IEnumerator ShowCovered(ScreenId id, int seq)
         {
             pageCover.gameObject.SetActive(true);
             pageCover.transform.SetAsLastSibling();
-            yield return null;
+            // Tint the existing fabric texture. Keep input captured through the cut.
+            Color indigo = new Color(.17f, .13f, .32f);
+            for (float t = 0; t < .09f; t += Time.unscaledDeltaTime)
+            {
+                if (seq != pageTransitionSeq) yield break;
+                indigo.a = Mathf.SmoothStep(0, 1, t / .09f);
+                pageCover.color = indigo;
+                yield return null;
+            }
+            if (seq != pageTransitionSeq) yield break;
+            indigo.a = 1;
+            pageCover.color = indigo;
             ApplyShow(id);
-            yield return new WaitForSeconds(0.2f);
+            if (seq != pageTransitionSeq) yield break;
+            for (float t = 0; t < .15f; t += Time.unscaledDeltaTime)
+            {
+                if (seq != pageTransitionSeq) yield break;
+                indigo.a = Mathf.SmoothStep(1, 0, t / .15f);
+                pageCover.color = indigo;
+                yield return null;
+            }
+            if (seq != pageTransitionSeq) yield break;
             pageCover.gameObject.SetActive(false);
+            pageTransition = null;
         }
 
         void ApplyShow(ScreenId id)

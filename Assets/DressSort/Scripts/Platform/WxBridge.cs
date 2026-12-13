@@ -84,18 +84,30 @@ namespace DressSort
 
         public enum Buzz { Light, Medium, Heavy }
 
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-        static float _lastBuzz = -1f;
-#endif
+        // Light pulses should not mask a completion. A stronger pulse may interrupt
+        // the cooldown, but never queue a stale vibration after the player leaves.
+        public struct PulseGate
+        {
+            float until, earliest;
+            Buzz previous;
 
-        /// <summary>短震。连点时 60ms 内只震一次，免得手机嗡成一片。</summary>
+            public bool Accept(Buzz strength, float now)
+            {
+                if (now < earliest || (now < until && strength <= previous)) return false;
+                earliest = now + .065f;
+                until = now + (strength == Buzz.Heavy ? .34f : strength == Buzz.Medium ? .22f : .155f);
+                previous = strength;
+                return true;
+            }
+        }
+
+        static PulseGate pulses;
+
         public static void Vibrate(Buzz strength)
         {
+            if (!Application.isPlaying || !pulses.Accept(strength, Time.unscaledTime)) return;
 #if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
             if (Application.isEditor) return;
-            float now = Time.unscaledTime;
-            if (now - _lastBuzz < 0.06f) return;
-            _lastBuzz = now;
             try
             {
                 WeChatWASM.WX.VibrateShort(new WeChatWASM.VibrateShortOption

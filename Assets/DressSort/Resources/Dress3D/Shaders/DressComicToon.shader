@@ -14,6 +14,8 @@ Shader "DressSort/ComicToon3D"
         _OutlineWidth ("Outline Width (0 = Off, >0 = Smooth Inverted Hull)", Float) = 0.0
         _ShadowTint ("Shadow Tint", Color) = (0.91, 0.85, 0.92, 1)
         _RimStrength ("Rim Catchlight", Range(0, 1)) = 0.18
+        _RoomFill ("Room edge light / strength", Vector) = (1,1,1,0)
+        _FloorFill ("Reflected floor light", Vector) = (1,1,1,0)
         _LightDir ("Key Light Dir", Vector) = (-0.32, 0.68, -0.66, 0)
         _IsFace ("Face Soft Mode", Range(0, 1)) = 0.0
         _UseVertexAO ("Use Baked Vertex Alpha AO", Float) = 0.0
@@ -55,6 +57,8 @@ Shader "DressSort/ComicToon3D"
             fixed4 _ShadowTint;
             float _RimStrength;
             float4 _LightDir;
+            half4 _RoomFill;
+            half4 _FloorFill;
             float _IsFace;
             float _UseVertexAO;
             float _SoftWrap;
@@ -223,6 +227,24 @@ Shader "DressSort/ComicToon3D"
                     float rim = pow(max(1e-4, saturate(1.0 - ndv)), 2.8) * saturate(N.y * 0.45 + 0.65) * ao;
                     float3 rimCol = lerp(float3(1.0, 0.94, 0.89), saturate(baseCol * 0.50 + 0.50), clothK);
                     lit += rimCol * (rim * _RimStrength * lerp(1.0, 0.48, _IsFace) * lerp(1.0, 0.70, clothK));
+
+                    // Hero only. Soft grazing light from the open side of the set.
+                    // Compensate for the broad baked key, preserving dark dyed cloth.
+                    if (_RoomFill.a > 0.0)
+                    {
+                        half facing = saturate(ndv);
+                        half edge = 1.0h - facing;
+                        half side = saturate(0.52h + 0.46h * N.x + 0.24h * N.y);
+                        half occlusion = lerp(0.68h, 1.0h, ao);
+                        half fill = (1.0h - smoothstep(-0.42h, 0.80h, ndl)) * occlusion;
+                        half fabric = _FloorFill.a;
+                        half3 reflectance = lerp(0.38h + 0.62h * baseCol, 0.14h + 0.86h * baseCol, clothK);
+                        half edgeLight = edge * (0.55h + side) * smoothstep(-0.8h, 0.38h, N.y);
+                        half3 ambient = _RoomFill.rgb * (edgeLight * (0.26h + 0.12h * fabric) + 0.08h * fill);
+                        ambient += _FloorFill.rgb * (0.115h * floorBounce);
+                        half form = (1.0h - 0.17h * fill - 0.10h * (1.0h - ao)) * (1.0h - 0.035h * fabric);
+                        lit = lerp(lit, lit * form + ambient * reflectance * occlusion, _RoomFill.a);
+                    }
 
                     // 3D 拖拽磁吸高亮 / 归类流光加成（默认 0 零开销）
                     if (highlightGlow > 0.001)

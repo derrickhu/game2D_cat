@@ -6,52 +6,47 @@ using UnityEngine.UI;
 
 namespace DressSort
 {
-    /// <summary>
-    /// 活动「衣服排排上车」的页面，全部用代码搭。
-    /// 从上到下：洗衣店墙（洗衣机、衣物门和排队的问号）、七条衣架、街上的车和进度、两个大按钮。
-    /// 墙贴顶、街贴底，中间的地板随屏幕高度伸缩，衣架在地板里居中。
-    /// </summary>
+    /// <summary>衣橱专车活动。补给区和车队之间放置七条分拣槽。</summary>
     public class PackHud : MonoBehaviour
     {
         public const float LaneW = 136f;
-        public const float LaneH = 596f;
+        // On taller displays spread the eight dresses without changing the hit columns.
+        public static float LaneH => 596f + (Step - 60f) * (PackBoard.ColumnHeight - 1);
         public const float LanePitch = 148f;
         public const float Item = 104f;
-        public const float Step = 60f;
+        public static float Step => 60f + Mathf.Clamp(
+            (ScreenFit.CanvasH - ScreenFit.DesignH - ScreenFit.TopPad - ScreenFit.BottomPad) * .10f, 0, 36);
         public const float StackPad = 14f;
-        const float WallH = 549f;
-        const float StreetH = 764f;
-        const float MachineFloor = 528f;
         const float ButtonY = 100f;
         const float TrackY = 240f;
         const float CarFloor = 300f;
         const int QueueShown = 3;
 
-        static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        static readonly Color Shade = new Color(0.29f, 0.08f, 0.14f, 0.7f);
-        static readonly Color LaneIdle = new Color(1f, 1f, 1f, 0.82f);
-        static readonly Color LaneSelected = new Color(1f, 0.86f, 0.9f, 1f);
-        static readonly Color LaneReady = new Color(0.62f, 0.92f, 0.62f, 1f);
-        static readonly Color LaneLocked = new Color(0.78f, 0.75f, 0.76f, 0.9f);
-        static readonly Color LaneAd = new Color(0.45f, 0.86f, 0.5f, 1f);
-        static readonly Color NodeIdle = new Color(1f, 0.97f, 0.93f, 1f);
+        static readonly Color LaneIdle = new Color32(159, 174, 245, 162);
+        static readonly Color LaneSelected = new Color32(255, 213, 111, 255);
+        static readonly Color LaneReady = new Color32(84, 231, 183, 255);
+        static readonly Color LaneLocked = new Color32(66, 70, 131, 200);
+        static readonly Color LaneAd = new Color32(95, 117, 217, 240);
+        static readonly Color NodeIdle = new Color32(195, 203, 255, 255);
+        RectTransform well;
+        Text loadLabel;
 
         /// <summary>每辆车窗户那一排在贴图里的位置（左、下、右、上，按宽高归一）。双层车两排。</summary>
         static readonly Vector4[][] SeatBands =
         {
-            new[] { new Vector4(0.4155f, 0.5688f, 0.9144f, 0.8375f) },
-            new[] { new Vector4(0.3252f, 0.6081f, 0.9375f, 0.8717f) },
-            new[] { new Vector4(0.1745f, 0.5545f, 0.9618f, 0.8536f) },
-            new[] { new Vector4(0.086f, 0.5943f, 0.9244f, 0.7116f), new Vector4(0.2373f, 0.3005f, 0.9254f, 0.4218f) },
+            new[] { new Vector4(.34f,.47f,.925f,.78f) },
+            new[] { new Vector4(.194f,.47f,.95f,.795f) },
+            new[] { new Vector4(.185f,.46f,.949f,.78f) },
+            new[] { new Vector4(.185f,.55f,.949f,.70f), new Vector4(.185f,.35f,.949f,.50f) }
         };
         static readonly Vector4[] DriverWindows =
         {
-            new Vector4(0.191f, 0.5688f, 0.3634f, 0.8397f),
-            new Vector4(0.1186f, 0.6081f, 0.2839f, 0.8717f),
-            new Vector4(0.0556f, 0.4486f, 0.1363f, 0.8536f),
-            new Vector4(0.0715f, 0.3005f, 0.1834f, 0.4434f),
+            new Vector4(.17f,.48f,.30f,.77f),
+            new Vector4(.09f,.47f,.166f,.79f),
+            new Vector4(.08f,.47f,.155f,.78f),
+            new Vector4(.08f,.41f,.155f,.67f)
         };
-        static readonly float[] CarHeights = { 380f, 360f, 273f, 440f };
+        static readonly float[] CarHeights = { 362f, 325f, 310f, 386f };
         const float CarMaxW = 980f;
 
         GameDatabase db;
@@ -124,13 +119,13 @@ namespace DressSort
         void Build(GameDatabase database, RectTransform safe)
         {
             db = database;
-            Mystery = Resources.Load<Sprite>("Dress3D/Board25D/prop_mystery_box") ?? Res("mystery");
+            Mystery = Ui3DKits.GetSprite("berry_gift") ?? Resources.Load<Sprite>("Dress3D/Board25D/prop_mystery_box") ?? Res("mystery");
             Crown = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoCrown, false) ?? Res("crown");
-            Check = db != null && db.packCheck != null ? db.packCheck : null;
+            Check = Ui3DKits.GetSprite("stage_done") ?? db.packCheck;
             seatSprite = Res("seat");
             laneSprite = Res("lane");
             for (int i = 0; i < carSprites.Length; i++)
-                carSprites[i] = Res("car_" + i);
+                carSprites[i] = Ui3DKits.GetSprite("berry_bus_" + i) ?? Res("car_" + i);
 
             BuildBackdrop();
             BuildMachine();
@@ -149,96 +144,57 @@ namespace DressSort
 
         void BuildBackdrop()
         {
-            Image floor = UiKit.Backdrop(transform, Res("bg_floor"));
-            floor.name = "Floor";
-            floor.rectTransform.offsetMax = new Vector2(0f, -WallH + 30f);
-            floor.rectTransform.offsetMin = new Vector2(0f, StreetH - 30f);
-            if (floor.sprite == null) floor.color = new Color32(0xFF, 0xF3, 0xD8, 0xFF);
-
-            Image wall = UiKit.Icon(transform, "Wall", Res("bg_wall"), new Vector2(0.5f, 1f),
-                new Vector2(0f, -WallH * 0.5f), new Vector2(ScreenFit.DesignW, WallH));
-            wall.preserveAspect = false;
-            if (wall.sprite == null) wall.color = new Color32(0xFF, 0xDA, 0xD7, 0xFF);
-            // 刘海屏墙上方多出来的部分用墙色补满。
-            Image cap = UiKit.Icon(transform, "WallCap", UiKit.Rounded, new Vector2(0.5f, 1f),
-                new Vector2(0f, 400f), new Vector2(ScreenFit.DesignW + 40f, 800f));
-            cap.color = new Color32(0xFF, 0xDA, 0xD7, 0xFF);
-            cap.transform.SetSiblingIndex(0);
-
-            Image street = UiKit.Icon(transform, "Street", Res("bg_street"), new Vector2(0.5f, 0f),
-                new Vector2(0f, StreetH * 0.5f), new Vector2(ScreenFit.DesignW, StreetH));
-            street.preserveAspect = false;
-            if (street.sprite == null) street.color = new Color32(0xD7, 0xCD, 0xC8, 0xFF);
-            Image under = UiKit.Icon(transform, "StreetCap", UiKit.Rounded, new Vector2(0.5f, 0f),
-                new Vector2(0f, -400f), new Vector2(ScreenFit.DesignW + 40f, 800f));
-            under.color = new Color32(0xD7, 0xCD, 0xC8, 0xFF);
-            under.transform.SetSiblingIndex(0);
+            UiKit.Backdrop(transform, Ui3DKits.GetSprite("berry_bg"));
+            var mask = UiKit.Backdrop(transform, UiKit.Rounded);
+            mask.type = Image.Type.Sliced;
+            mask.pixelsPerUnitMultiplier = .29f;
+            mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            well = mask.rectTransform;
+            UiKit.Backdrop(well, Ui3DKits.GetSprite("berry_well"));
         }
-
-        // ------------------------------------------------------------ 洗衣机和衣物门
 
         void BuildMachine()
         {
-            machine = UiKit.Rect(transform, "Machine", new Vector2(0.5f, 1f), new Vector2(0f, -MachineFloor),
-                new Vector2(ScreenFit.DesignW, 10f));
-            machine.pivot = new Vector2(0.5f, 0f);
-            machine.anchoredPosition = new Vector2(0f, -MachineFloor);
-
-            Sprite washerFallback = Res("washer");
-            washer = UiKit.Icon(machine, "Washer", washerFallback, new Vector2(0.5f, 0f),
-                new Vector2(-300f, 142f), new Vector2(240f, 286f));
-            washer.preserveAspect = true;
-            washer.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(washer, new Vector2(0f, -6f), Ui3DKits.CocoaShadow);
-            ArtPackLoader.BindPropUiSprite(washer, "prop_washer_candy", washerFallback);
-
-            gate = UiKit.Icon(machine, "Gate", Res("gate"), new Vector2(0.5f, 0f),
-                new Vector2(30f, 164f), new Vector2(240f, 327f));
+            machine = UiKit.Rect(transform, "Supply", new Vector2(.5f, 1f), Vector2.zero, new Vector2(840, 144));
+            gate = UiKit.Icon(machine, "Queue", Ui3DKits.GetSprite("soft_counter"), Vector2.one * .5f,
+                Vector2.zero, new Vector2(394, 132));
+            gate.preserveAspect = false;
             for (int i = 0; i < queue.Length; i++)
-            {
-                queue[i] = UiKit.Icon(gate.transform, "Queue_" + i, Mystery, new Vector2(0.5f, 0f),
-                    QueueSlot(i), new Vector2(96f, 96f));
-            }
-
-            // 右侧柜台 3D 配送车微缩摆件（与左洗衣机呼应，避让右上重开按钮与微信胶囊）
-            Ui3DKits.MakeHeroPropAccent(machine, "VanAccent", new Vector2(0.5f, 0f),
-                new Vector2(336f, 108f), new Vector2(182f, 152f),
-                "prop_delivery_van", ArtPackLoader.PackPropsMeta, Ui3DKits.Keys.IcoEvent);
+                queue[i] = UiKit.Icon(gate.transform, "Queue_" + i, Mystery, new Vector2(.5f, 0f),
+                    QueueSlot(i), Vector2.one * 108);
+            washer = UiKit.Icon(machine, "Van", Ui3DKits.GetSprite("lobby_event"), Vector2.one * .5f,
+                new Vector2(-316, 0), new Vector2(186, 150));
+            loadLabel = Ui3DKits.MakeText(machine, "Load", "", Vector2.one * .5f, new Vector2(329, 0),
+                new Vector2(244, 90), 40, Color.white, TextAnchor.MiddleCenter, withOutline:true);
         }
 
-        /// <summary>门里排队的第 i 个（0 是最下面、下一件要落的）。</summary>
-        public Vector2 QueueSlot(int i) => new Vector2(0f, 62f + i * 74f);
+        public Vector2 QueueSlot(int i) => new Vector2((i - 1) * 111, 70);
 
         /// <summary>补充的衣服从门底下出来。</summary>
         public Vector3 GateMouth()
         {
             if (gate == null) return transform.position;
-            return gate.rectTransform.TransformPoint(new Vector3(0f, -gate.rectTransform.rect.height * 0.5f + 40f, 0f));
+            return gate.rectTransform.TransformPoint(new Vector3(-111, -35, 0));
         }
-
-        /// <summary>屏幕顶上被刘海、胶囊和顶栏计数胶囊占掉以后，洗衣机和门按剩下的净空等比缩放，留出清晰空气感。</summary>
-        void FitMachine()
-        {
-            if (machine == null) return;
-            float room = MachineFloor - (ScreenFit.TopPad + 114f);
-            float scale = Mathf.Clamp(room / 335f, 0.60f, 1f);
-            machine.localScale = new Vector3(1f, scale, 1f);
-            if (washer != null) washer.rectTransform.localScale = new Vector3(scale, 1f, 1f);
-            if (gate != null) gate.rectTransform.localScale = new Vector3(scale, 1f, 1f);
-        }
-
-        // ------------------------------------------------------------ 衣架
 
         float LaneCenterFromTop()
         {
-            float floorTop = WallH;
-            float floorBottom = Mathf.Max(ScreenFit.CanvasH, ScreenFit.DesignH) - StreetH;
-            return (floorTop + floorBottom) * 0.5f;
+            float height = Mathf.Max(ScreenFit.CanvasH, ScreenFit.DesignH);
+            return (ScreenFit.TopPad + 422 + height - ScreenFit.BottomPad - 738) * .5f;
+        }
+
+        void FitMachine()
+        {
+            float center = LaneCenterFromTop();
+            float top = ScreenFit.TopPad + 160;
+            machine.anchoredPosition = new Vector2(0, -(top + center - LaneH * .5f - 56) * .5f);
+            well.offsetMax = new Vector2(-9, -top);
+            well.offsetMin = new Vector2(9, ScreenFit.BottomPad + 270);
         }
 
         void BuildLanes()
         {
-            Sprite lockSprite = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock") ?? (db != null ? db.packLock : null);
+            Sprite lockSprite = Ui3DKits.GetSprite("atelier_lock") ?? Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock") ?? (db != null ? db.packLock : null);
             Sprite adSprite = Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay, false) ?? (db != null ? db.packAd : null);
             for (int i = 0; i < PackBoard.ColumnCount; i++)
             {
@@ -257,15 +213,15 @@ namespace DressSort
                     new Vector2(0f, -26f), new Vector2(54f, 36f));
                 stacks[i] = UiKit.Stretch(face.transform, "Stack");
 
-                lockIcons[i] = UiKit.Icon(face.transform, "Lock", lockSprite, new Vector2(0.5f, 1f),
-                    new Vector2(0f, -70f), new Vector2(76f, 84f));
+                lockIcons[i] = UiKit.Icon(face.transform, "Lock", lockSprite, new Vector2(0.5f, .5f),
+                    new Vector2(0f, 108f), new Vector2(80f, 84f));
                 lockIcons[i].preserveAspect = true;
                 lockLabels[i] = Ui3DKits.MakeText(face.transform, "LockText", "", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, -30f), new Vector2(LaneW, 360f), 30, Color.white,
+                    new Vector2(0f, -30f), new Vector2(LaneW, 180f), 34, Color.white,
                     TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
                 lockLabels[i].lineSpacing = 0.92f;
                 adBadges[i] = UiKit.Icon(face.transform, "Ad", adSprite, new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 130f), new Vector2(68f, 68f));
+                    new Vector2(0f, 108f), new Vector2(68f, 68f));
                 adBadges[i].preserveAspect = true;
                 readyMarks[i] = UiKit.Icon(face.transform, "Ready", Check, new Vector2(0.5f, 1f),
                     new Vector2(0f, -36f), new Vector2(76f, 82f));
@@ -284,6 +240,7 @@ namespace DressSort
             {
                 if (lanes[i] == null) continue;
                 float x = (i - (PackBoard.ColumnCount - 1) * 0.5f) * LanePitch;
+                lanes[i].rectTransform.sizeDelta = new Vector2(LaneW, LaneH);
                 lanes[i].rectTransform.anchoredPosition = new Vector2(x, -center);
             }
         }
@@ -313,30 +270,16 @@ namespace DressSort
                 : selected ? LaneSelected
                 : LaneIdle;
             if (chevrons[column] != null) chevrons[column].gameObject.SetActive(open && !ready);
-            if (lockIcons[column] != null) lockIcons[column].gameObject.SetActive(!open);
+            if (lockIcons[column] != null) lockIcons[column].gameObject.SetActive(!open && !ad);
             if (adBadges[column] != null) adBadges[column].gameObject.SetActive(!open && ad);
             if (lockLabels[column] != null)
             {
                 lockLabels[column].gameObject.SetActive(!open);
-                lockLabels[column].text = Vertical(lockText);
-                lockLabels[column].rectTransform.anchoredPosition = new Vector2(0f, ad ? -60f : -30f);
+                lockLabels[column].text = ad ? "临时\n解锁" : lockText?.Replace("辆车后解锁", "辆后\n解锁");
+                lockLabels[column].rectTransform.anchoredPosition = new Vector2(0f, -16f);
             }
             if (readyMarks[column] != null) readyMarks[column].enabled = ready;
         }
-
-        static string Vertical(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return "";
-            var sb = new System.Text.StringBuilder(text.Length * 2);
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (i > 0) sb.Append('\n');
-                sb.Append(text[i]);
-            }
-            return sb.ToString();
-        }
-
-        // ------------------------------------------------------------ 车
 
         void BuildCar()
         {
@@ -383,6 +326,7 @@ namespace DressSort
             carRoot.sizeDelta = new Vector2(w, h);
             carRoot.anchoredPosition = new Vector2(0f, CarFloor + ScreenFit.BottomPad);
             carRoot.localScale = Vector3.one;
+            carRoot.localRotation = Quaternion.identity;
             carBody.sprite = sprite;
             Transform shadow = carRoot.Find("Shadow");
             if (shadow != null) ((RectTransform)shadow).sizeDelta = new Vector2(w * 0.92f, 36f);
@@ -405,7 +349,7 @@ namespace DressSort
                 float bw = (band.z - band.x) * w;
                 float bh = (band.w - band.y) * h;
                 int n = Mathf.Min(perRow, count - index);
-                float size = Mathf.Min(bw / n * 0.9f, bh * 1.5f);
+                float size = Mathf.Min(bw / n * 0.9f, bh * 1.04f);
                 float gap = bw / n;
                 for (int k = 0; k < n; k++, index++)
                 {
@@ -450,9 +394,9 @@ namespace DressSort
                 new Vector2(0f, TrackY), new Vector2(TrackW, 22f));
             line.type = Image.Type.Sliced;
             line.preserveAspect = false;
-            line.color = new Color(1f, 1f, 1f, 0.92f);
+            line.color = new Color32(65, 64, 151, 255);
             var lineRim = line.gameObject.AddComponent<Outline>();
-            lineRim.effectColor = new Color(0.55f, 0.45f, 0.45f, 0.6f);
+            lineRim.effectColor = new Color(0.20f, 0.19f, 0.45f, 0.6f);
             lineRim.effectDistance = new Vector2(2f, -2f);
             track = line.rectTransform;
 
@@ -465,15 +409,16 @@ namespace DressSort
 
             for (int i = 0; i < nodes.Length; i++)
             {
-                Image node = UiKit.Icon(track, "Node_" + i, UiKit.Circle, new Vector2(0f, 0.5f),
-                    new Vector2(NodeX(i), 0f), new Vector2(84f, 84f));
+                Image node = UiKit.Icon(track, "Node_" + i, Ui3DKits.GetSprite("berry_cream"), new Vector2(0f, 0.5f),
+                    new Vector2(NodeX(i), 0f), new Vector2(136f, 96f));
+                node.preserveAspect = false;
                 node.color = NodeIdle;
                 var rim = node.gameObject.AddComponent<Outline>();
-                rim.effectColor = new Color(0.55f, 0.45f, 0.45f, 0.7f);
+                rim.effectColor = new Color(0.20f, 0.19f, 0.45f, 0.7f);
                 rim.effectDistance = new Vector2(2f, -2f);
                 nodes[i] = node;
                 Sprite car = carSprites[i];
-                float cw = 66f;
+                float cw = 108f;
                 float ch = car != null ? cw * car.rect.height / car.rect.width : 33f;
                 nodeCars[i] = UiKit.Icon(node.transform, "Car", car, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f),
                     new Vector2(cw, Mathf.Min(ch, 60f)));
@@ -481,9 +426,6 @@ namespace DressSort
                     new Vector2(70f, 76f));
                 nodeChecks[i].enabled = false;
             }
-            Image crown = UiKit.Icon(nodes[nodes.Length - 1].transform, "Crown", Crown, new Vector2(0.5f, 1f),
-                new Vector2(0f, 8f), new Vector2(64f, 42f));
-            crown.rectTransform.pivot = new Vector2(0.5f, 0f);
         }
 
         static float NodeX(int i) => 40f + i * (TrackW - 80f) / (PackBoard.CarCount - 1);
@@ -491,6 +433,7 @@ namespace DressSort
         /// <summary>done 辆已送走，当前这辆坐了 seats / total。</summary>
         public void SetProgress(int done, int seatsFilled, int seatsTotal)
         {
+            loadLabel.text = done >= PackBoard.CarCount ? "已送达" : $"上车 {seatsFilled}/{seatsTotal}";
             float k = done >= PackBoard.CarCount ? 1f
                 : Mathf.Clamp01((done + (seatsTotal > 0 ? seatsFilled / (float)seatsTotal : 0f)) / (PackBoard.CarCount - 1));
             float x = Mathf.Lerp(0f, NodeX(PackBoard.CarCount - 1) - 4f, k);
@@ -504,7 +447,7 @@ namespace DressSort
                 nodes[i].rectTransform.localScale = Vector3.one * (current ? 1.12f : 1f);
                 if (nodeChecks[i] != null) nodeChecks[i].enabled = past;
                 if (nodeCars[i] != null)
-                    nodeCars[i].color = past ? new Color(1f, 1f, 1f, 0.35f) : current ? Color.white : new Color(1f, 1f, 1f, 0.7f);
+                    nodeCars[i].color = past ? new Color(1f, 1f, 1f, 0.35f) : current ? Color.white : Color.white;
             }
         }
 
@@ -514,15 +457,15 @@ namespace DressSort
 
         void BuildButtons()
         {
-            boardButton = ActionButton("上车", Ui3DKits.Keys.BtnGold, -238f, Color.white);
-            refillButton = ActionButton("补充", Ui3DKits.Keys.BtnSky, 238f, Color.white);
+            boardButton = ActionButton("上车", "soft_bar_lime", -238f, Color.white);
+            refillButton = ActionButton("补充", "soft_bar_blue", 238f, Color.white);
         }
 
         Button ActionButton(string caption, string spriteKey, float x, Color ink)
         {
             Button button = Ui3DKits.MakeJellyButton(transform, "Btn_" + caption, spriteKey, caption,
-                new Vector2(0.5f, 0f), new Vector2(x, ButtonY), new Vector2(368f, 114f),
-                44, ink, outlineText: true, pressedScale: 0.92f);
+                new Vector2(0.5f, 0f), new Vector2(x, ButtonY), new Vector2(418f, 136f),
+                50, ink, outlineText: true, pressedScale: 0.92f);
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -6f));
             Text label = button.GetComponentInChildren<Text>();
             if (label != null)
@@ -532,8 +475,9 @@ namespace DressSort
 
         void BuildToast()
         {
-            toastPlate = Ui3DKits.MakeCreamCard(transform, "Toast", new Vector2(0.5f, 1f), Vector2.zero,
-                new Vector2(640f, 72f), slotStyle: false);
+            toastPlate = UiKit.Icon(transform, "Toast", Ui3DKits.GetSprite("soft_counter"),
+                new Vector2(.5f, 1f), Vector2.zero, new Vector2(640f, 72f));
+            toastPlate.preserveAspect = false;
             Ui3DKits.AddSoftShadow(toastPlate, new Vector2(0f, -5f));
             toastLabel = Ui3DKits.MakeText(toastPlate.transform, "Text", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(608f, 56f), Ui3DKits.T3, Ui3DKits.Cocoa,
@@ -544,19 +488,14 @@ namespace DressSort
         void BuildTop(RectTransform safe)
         {
             topBar = UiKit.Stretch(safe != null ? safe : (RectTransform)transform, "PackTop");
-            backButton = Ui3DKits.MakeBackButton(topBar, new Vector2(0f, 1f), new Vector2(96f, -50f));
-
-            // 居中 3D 顶栏计数胶囊（右沿 <= 680px，彻底避让微信右上胶囊并与下方挂架留足间距）
-            Image playsPill = Ui3DKits.MakeHudPill(topBar, "PlaysPill", new Vector2(0.5f, 1f),
-                new Vector2(0f, -50f), new Vector2(276f, 74f), Ui3DKits.Keys.IcoEvent,
-                "今日 0/2", Ui3DKits.T3, out playsLabel, out _, Ui3DKits.CreamLight, Ui3DKits.Keys.PillHud);
-            Ui3DKits.AddSoftShadow(playsPill, new Vector2(0f, -5f));
-
-            // 重开钮放在胶囊下方安全位（y = -148）
-            restartButton = Ui3DKits.MakeJellyButton(topBar, "Restart", Ui3DKits.Keys.BtnCocoa, "重开",
-                new Vector2(1f, 1f), new Vector2(-96f, -148f), new Vector2(146f, 68f),
-                Ui3DKits.T3, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.92f);
-            Ui3DKits.AddSoftShadow(restartButton.targetGraphic, new Vector2(0f, -4f));
+            backButton = Ui3DKits.MakeJellyButton(topBar, "Back", "soft_bar_blue", "返回",
+                new Vector2(0,1), new Vector2(127,-70), new Vector2(206,96), 38, Color.white);
+            restartButton = Ui3DKits.MakeJellyButton(topBar, "Restart", "soft_bar_slate", "重开",
+                Vector2.one, new Vector2(-127,-70), new Vector2(206,96), 38, Color.white);
+            Ui3DKits.MakeText(topBar, "Title", "衣橱专车", new Vector2(.5f,1), new Vector2(0,-42),
+                new Vector2(450,82), 56, Color.white, TextAnchor.MiddleCenter, withOutline:true);
+            playsLabel = Ui3DKits.MakeText(topBar, "Today", "", new Vector2(.5f,1), new Vector2(0,-109),
+                new Vector2(430,54), 32, Color.white, TextAnchor.MiddleCenter, withOutline:true);
         }
 
         public void SetPlays(int used, int total)
@@ -568,6 +507,10 @@ namespace DressSort
         /// <summary>按当前屏幕高度和安全区摆位置。每次进页面调一次。</summary>
         public void Fit()
         {
+            queueBusy = false;
+            foreach (var gift in queue) gift.color = Color.white;
+            washer.rectTransform.localRotation = Quaternion.identity;
+            ShowToast(null);
             FitMachine();
             PlaceLanes();
             float pad = ScreenFit.BottomPad;
@@ -576,7 +519,7 @@ namespace DressSort
             if (track != null) track.anchoredPosition = new Vector2(0f, TrackY + pad);
             if (carRoot != null) carRoot.anchoredPosition = new Vector2(carRoot.anchoredPosition.x, CarFloor + pad);
             if (toastPlate != null)
-                toastPlate.rectTransform.anchoredPosition = new Vector2(0f, -(LaneCenterFromTop() - LaneH * 0.5f) + 4f);
+                toastPlate.rectTransform.anchoredPosition = new Vector2(0f, -(LaneCenterFromTop() - LaneH * 0.5f) + 46f);
             if (popupLayer != null) popupLayer.SetAsLastSibling();
         }
 
@@ -608,7 +551,7 @@ namespace DressSort
                 {
                     if (queue[i] == null || queueBusy) continue;
                     Vector2 slot = QueueSlot(i);
-                    slot.x = Mathf.Sin(Time.unscaledTime * 2.2f + i * 1.3f) * 3f;
+                    slot.y += Mathf.Sin(Time.unscaledTime * 2.2f + i * 1.3f) * 3f;
                     queue[i].rectTransform.anchoredPosition = slot;
                 }
             }
@@ -670,7 +613,7 @@ namespace DressSort
             RectTransform rect = toastPlate.rectTransform;
             float t = 0f;
             toastPlate.color = Color.white;
-            toastLabel.color = Ui3DKits.Cocoa;
+            toastLabel.color = Color.white;
             while (t < 0.2f)
             {
                 t += Time.deltaTime;
@@ -685,7 +628,7 @@ namespace DressSort
                 t += Time.deltaTime;
                 float a = 1f - t / 0.25f;
                 toastPlate.color = new Color(1f, 1f, 1f, a);
-                toastLabel.color = new Color(Ui3DKits.Cocoa.r, Ui3DKits.Cocoa.g, Ui3DKits.Cocoa.b, a);
+                toastLabel.color = new Color(1, 1, 1, a);
                 yield return null;
             }
             toastPlate.gameObject.SetActive(false);
@@ -725,7 +668,7 @@ namespace DressSort
             RectTransform layer = UiKit.Stretch(popupLayer, "Popup");
             layer.SetAsLastSibling();
             Image dim = layer.gameObject.AddComponent<Image>();
-            dim.color = new Color(0.16f, 0.08f, 0.11f, 0f);
+            dim.color = new Color(0.06f, 0.07f, 0.23f, 0f);
             dim.raycastTarget = true;
 
             var boardSize = new Vector2(860f, 680f);
@@ -744,20 +687,7 @@ namespace DressSort
             plate.raycastTarget = true;
             Ui3DKits.AddSoftShadow(plate, new Vector2(0f, -10f));
 
-            // 顶部高光泽丝带标题（胜利走耀金，堵车救援走玫瑰粉）
-            string ribKey = rays ? Ui3DKits.Keys.BtnGold : Ui3DKits.Keys.BtnRose;
-            Image tailL = UiKit.Icon(card, "TailL", Ui3DKits.FallbackPill, new Vector2(0.5f, 0.5f),
-                new Vector2(-264f, boardSize.y * 0.5f - 14f), new Vector2(104f, 54f));
-            tailL.color = rays ? new Color32(0xD8, 0x86, 0x16, 0xFF) : new Color32(0xC8, 0x2F, 0x62, 0xFF);
-            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 10f);
-            tailL.raycastTarget = false;
-
-            Image tailR = UiKit.Icon(card, "TailR", Ui3DKits.FallbackPill, new Vector2(0.5f, 0.5f),
-                new Vector2(264f, boardSize.y * 0.5f - 14f), new Vector2(104f, 54f));
-            tailR.color = tailL.color;
-            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -10f);
-            tailR.raycastTarget = false;
-
+            string ribKey = rays ? "soft_bar_mango" : "soft_bar_rose";
             Image ribbon = UiKit.Rect(card, "Ribbon", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, boardSize.y * 0.5f - 2f), new Vector2(560f, 106f)).gameObject.AddComponent<Image>();
             ribbon.raycastTarget = false;
@@ -816,8 +746,8 @@ namespace DressSort
             Button main = null, side = null;
             if (!string.IsNullOrEmpty(ad))
             {
-                side = PopupButton(card, ad, new Vector2(-190f, by), Ui3DKits.Keys.BtnEmerald, Color.white, true);
-                main = PopupButton(card, primary, new Vector2(190f, by), Ui3DKits.Keys.BtnGold, Color.white, false);
+                side = PopupButton(card, ad, new Vector2(-190f, by), "soft_bar_blue", Color.white, true);
+                main = PopupButton(card, primary, new Vector2(190f, by), "soft_bar_lime", Color.white, false);
                 Sfx.BindClick(side, () =>
                 {
                     close();
@@ -826,7 +756,7 @@ namespace DressSort
             }
             else
             {
-                main = PopupButton(card, primary, new Vector2(0f, by), Ui3DKits.Keys.BtnGold, Color.white, false);
+                main = PopupButton(card, primary, new Vector2(0f, by), "soft_bar_lime", Color.white, false);
             }
             Sfx.BindClick(main, () =>
             {
@@ -842,7 +772,7 @@ namespace DressSort
             {
                 t += Time.deltaTime;
                 float k = t / 0.30f;
-                dim.color = new Color(0.16f, 0.08f, 0.11f, 0.62f * Mathf.Clamp01(k * 1.6f));
+                dim.color = new Color(0.06f, 0.07f, 0.23f, 0.62f * Mathf.Clamp01(k * 1.6f));
                 card.localScale = targetScale * Mathf.Max(0.01f, Ease.OutBack(k, 1.9f));
                 yield return null;
             }
@@ -865,7 +795,7 @@ namespace DressSort
                 t += Time.deltaTime;
                 float k = 1f - t / 0.16f;
                 card.localScale = targetScale * Mathf.Max(0.01f, k);
-                dim.color = new Color(0.16f, 0.08f, 0.11f, 0.62f * k);
+                dim.color = new Color(0.06f, 0.07f, 0.23f, 0.62f * k);
                 yield return null;
             }
             UiKit.Discard(layer);

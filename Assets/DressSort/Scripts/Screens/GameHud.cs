@@ -11,8 +11,8 @@ namespace DressSort
     {
         public const int MaxHangers = 8;
         const float BaseDockY = 142f;
-        const float ToolSize = 206f;
-        const float ToolSpreadX = 270f;
+        const float ToolSize = 194f;
+        const float ToolSpreadX = 266f;
         const float HookPillOffsetY = -76f;
         const float HookPillHalfH = 37f;
 
@@ -136,7 +136,7 @@ namespace DressSort
         public void BindMechanics(GameDatabase db)
         {
             if (db == null) return;
-            parcelSprite = Ui3DKits.GetSprite("atelier_gift");
+            parcelSprite = Ui3DKits.GetSprite("berry_gift");
             coverSprite = Ui3DKits.GetSprite("atelier_cover");
             tagSprite = db.gameCoverTag;
             lockSprite = Ui3DKits.GetSprite("atelier_lock");
@@ -243,11 +243,11 @@ namespace DressSort
 
         void BuildBoosterDock(GameDatabase db)
         {
-            swapButton = BuildBooster("交换", "soft_swap_icon", -ToolSpreadX, true, db,
+            swapButton = BuildBooster("交换", "berry_swap", -ToolSpreadX, true, db,
                 out swapFace, out swapCaption, out swapBadgeBg, out swapCount, out swapAdMark);
-            undoButton = BuildBooster("撤回", "soft_undo_icon", 0f, false, db,
+            undoButton = BuildBooster("撤回", "berry_undo", 0f, false, db,
                 out undoFace, out _, out _, out _, out _);
-            shuffleButton = BuildBooster("随机", "soft_shuffle_icon", ToolSpreadX, true, db,
+            shuffleButton = BuildBooster("随机", "berry_shuffle", ToolSpreadX, true, db,
                 out shuffleFace, out shuffleCaption, out shuffleBadgeBg, out shuffleCount, out shuffleAdMark);
 
             ApplyResponsiveDockLayout();
@@ -306,20 +306,20 @@ namespace DressSort
 
             faceImg = rect.gameObject.AddComponent<Image>();
             faceImg.raycastTarget = true;
-            Skin(faceImg, iconKey == "soft_swap_icon" ? "soft_blue" :
-                iconKey == "soft_undo_icon" ? "soft_mango" : "soft_violet");
+            Skin(faceImg, "berry_cream");
+            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0, -8), new Color32(39, 33, 89, 115));
 
             Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
             Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 36f), new Vector2(127f, 127f));
+                new Vector2(0f, 32f), new Vector2(104f, 104f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.gameObject.SetActive(icoSp != null);
 
             captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -48f), new Vector2(ToolSize - 16f, 56f),
-                39, Color.white, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: new Color32(37, 20, 75, 145));
+                36, new Color32(61, 55, 106, 255), TextAnchor.MiddleCenter,
+                withOutline: false);
 
             badgeBg = null;
             countLbl = null;
@@ -338,7 +338,7 @@ namespace DressSort
 
                 Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                 adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
-                    new Vector2(ToolSize * 0.36f, ToolSize * 0.36f), new Vector2(58f, 58f));
+                    new Vector2(ToolSize * 0.395f, ToolSize * 0.395f), new Vector2(52f, 52f));
                 adMark.preserveAspect = true;
                 adMark.raycastTarget = false;
                 adMark.gameObject.SetActive(false);
@@ -362,7 +362,7 @@ namespace DressSort
         {
             bool hasStock = count > 0;
             if (face != null)
-                Skin(face, armed ? "soft_mint" : hasStock ? key : "soft_slate");
+                Skin(face, armed ? "soft_mint" : hasStock ? "berry_cream" : "berry_lilac");
             if (badgeBg != null)
                 badgeBg.gameObject.SetActive(hasStock);
             if (countLbl != null)
@@ -428,7 +428,7 @@ namespace DressSort
             if (Use3DBoardChrome)
                 hookFace.color = new Color(1f, 1f, 1f, 0f);
             else
-                Skin(hookFace, "soft_slate");
+                Skin(hookFace, "berry_lilac");
             hookFace.raycastTarget = true;
 
             if (hookHanger == null)
@@ -437,10 +437,10 @@ namespace DressSort
                 hookHanger = t != null ? t.GetComponent<Image>() : null;
                 if (hookHanger == null)
                 {
-                    Sprite h = Ui3DKits.GetSpriteOr("atelier_hanger",
+                    Sprite h = Ui3DKits.GetSpriteOr("berry_hanger",
                         db != null ? db.iconHanger : null, out _);
                     hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
-                        new Vector2(0f, -74f), new Vector2(146f, 146f));
+                        new Vector2(0f, -74f), new Vector2(132f, 132f));
                     hookHanger.preserveAspect = true;
                     hookHanger.raycastTarget = false;
                 }
@@ -454,10 +454,10 @@ namespace DressSort
                 if (hookAdPill == null)
                 {
                     RectTransform pr = UiKit.Rect(hookSlot, "CaptionPill", new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, HookPillOffsetY), new Vector2(246f, 77f));
+                        new Vector2(0f, HookPillOffsetY), new Vector2(232f, 70f));
                     hookAdPill = pr.gameObject.AddComponent<Image>();
                     hookAdPill.raycastTarget = true;
-                    Ui3DKits.ApplySprite(hookAdPill, "soft_bar_lime", new Vector2(246f, 77f),
+                    Ui3DKits.ApplySprite(hookAdPill, "soft_bar_blue", new Vector2(232f, 70f),
                         AdButton.Face(db), preserveAspect: false);
                     Ui3DKits.AddSoftShadow(hookAdPill, new Vector2(0f, -4f));
 
@@ -467,7 +467,7 @@ namespace DressSort
                     hookAdIcon.preserveAspect = true;
                     hookAdIcon.raycastTarget = false;
 
-                    Sprite hookSp = Ui3DKits.GetSprite("atelier_hanger", false);
+                    Sprite hookSp = Ui3DKits.GetSprite("berry_hanger", false);
                     hookStandIcon = UiKit.Icon(pr, "HookMark", hookSp, new Vector2(0f, 0.5f),
                         new Vector2(28f, 2f), new Vector2(34f, 34f));
                     hookStandIcon.preserveAspect = true;
@@ -519,7 +519,7 @@ namespace DressSort
                 hookStandIcon.gameObject.SetActive(!showAd && hookStandIcon.sprite != null);
 
             string pillKey = showAd
-                ? "soft_bar_lime"
+                ? "soft_bar_blue"
                 : hasHookItem ? "soft_bar_mango" : "soft_bar_blue";
             Ui3DKits.ApplySprite(hookAdPill, pillKey, hookAdPill.rectTransform.sizeDelta,
                 showAd ? AdButton.Face(db) : null, preserveAspect: false);

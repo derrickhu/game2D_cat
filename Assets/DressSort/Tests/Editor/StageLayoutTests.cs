@@ -36,6 +36,26 @@ namespace DressSort.Tests.Editor
             }
         }
 
+        [Test]
+        public void AtelierAudioAndPulsePriorities()
+        {
+            foreach (var key in new[] { "brush", "rail", "pin", "silk", "feather", "sew", "reveal" })
+            {
+                var cue = Resources.Load<AudioClip>("Audio/atelier_" + key);
+                Assert.IsNotNull(cue, key);
+                Assert.AreEqual(1, cue.channels);
+                Assert.Less(cue.length, .65f);
+            }
+            var gate = new WxBridge.PulseGate();
+            Assert.IsTrue(gate.Accept(WxBridge.Buzz.Light, 0));
+            Assert.IsFalse(gate.Accept(WxBridge.Buzz.Light, .105f));
+            Assert.IsTrue(gate.Accept(WxBridge.Buzz.Medium, .11f));
+            Assert.IsFalse(gate.Accept(WxBridge.Buzz.Heavy, .112f));
+            Assert.IsTrue(gate.Accept(WxBridge.Buzz.Heavy, .21f));
+            Assert.IsFalse(gate.Accept(WxBridge.Buzz.Light, .45f));
+            Assert.IsTrue(gate.Accept(WxBridge.Buzz.Light, .56f));
+        }
+
         [TestCase(2161f)]
         [TestCase(1880f)]
         [TestCase(1968f)]

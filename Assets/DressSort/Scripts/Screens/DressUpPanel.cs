@@ -83,6 +83,8 @@ namespace DressSort
             resetPreviewButton.gameObject.SetActive(false);
         }
 
+        public ItemDef PendingFitting { private get; set; }
+
         public override void OnShow()
         {
             if (hud == null) return;
@@ -91,7 +93,17 @@ namespace DressSort
             ArtPackLoader.PrewarmUiIcons();
             ResetToEquipped();
             RefreshTopChrome();
-            SwitchTo(activeSlot);
+            var fitting = PendingFitting;
+            PendingFitting = null;
+            SwitchTo(fitting != null ? fitting.slot : activeSlot);
+            if (fitting != null && Application.isPlaying) StartCoroutine(ShowFitting(fitting));
+        }
+
+        System.Collections.IEnumerator ShowFitting(ItemDef item)
+        {
+            while (app.PageCovered) yield return null;
+            Sfx.Fitting(item.slot);
+            if (doll != null) doll.Pop(item.slot);
         }
 
         public override void OnHide()
@@ -276,7 +288,7 @@ namespace DressSort
         {
             if (item == null) return;
             bool unlocked = app.Wardrobe.IsUnlocked(item);
-            Sfx.Play(unlocked ? SfxId.Equip : SfxId.Tap);
+            Sfx.Fitting(item.slot);
             previewHair = item;
             if (unlocked)
             {
@@ -288,7 +300,7 @@ namespace DressSort
             UpdateSaveButton();
             Redraw();
             if (doll != null)
-                doll.Pop();
+                doll.Pop(item.slot);
         }
 
         // ------------------------------------------------------------ 裙子与翅膀点选
@@ -300,7 +312,7 @@ namespace DressSort
             if (item == null) return;
 
             bool unlocked = app.Wardrobe.IsUnlocked(item);
-            Sfx.Play(unlocked ? SfxId.Equip : SfxId.Tap);
+            Sfx.Fitting(item.slot);
 
             if (activeSlot == ItemSlot.Wings && previewWings == item)
             {
@@ -326,7 +338,7 @@ namespace DressSort
             UpdateSaveButton();
             Redraw();
             if (doll != null)
-                doll.Pop();
+                doll.Pop(item.slot);
         }
 
         void RecomputeLockedPreview(ItemDef preferred = null)

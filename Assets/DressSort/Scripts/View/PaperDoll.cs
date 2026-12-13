@@ -225,11 +225,12 @@ namespace DressSort
             image.preserveAspect = true;
         }
 
-        public void Pop()
+        public void Pop(ItemSlot? slot = null)
         {
             if (Use3D && HeroStageSingleton.Instance != null && HeroStageSingleton.Instance.IsReady)
             {
-                HeroStageSingleton.Instance.PlayTwirlAndSmile();
+                if (slot.HasValue) HeroStageSingleton.Instance.PlayFitting(slot.Value);
+                else HeroStageSingleton.Instance.PlayTwirlAndSmile();
                 return;
             }
             StopAllCoroutines();

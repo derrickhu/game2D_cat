@@ -200,6 +200,9 @@ namespace DressSort
         float skirtFlareVel;
         float hairLag;
         float hairLagVel;
+        float hemTwist, hemVelocity, trailingTwist, trailingVelocity;
+        Image contactImage;
+        float contactOpacity;
 
         public bool IsReady => heroInstance != null && (directWorldMode || rt != null);
         public bool HasOffscreenRenderTexture => rt != null || maskRt != null;
@@ -408,10 +411,10 @@ namespace DressSort
             faceMat.mainTextureOffset = Vector2.zero;
 
             bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f, 0.16f, 20f, 0.20f);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.14f, 0.62f, 0.20f, 16f, 0.26f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.14f, 0.62f, 0.14f, 21f, 0.19f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
 
-            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.15f, 18f, 0.22f);
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.19f, 24f, 0.18f);
             wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.48f, 1.00f, 0.26f, 14f, 0.28f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -560,6 +563,25 @@ namespace DressSort
                 cImg.sprite = shadowSprite;
                 cImg.color = new Color(0.22f, 0.10f, 0.14f, 0.50f);
             }
+        }
+
+        // The offscreen character camera cannot inherit lighting from the UI backdrop.
+        public void SetRoomLight(bool daylight, Color sky, Color floor)
+        {
+            Vector4 key = daylight ? new Vector4(-.54f, .71f, -.58f, 0)
+                                   : new Vector4(-.49f, .78f, -.47f, 0);
+            void Set(Material mat, float amount, float sheen)
+            {
+                if (mat == null) return;
+                mat.SetVector("_LightDir", key);
+                mat.SetVector("_RoomFill", new Vector4(sky.r, sky.g, sky.b, amount));
+                mat.SetVector("_FloorFill", new Vector4(floor.r, floor.g, floor.b, sheen));
+            }
+            Set(faceMat, .44f, 0);
+            Set(bodyMat, .61f, 0);
+            Set(hairMat, .88f, .18f);
+            Set(dressMat, .93f, 1);
+            Set(wingMat, 1, .65f);
         }
 
         Material CreateToonMat(string matName, string texResPath, float outlineW, float faceSoft, float partId,
@@ -1119,6 +1141,46 @@ namespace DressSort
             mesh.tangents = tangents;
         }
 
+        // x: turntable yaw, y: head tilt weight, z: arm lift. Blend from the
+        // current sample when swatches change faster than the pose can finish.
+        Vector3 fitting, fittingStart, fittingPeak;
+        float fittingTime, fittingDuration;
+
+        public void PlayFitting(ItemSlot slot)
+        {
+            debugPoseLocked = false;
+            bool hair = slot == ItemSlot.Hair;
+            bool wings = slot == ItemSlot.Wings;
+            fittingStart = fitting;
+            fittingPeak = hair ? new Vector3(-9, .78f, 0) :
+                wings ? new Vector3(52, .12f, 16) : new Vector3(-24, .2f, 9);
+            fittingTime = 0;
+            fittingDuration = hair ? .58f : wings ? .88f : .74f;
+            flourishTimer = 4f;
+            TriggerReaction(hair ? 3 : 2, hair ? .32f : .41f);
+            if (slot == ItemSlot.Dress) skirtFlareVel = Mathf.Max(skirtFlareVel, 84f);
+        }
+
+        float StepFitting(float dt)
+        {
+            if (fittingDuration <= 0) return 0;
+            float before = fitting.x;
+            fittingTime += dt;
+            float t = Mathf.Clamp01(fittingTime / fittingDuration);
+            if (dragging || twirlRemain > 0)
+                fitting = Vector3.MoveTowards(fitting, Vector3.zero, dt * 360);
+            else if (t < .4f)
+                fitting = Vector3.Lerp(fittingStart, fittingPeak, Mathf.SmoothStep(0, 1, t / .4f));
+            else
+                fitting = fittingPeak * (1 - Ease.OutBack(Mathf.Clamp01((t - .4f) / .6f), .95f));
+            if (t >= 1 || ((dragging || twirlRemain > 0) && fitting == Vector3.zero))
+            {
+                fitting = Vector3.zero;
+                fittingDuration = 0;
+            }
+            return (fitting.x - before) / Mathf.Max(.001f, dt);
+        }
+
         /// <summary>换装仪式感：360° 轻盈转圈 + 开心弯弯笑眼 + 裙摆飞扬！</summary>
         public void PlayTwirlAndSmile()
         {
@@ -1256,6 +1318,7 @@ namespace DressSort
                 frameSpinSpeed = yawVel;
             }
 
+            frameSpinSpeed += StepFitting(dt);
             if (hopPhase > 0f)
                 hopPhase = Mathf.Max(0f, hopPhase - dt * 2.45f);
             if (tapWaveRemain > 0f)
@@ -1367,7 +1430,7 @@ namespace DressSort
                 ? Mathf.Clamp01(flourishElapsed / flourishDuration) : 0f;
             float fEnv = SmoothEnvelope(fProg, 0.22f, 0.26f);
 
-            float tiltEnv = curFlourish == IdleFlourish.HeadTilt ? fEnv : 0f;
+            float tiltEnv = Mathf.Max(fitting.y, curFlourish == IdleFlourish.HeadTilt ? fEnv : 0f);
             float waveEnv = curFlourish == IdleFlourish.CuteWave ? fEnv : 0f;
             float swayEnv = curFlourish == IdleFlourish.SkirtSway ? fEnv : 0f;
             float bounceEnv = curFlourish == IdleFlourish.HappyBounce ? fEnv : 0f;
@@ -1377,6 +1440,19 @@ namespace DressSort
                 ? Mathf.Abs(Mathf.Sin(fProg * Mathf.PI * 2f)) * 0.042f * bounceEnv
                 : 0f;
             float totalHop = hopY + bounceHop;
+            if (contactGo != null && !directWorldMode)
+            {
+                if (contactImage == null)
+                {
+                    contactImage = contactGo.GetComponent<Image>();
+                    contactOpacity = contactImage.color.a;
+                }
+                float lift = Mathf.Clamp01(totalHop / .085f);
+                Color ink = contactImage.color;
+                ink.a = contactOpacity * (1 - .78f * lift);
+                contactImage.color = ink;
+                contactImage.rectTransform.localScale = new Vector3(1.15f + lift * .38f, 1 + lift * .3f, 1);
+            }
 
             // 轻柔多频有机呼吸 + 重心微移（打破单一正弦机械感）
             float breathe = Mathf.Sin(animClock * 1.95f) + 0.18f * Mathf.Sin(animClock * 3.90f + 0.4f);
@@ -1390,7 +1466,7 @@ namespace DressSort
 
             // 旋转台高度与水平轻摆（鞋底稳定接地不悬空）
             turntabRoot.localPosition = new Vector3(sway * 0.004f, totalHop, 0f);
-            turntabRoot.localRotation = Quaternion.Euler(0f, yawDeg + dressSwayYaw * 0.35f, 0f);
+            turntabRoot.localRotation = Quaternion.Euler(0f, yawDeg + fitting.x + dressSwayYaw * 0.35f, 0f);
 
             // 1. 骨盆 / 腰腹 / 胸腔：轻柔重心微倾 + 自然胸廓呼吸
             ApplyCharBoneOffset("Pelvis",
@@ -1422,7 +1498,7 @@ namespace DressSort
             // 3. 双肩 & 双臂 & 小臂 & 手掌：
             //    告别僵硬对称 A-Pose！改为柔和微垂前收 + 手肘自然微曲 + 轻微不对称 + 招手俏皮互动，
             //    且严格避开蓬蓬裙摆，保证有袖/无袖裙全部 0% 穿模！
-            float cheerLift = totalHop * 140f + (twirlRemain > 0f ? Mathf.Sin((twirlRemain / twirlDuration) * Mathf.PI) * 14f : 0f);
+            float cheerLift = fitting.z + totalHop * 140f + (twirlRemain > 0f ? Mathf.Sin((twirlRemain / twirlDuration) * Mathf.PI) * 14f : 0f);
             float tapCheer = tapWaveRemain > 0f ? Mathf.Sin(Mathf.Clamp01(tapWaveRemain / 0.55f) * Mathf.PI) : 0f;
             float armBreathL = Mathf.Sin(animClock * 1.95f - 0.25f);
             float armBreathR = Mathf.Sin(animClock * 1.95f - 0.65f);
@@ -1476,18 +1552,29 @@ namespace DressSort
             // 4. 4 骨裙摆 & 2 骨长发二阶弹簧物理跟动（旋转、摆裙、轻跳都有丝滑飘动！）
             float effectiveSpin = frameSpinSpeed + dressSwayYaw * 4.5f;
             float targetFlare = Mathf.Clamp(Mathf.Abs(effectiveSpin) * 0.032f + totalHop * 110f + swayEnv * 4.5f, 0f, 24f);
-            skirtFlareVel += ((targetFlare - skirtFlare) * 46f - skirtFlareVel * 7.2f) * dt;
-            skirtFlare = Mathf.Clamp(skirtFlare + skirtFlareVel * dt, -4f, 26f);
+            float targetLag = Mathf.Clamp(-effectiveSpin * .045f + sway * 2.5f, -24f, 24f);
+            float twistTarget = Mathf.Clamp(-effectiveSpin * .055f, -13f, 13f);
+            // Short substeps keep damping consistent during slow frames. The rear panels
+            // follow the leading edge, so a reversal passes through the hem as a wave.
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt * 90));
+            float h = dt / steps;
+            for (int n = 0; n < steps; n++)
+            {
+                Spring(ref skirtFlare, ref skirtFlareVel, targetFlare, 75, 11, h);
+                skirtFlare = Mathf.Clamp(skirtFlare, -2, 25);
+                Spring(ref hairLag, ref hairLagVel, targetLag, 48, 8, h);
+                hairLag = Mathf.Clamp(hairLag, -28, 28);
+                Spring(ref hemTwist, ref hemVelocity, twistTarget, 152, 15, h);
+                Spring(ref trailingTwist, ref trailingVelocity, hemTwist, 112, 14, h);
+            }
 
-            float targetLag = Mathf.Clamp(-effectiveSpin * 0.045f + sway * 2.5f, -24f, 24f);
-            hairLagVel += ((targetLag - hairLag) * 36f - hairLagVel * 6.5f) * dt;
-            hairLag = Mathf.Clamp(hairLag + hairLagVel * dt, -28f, 28f);
-
-            float waveS = Mathf.Sin(animClock * 2.35f) * 1.6f;
-            ApplyBoneOffset("Skirt.F", Quaternion.Euler(-(skirtFlare + waveS), 0f, hairLag * 0.35f));
-            ApplyBoneOffset("Skirt.B", Quaternion.Euler( (skirtFlare + waveS), 0f, hairLag * 0.35f));
-            ApplyBoneOffset("Skirt.L", Quaternion.Euler(0f, 0f, -(skirtFlare + waveS * 0.85f)));
-            ApplyBoneOffset("Skirt.R", Quaternion.Euler(0f, 0f,  (skirtFlare + waveS * 0.85f)));
+            float waveS = Mathf.Sin(animClock * 2.35f) * 1.25f;
+            float bias = (hemTwist - trailingTwist) * .45f + sway * .76f;
+            float spread = skirtFlare + waveS;
+            ApplyBoneOffset("Skirt.F", Quaternion.Euler(-spread, hemTwist, bias));
+            ApplyBoneOffset("Skirt.B", Quaternion.Euler(skirtFlare - .45f * waveS, trailingTwist, -bias));
+            ApplyBoneOffset("Skirt.L", Quaternion.Euler(bias, hemTwist * .72f, -skirtFlare - bias - .5f * waveS));
+            ApplyBoneOffset("Skirt.R", Quaternion.Euler(-bias, trailingTwist * .72f, skirtFlare - bias + .5f * waveS));
 
             ApplyBoneOffset("HairBack.1", Quaternion.Euler(skirtFlare * 0.65f + 2f, hairLag * 0.72f, 0f));
             ApplyBoneOffset("HairBack.2", Quaternion.Euler(skirtFlare * 0.95f + waveS, hairLag * 1.12f, 0f));
@@ -1497,6 +1584,12 @@ namespace DressSort
             float wingFlap = Mathf.Sin(animClock * 3.1f) * wingAmp + Mathf.Sin(animClock * 6.2f) * 1.6f + totalHop * 155f;
             ApplyBoneOffset("Wing.L", Quaternion.Euler(0f,  wingFlap, 0f));
             ApplyBoneOffset("Wing.R", Quaternion.Euler(0f, -wingFlap, 0f));
+        }
+
+        static void Spring(ref float angle, ref float speed, float target, float stiffness, float damping, float dt)
+        {
+            speed += ((target - angle) * stiffness - speed * damping) * dt;
+            angle += speed * dt;
         }
 
         void ApplyCharBoneOffset(string boneName, float pitchX, float yawY, float rollZ)
@@ -1562,6 +1655,9 @@ namespace DressSort
 
         void OnDisable()
         {
+            fitting = Vector3.zero;
+            fittingDuration = 0;
+            hemTwist = hemVelocity = trailingTwist = trailingVelocity = 0;
             if (!directWorldMode && studioRoot != null)
                 studioRoot.SetActive(false);
         }

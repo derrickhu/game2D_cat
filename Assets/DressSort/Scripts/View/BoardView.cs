@@ -99,9 +99,9 @@ namespace DressSort
         static readonly Color AlarmFallback = new Color32(0xF0, 0x5A, 0x5E, 0xFF);
         static readonly Color AlarmUrgent = new Color32(0xE8, 0x2E, 0x3A, 0xFF);
 
-        static readonly Color LaneIdle = Color.clear;
+        static readonly Color LaneIdle = new Color(.65f, .78f, 1f, .052f);
         static readonly Color LanePick = new Color(0.75f, 0.8f, 1f, 0.14f);
-        static readonly Color LanePress = new Color(1f, .79f, .46f, .18f);
+        static readonly Color LanePress = new Color(.48f, .85f, 1f, .23f);
         static readonly Color LaneDragHover = new Color(1f, .8f, .5f, .24f);
         BoardFx fx;
         int moveCount;
@@ -863,7 +863,7 @@ namespace DressSort
                     bool wasWrapped = view.name == "Parcel";
                     if (wrapped)
                     {
-                        Sprite parcel = Ui3DKits.GetSprite("atelier_gift");
+                        Sprite parcel = Ui3DKits.GetSprite("berry_gift");
                         view.sprite = parcel != null ? parcel : UiKit.Rounded;
                         view.color = parcel != null ? Color.white : ParcelFallback;
                         view.name = "Parcel";
@@ -930,7 +930,7 @@ namespace DressSort
         Sprite SpriteFor(int type)
         {
             if (type == board.MysteryIndex)
-                return Ui3DKits.GetSprite("atelier_gift");
+                return Ui3DKits.GetSprite("berry_gift");
             return type >= 0 && type < palette.Count ? palette[type].ResolveIcon() : null;
         }
 
@@ -942,8 +942,8 @@ namespace DressSort
             image.preserveAspect = true;
             image.raycastTarget = false;
             var shadow = image.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color32(10, 8, 37, 120);
-            shadow.effectDistance = new Vector2(1f, -7f);
+            shadow.effectColor = new Color32(15, 18, 62, 105);
+            shadow.effectDistance = new Vector2(2f, -8f);
             if (sp == null && board != null && type != board.MysteryIndex
                 && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
             {
@@ -1371,7 +1371,7 @@ namespace DressSort
             dragAngleVel = 0f;
             dragVelX = 0f;
 
-            Sfx.Play(SfxId.Lift);
+            Sfx.Play(SfxId.FabricLift);
             EnsureDragVisuals();
 
             Vector3 world = heldItem.rectTransform.position;
@@ -1866,7 +1866,7 @@ namespace DressSort
                 }
                 DetachHeldDragHandler(fillIn);
                 if (fillIn.transform.parent == root) holdSize = fillIn.rectTransform.sizeDelta;
-                else Sfx.Play(SfxId.Lift);
+                else Sfx.Play(SfxId.FabricLift);
                 heldItem = null;
                 moveCount++;
 
@@ -1906,6 +1906,7 @@ namespace DressSort
                     onLand = () =>
                     {
                         Sfx.Play(SfxId.HangerClip);
+                        if (!board.IsColumnSolved(column)) WxBridge.Vibrate(WxBridge.Buzz.Light);
                         Squish(fillRect, 0.22f, 0.34f);
                     },
                 });
@@ -1979,7 +1980,7 @@ namespace DressSort
             bool dragged = incoming.transform.parent == root;
             if (dragged) holdSize = incoming.rectTransform.sizeDelta;
             DetachHeldDragHandler(incoming);
-            if (!dragged) Sfx.Play(SfxId.Lift);
+            if (!dragged) Sfx.Play(SfxId.FabricLift);
             heldItem = null;
             moveCount++;
 
@@ -2046,7 +2047,7 @@ namespace DressSort
                     rect = rect,
                     from = rect.anchoredPosition,
                     to = SlotPosition(column, r),
-                    delay = (near ? .02f : .063f) + r * .007f,
+                    delay = (near ? .02f : .063f) + r * .013f,
                     duration = .115f,
                     arc = 0f,
                     ease = EaseKind.OutBack,
@@ -2080,7 +2081,11 @@ namespace DressSort
                 landAt = 0.82f,
                 onLand = () =>
                 {
-                    if (!completes) Sfx.Play(SfxId.HandCatch);
+                    if (!completes)
+                    {
+                        Sfx.Play(SfxId.HandCatch);
+                        if (fx != null) fx.Sparkles(holdRoot.position, 3, layout.Size * .85f, 28f);
+                    }
                     Squish(outgoingRect, .08f, .15f);
                 },
             });
@@ -2427,81 +2432,60 @@ namespace DressSort
         IEnumerator DealInRoutine(float startDelay)
         {
             Busy = true;
-            float longest = startDelay;
-            var routines = new List<Coroutine>();
-            for (int c = 0; c < laneItems.Count; c++)
+            // One timeline for the entire rack. Even a slow frame samples the same pose.
+            int columns = laneItems.Count;
+            float lead = columns > 1 ? .15f / (columns - 1) : 0f;
+            float rowDelay = .135f / Mathf.Max(1, board.ColumnHeight - 1);
+            bool started = false, caught = false;
+            for (float time = -startDelay; ; time += Time.deltaTime)
             {
-                List<Image> views = laneItems[c];
-                for (int r = views.Count - 1; r >= 0; r--)
+                if (!started && time >= 0f)
                 {
-                    if (views[r] == null || !views[r].gameObject.activeSelf) continue;
-                    float delay = startDelay + c * .025f + r * .018f;
-                    longest = Mathf.Max(longest, delay + 0.3f);
-                    routines.Add(StartCoroutine(DropIn(views[r], SlotPosition(c, r), delay)));
+                    started = true;
+                    Sfx.Play(SfxId.Rail);
                 }
-            }
-            if (startDelay > 0f)
-                StartCoroutine(PlayLater(SfxId.DealIn, startDelay));
-            else
-                Sfx.Play(SfxId.DealIn);
-            if (heldItem != null)
-            {
-                RectTransform held = heldItem.rectTransform;
-                held.localScale = Vector3.zero;
-                float t = 0f;
-                float wait = Mathf.Max(0.1f, longest - 0.12f);
-                while (t < wait)
+                for (int c = 0; c < columns; c++)
                 {
-                    t += Time.deltaTime;
-                    yield return null;
+                    float side = (c * 2f + 1 - columns) / Mathf.Max(1, columns - 1);
+                    float local = time - c * lead;
+                    var hanger = hud != null ? hud.Hanger(c) : null;
+                    if (hanger != null)
+                    {
+                        float h = Mathf.Clamp01(local / .42f);
+                        hanger.rectTransform.localRotation = Quaternion.Euler(0, 0,
+                            6f * Mathf.Sin(h * Mathf.PI * 2) * (1 - h));
+                    }
+                    var items = laneItems[c];
+                    for (int r = 0; r < items.Count; r++)
+                    {
+                        if (items[r] == null) continue;
+                        var rect = items[r].rectTransform;
+                        float t = Mathf.Clamp01((local - r * rowDelay) / .36f);
+                        float fall = 1 - Ease.OutBack(t, 1.5f);
+                        float hit = Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - .34f) / .48f));
+                        float size = Ease.OutBack(Mathf.Clamp01(t / .78f), 1.12f);
+                        float swing = Mathf.Sin(2 * Mathf.PI * t) * (1 - t);
+                        rect.anchoredPosition = SlotPosition(c, r) +
+                            layout.Size * new Vector2(-.12f * side * fall + .035f * swing, .72f * fall);
+                        rect.localScale = new Vector3(size * (1 + .055f * hit), size * (1 - .075f * hit), 1);
+                        rect.localRotation = Quaternion.Euler(0, 0, (side * 6 - 5) * swing);
+                    }
                 }
-                t = 0f;
-                while (t < 0.3f && held != null)
+                if (heldItem != null)
                 {
-                    t += Time.deltaTime;
-                    held.localScale = Vector3.one * Mathf.Max(0f, Ease.OutBack(t / 0.3f, 2.6f));
-                    yield return null;
+                    float k = Mathf.Clamp01((time - .34f) / .31f);
+                    heldItem.rectTransform.localScale = Vector3.one * Ease.OutBack(k, 1.85f);
+                    if (!caught && k >= .52f)
+                    {
+                        caught = true;
+                        Sfx.Play(SfxId.HandCatch);
+                        if (fx != null && holdRoot != null) fx.Sparkles(holdRoot.position, 6, 260f, 40f);
+                    }
                 }
-                if (held != null) held.localScale = Vector3.one;
-                if (fx != null && holdRoot != null)
-                    fx.Sparkles(holdRoot.position, 6, 300f, 44f);
-            }
-            for (int i = 0; i < routines.Count; i++)
-                yield return routines[i];
-            Busy = false;
-        }
-
-        IEnumerator PlayLater(SfxId id, float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            Sfx.Play(id);
-        }
-
-        IEnumerator DropIn(Image view, Vector2 home, float delay)
-        {
-            RectTransform rect = view.rectTransform;
-            Color full = view.color;
-            full.a = 1f;
-            Color hidden = full;
-            hidden.a = 0f;
-            view.color = hidden;
-            rect.anchoredPosition = home + new Vector2(0f, 112f);
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-            float t = 0f;
-            const float duration = 0.3f;
-            while (t < duration && rect != null)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / duration);
-                rect.anchoredPosition = home + new Vector2(0f, (1f - k * k) * 112f);
-                view.color = Color.Lerp(hidden, full, k * 3f);
+                if (time >= .65f) break;
                 yield return null;
             }
-            if (rect == null) yield break;
-            rect.anchoredPosition = home;
-            view.color = full;
-            Squish(rect, 0.075f, 0.22f);
+            Busy = false;
         }
 
         /// <summary>

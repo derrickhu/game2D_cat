@@ -59,7 +59,7 @@ namespace DressSort
             combo = moveCount - lastClearMove <= 2 ? combo + 1 : 1;
             lastClearMove = moveCount;
             Sfx.Play(SfxId.Fold1 + Mathf.Clamp(combo - 1, 0, 3));
-            if (!board.IsWin()) WxBridge.Vibrate(WxBridge.Buzz.Medium);
+            WxBridge.Vibrate(WxBridge.Buzz.Medium);
             BeginCelebration(column, board.IsWin() ? Praise.Length : combo);
         }
 

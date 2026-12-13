@@ -430,7 +430,7 @@ namespace DressSort
                 }
                 ico.color = anyUnlocked
                     ? Color.white
-                    : (isSelected ? new Color(0.95f, 0.93f, 0.97f, 0.95f) : new Color(0.74f, 0.70f, 0.78f, 0.78f));
+                    : (isSelected ? new Color(0.95f, 0.93f, 0.97f, 0.95f) : PreviewTint);
             }
         }
 
@@ -636,6 +636,8 @@ namespace DressSort
         }
 
         /// <summary>Phase 1 零白闪多源卡片绘制（自动兼容 Starter 与 Wave-2 ArtCdn 棚拍图）。</summary>
+        static readonly Color PreviewTint = new Color32(226, 218, 237, 228);
+
         public void PaintCardItem(int index, ItemDef item, bool unlocked, bool activeMark, bool empty)
         {
             if (faces == null || index < 0 || index >= faces.Length || faces[index] == null) return;
@@ -652,11 +654,12 @@ namespace DressSort
                 ? new Color32(0xFF, 0xF5, 0xB4, 0xFF)
                 : (unlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
             selected[index].gameObject.SetActive(activeMark);
+            icons[index].rectTransform.localScale = Vector3.one * (activeMark ? 1.08f : 1f);
 
             icons[index].enabled = true;
             Color stateTint = unlocked
                 ? Color.white
-                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : new Color(0.72f, 0.68f, 0.76f, 0.74f));
+                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : PreviewTint);
             WardrobeStyleCatalog.BindItemIconZeroFlash(icons[index], item, stateTint);
 
             ApplyLockBadge(cell.transform, !unlocked);
@@ -678,11 +681,12 @@ namespace DressSort
                 ? new Color32(0xFF, 0xF5, 0xB4, 0xFF)
                 : (unlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
             selected[index].gameObject.SetActive(activeMark);
+            icons[index].rectTransform.localScale = Vector3.one * (activeMark ? 1.08f : 1f);
             icons[index].enabled = icon != null;
             icons[index].sprite = icon;
             icons[index].color = unlocked
                 ? Color.white
-                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : new Color(0.72f, 0.68f, 0.76f, 0.74f));
+                : (activeMark ? new Color(0.94f, 0.91f, 0.96f, 0.95f) : PreviewTint);
 
             ApplyLockBadge(cell.transform, !unlocked);
         }
@@ -700,7 +704,7 @@ namespace DressSort
             {
                 Sprite ls = lockIconSprite != null ? lockIconSprite : Ui3DKits.FallbackCircle;
                 lockImg = UiKit.Icon(cell, "LockBadge", ls, new Vector2(1f, 0f),
-                    new Vector2(-30f, 32f), new Vector2(42f, 42f));
+                    new Vector2(-30f, 32f), new Vector2(52f, 52f));
                 lockImg.preserveAspect = true;
                 lockImg.raycastTarget = false;
             }

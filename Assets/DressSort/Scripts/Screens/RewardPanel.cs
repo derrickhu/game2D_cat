@@ -131,6 +131,9 @@ namespace DressSort
                 ? (level != null ? app.LevelAt(level.index + 1) : null)
                 : app.NextLevel;
             continueLabel.text = next != null ? "继续第" + next.index + "关" : "回首页";
+            if (exitFade == null)
+                exitFade = hud.gameObject.AddComponent<CanvasGroup>();
+            exitFade.alpha = 1;
             leaving = false;
             revealed = false;
             matsDoubled = false;
@@ -205,7 +208,7 @@ namespace DressSort
         {
             rainLeft = .6f;
             StartCoroutine(PopIn(hud.ribbonRoot, .32f));
-            Sfx.Play(SfxId.GiftLand);
+            bool landed = false;
             var box = closed.rectTransform;
             Vector2 start = sourceSlot != null ? (Vector2)gift.InverseTransformPoint(sourceSlot.position) : Vector2.zero;
             const float duration = .62f;
@@ -213,6 +216,11 @@ namespace DressSort
             {
                 hud.SetBackdrop(app.RewardOverGame, Mathf.SmoothStep(0, 1, t / .16f));
                 hud.ShowStars(app.PendingStars, t);
+                if (!landed && t >= .21f)
+                {
+                    Sfx.Play(SfxId.GiftLand);
+                    landed = true;
+                }
                 float k = t / duration;
                 float lift = EaseOutBack(Mathf.Min(1, t / .32f));
                 box.anchoredPosition = Vector2.LerpUnclamped(start, Vector2.zero, lift);
@@ -225,6 +233,7 @@ namespace DressSort
             hud.ShowStars(app.PendingStars, 1);
             closed.gameObject.SetActive(false);
             Sfx.Play(SfxId.GiftPop);
+            WxBridge.Vibrate(WxBridge.Buzz.Medium);
             StartCoroutine(GrowRays());
             Celebrate();
             yield return RisePrizes();
@@ -325,7 +334,10 @@ namespace DressSort
             continueButton.gameObject.SetActive(true);
             continueButton.transform.localScale = Vector3.one;
             if (stillClosed)
+            {
                 Sfx.Play(SfxId.GiftPop);
+                WxBridge.Vibrate(WxBridge.Buzz.Medium);
+            }
         }
 
         void FinishReveal()
@@ -741,10 +753,10 @@ namespace DressSort
             if (leaving || matAdBusy || !revealed) return;
             leaving = true;
             Sfx.Play(SfxId.Claim);
+            WxBridge.Vibrate(WxBridge.Buzz.Light);
             if (canTryOn && reward != null)
             {
-                app.Wardrobe.Equip(reward);
-                app.Show(ScreenId.DressUp);
+                app.ShowFitting(reward);
                 return;
             }
             if (!app.GmPlay && isBlueprint && reward != null && app.Wardrobe.WorkshopOpen)
@@ -762,6 +774,35 @@ namespace DressSort
             if (leaving || matAdBusy || !revealed) return;
             leaving = true;
             Sfx.Play(SfxId.Claim);
+            WxBridge.Vibrate(WxBridge.Buzz.Light);
+            if (Application.isPlaying && app.RewardOverGame)
+                StartCoroutine(FoldReward());
+            else Advance();
+        }
+
+        CanvasGroup exitFade;
+
+        IEnumerator FoldReward()
+        {
+            var content = hud.content;
+            Vector3 scale = content.localScale;
+            Vector2 origin = content.anchoredPosition;
+            for (float elapsed = 0; elapsed < .21f; elapsed += Time.unscaledDeltaTime)
+            {
+                float t = elapsed / .21f;
+                float close = Mathf.SmoothStep(0, 1, (t - .16f) / .84f);
+                content.localScale = scale * (1 + .035f * Mathf.Sin(t * Mathf.PI) - .21f * close);
+                content.anchoredPosition = origin + Vector2.up * (100f * close);
+                exitFade.alpha = 1 - close;
+                yield return null;
+            }
+            content.localScale = scale;
+            content.anchoredPosition = origin;
+            Advance();
+        }
+
+        void Advance()
+        {
             if (app.GmPlay)
             {
                 LevelDef done = app.PendingLevel;

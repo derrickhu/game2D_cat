@@ -32,7 +32,7 @@ namespace DressSort
                 case Lesson.Parcel:
                     title = "神秘包裹";
                     tip = "把包裹推到最底下，\n就能看到里面的裙子。";
-                    first = Ui3DKits.GetSprite("atelier_gift");
+                    first = Ui3DKits.GetSprite("berry_gift");
                     break;
                 case Lesson.Cover:
                     title = "防尘罩";
@@ -117,7 +117,7 @@ namespace DressSort
                 (ScreenFit.CanvasH - ScreenFit.TopPad - ScreenFit.BottomPad) / 1100);
             card.localScale = Vector3.zero;
             dim.color = Color.clear;
-            yield return new WaitForSeconds(.32f);
+            while (board.Busy) yield return null;
             Sfx.Play(SfxId.Popup);
             Vector2 origin = left.anchoredPosition;
             for (float t = 0; ; t += Time.deltaTime)

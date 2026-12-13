@@ -349,9 +349,28 @@ namespace DressSort
 
         void BuildWorldContactShadow()
         {
-            worldContactShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            worldContactShadow.name = "WorldHeroContactShadow";
-            DestroyColliderImmediate(worldContactShadow);
+            // 不用 CreatePrimitive(Quad)，避免 WebGL 裁掉 3D Physics 后报 MeshCollider 不存在
+            worldContactShadow = new GameObject("WorldHeroContactShadow", typeof(MeshFilter), typeof(MeshRenderer));
+            var mf = worldContactShadow.GetComponent<MeshFilter>();
+            var quad = new Mesh { name = "HeroContactShadowQuad" };
+            quad.vertices = new[]
+            {
+                new Vector3(-0.5f, -0.5f, 0f),
+                new Vector3( 0.5f, -0.5f, 0f),
+                new Vector3(-0.5f,  0.5f, 0f),
+                new Vector3( 0.5f,  0.5f, 0f),
+            };
+            quad.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+            };
+            quad.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            quad.RecalculateNormals();
+            quad.RecalculateBounds();
+            mf.sharedMesh = quad;
             worldContactShadow.transform.SetParent(boutiqueRoot.transform, false);
             worldContactShadow.transform.localPosition = new Vector3(0f, 0.006f, 0f);
             worldContactShadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -471,6 +490,7 @@ namespace DressSort
                 sharedStage.ReparentDisplay(hostSlot);
             }
 
+            ApplyRoomLight();
             ApplyRenderMode();
             if (curDress != null || curHair != null)
                 sharedStage?.Show(curDress, curWing, curHair);
@@ -507,14 +527,26 @@ namespace DressSort
 
             if (showBoutique)
             {
+                ApplyRoomLight();
                 ApplyRenderMode();
                 SyncDisplayToPlinth();
             }
         }
 
+        void ApplyRoomLight()
+        {
+            if (sharedStage == null) return;
+            bool daylight = activeScreen == ScreenId.Home;
+            Color sky = daylight ? new Color(.66f, .88f, 1f) : new Color(.85f, .61f, 1f);
+            Color floor = daylight ? new Color(1f, .72f, .51f) : new Color(1f, .55f, .82f);
+            sharedStage.SetRoomLight(daylight, sky * RoomWallTints[currentRoomSkin],
+                floor * RoomRugTints[currentRoomSkin]);
+        }
+
         public void SetRoomSkin(int bgIndex)
         {
             currentRoomSkin = Mathf.Clamp(bgIndex, 0, RoomWallTints.Length - 1);
+            ApplyRoomLight();
             if (backdrop)
             {
                 backdrop.color = currentRoomSkin == 4 ? Color.white : RoomWallTints[currentRoomSkin];
@@ -533,6 +565,12 @@ namespace DressSort
             curHair = hair;
             if (sharedStage != null && sharedStage.IsReady)
                 sharedStage.Show(dress, wing, hair);
+        }
+
+        public void PlayFitting(ItemSlot slot)
+        {
+            if (sharedStage != null && sharedStage.IsReady)
+                sharedStage.PlayFitting(slot);
         }
 
         public void PlayTwirlAndSmile()
