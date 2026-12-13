@@ -18,6 +18,7 @@ namespace DressSort
         PaperDoll doll;
         ItemSlot activeSlot = ItemSlot.Dress;
         readonly List<ItemDef> shown = new List<ItemDef>();
+        readonly List<WardrobeStyleCatalog.HairStyleGroup> shownHairGroups = new List<WardrobeStyleCatalog.HairStyleGroup>();
 
         ItemDef previewDress;
         ItemDef previewHair;
@@ -153,6 +154,7 @@ namespace DressSort
 
             if (slot == ItemSlot.Hair)
             {
+                hud.SetEmptyHint(false);
                 hud.SetHairDualMode(true);
                 SyncHairSelectionFromItem(previewHair ?? app.Wardrobe.EquippedHair);
                 PaintHairDual();
@@ -162,18 +164,19 @@ namespace DressSort
 
             hud.SetHairDualMode(false);
             shown.Clear();
-            var lockedList = new List<ItemDef>();
             foreach (ItemDef item in app.Database.ItemsInSlot(slot))
             {
                 if (item == null || item.id == "mystery") continue;
+                // 只展示已拥有的装扮，未拥有装扮全部隐藏保留神秘感
                 if (app.Wardrobe.IsUnlocked(item))
                     shown.Add(item);
-                else
-                    lockedList.Add(item);
             }
-            shown.AddRange(lockedList);
             hud.LayoutCards(shown.Count);
             PaintCards();
+            string emptyMsg = slot == ItemSlot.Wings
+                ? "暂未收集到翅膀\n闯关获得图纸，去工坊制作解锁"
+                : "暂未收集到裙子\n闯关获得图纸，去工坊制作解锁";
+            hud.SetEmptyHint(shown.Count == 0, emptyMsg);
             Redraw();
         }
 
@@ -206,13 +209,14 @@ namespace DressSort
             }
         }
 
-        // ------------------------------------------------------------ 双排 3D 选发器（12 头模 × 7 糖果发色珠）
+        // ------------------------------------------------------------ 双排 3D 选发器（仅展示已拥有头模 × 7 糖果发色珠；未拥有发色置灰禁选）
 
         void PaintHairDual()
         {
             var groups = WardrobeStyleCatalog.HairGroups;
             var beads = WardrobeStyleCatalog.HairBeads;
 
+            shownHairGroups.Clear();
             for (int g = 0; g < groups.Length; g++)
             {
                 var group = groups[g];
@@ -221,37 +225,66 @@ namespace DressSort
                 {
                     ItemDef v = app.Database.Find(group.variantIds[b]);
                     if (v != null && app.Wardrobe.IsUnlocked(v))
+                    {
                         anyUnlocked = true;
+                        break;
+                    }
                 }
-                // 首发 2 款头模走 Resources/Dress3D/Board25D 0ms 3D 棚拍头像；其余 10 款走 ArtCdn 零白闪 3D 头像，彻底告别 2D 简笔画！
+                if (anyUnlocked)
+                    shownHairGroups.Add(group);
+            }
+
+            hud.LayoutHairGroups(shownHairGroups.Count);
+
+            // 确保当前选中头模一定属于已拥有头模列表
+            WardrobeStyleCatalog.HairStyleGroup currentGroup = null;
+            for (int i = 0; i < shownHairGroups.Count; i++)
+            {
+                if (shownHairGroups[i].index == activeHairGroup)
+                {
+                    currentGroup = shownHairGroups[i];
+                    break;
+                }
+            }
+            if (currentGroup == null && shownHairGroups.Count > 0)
+            {
+                currentGroup = shownHairGroups[0];
+                activeHairGroup = currentGroup.index;
+            }
+
+            for (int i = 0; i < shownHairGroups.Count; i++)
+            {
+                var group = shownHairGroups[i];
+                // 首发 2 款头模走 Resources/Dress3D/Board25D 0ms 3D 棚拍头像；其余 10 款走 ArtCdn 零白闪 3D 头像
                 Sprite fallback = !group.isArtCdn
                     ? Resources.Load<Sprite>("Dress3D/Board25D/head_" + group.headModelId + "_icon")
                     : null;
-                hud.PaintHairGroup(g, fallback, group.headModelId, group.isArtCdn,
-                    group.displayName, anyUnlocked, g == activeHairGroup);
+                hud.PaintHairGroup(i, fallback, group.headModelId, group.isArtCdn,
+                    group.displayName, true, currentGroup != null && group.index == currentGroup.index);
             }
 
-            var currentGroup = groups[Mathf.Clamp(activeHairGroup, 0, groups.Length - 1)];
             for (int b = 0; b < beads.Length; b++)
             {
-                ItemDef variant = WardrobeStyleCatalog.FindHairItem(app.Database, currentGroup.headModelId, b);
+                ItemDef variant = currentGroup != null
+                    ? WardrobeStyleCatalog.FindHairItem(app.Database, currentGroup.headModelId, b)
+                    : null;
                 bool unlocked = variant != null && app.Wardrobe.IsUnlocked(variant);
-                hud.PaintHairBead(b, unlocked, b == activeHairBead);
+                hud.PaintHairBead(b, unlocked, unlocked && b == activeHairBead);
             }
         }
 
-        void OnPickHairGroup(int groupIndex)
+        void OnPickHairGroup(int slotIndex)
         {
-            var groups = WardrobeStyleCatalog.HairGroups;
-            if (groupIndex < 0 || groupIndex >= groups.Length) return;
-            activeHairGroup = groupIndex;
-            var group = groups[groupIndex];
+            if (slotIndex < 0 || slotIndex >= shownHairGroups.Count) return;
+            var group = shownHairGroups[slotIndex];
+            activeHairGroup = group.index;
 
-            // 若当前发色在该头模未解锁、但该头模有其它已解锁发色，优先切换至首个已解锁色，顺滑直穿！
+            // 若当前发色在该头模未拥有，自动切换至该头模首个已拥有发色
             int chosenBead = activeHairBead;
             ItemDef candidate = WardrobeStyleCatalog.FindHairItem(app.Database, group.headModelId, chosenBead);
             if (candidate == null || !app.Wardrobe.IsUnlocked(candidate))
             {
+                candidate = null;
                 for (int b = 0; b < group.variantIds.Length; b++)
                 {
                     ItemDef v = app.Database.Find(group.variantIds[b]);
@@ -263,6 +296,7 @@ namespace DressSort
                     }
                 }
             }
+            if (candidate == null) return;
             activeHairBead = chosenBead;
             ApplyHairPick(candidate);
         }
@@ -271,24 +305,22 @@ namespace DressSort
         {
             var groups = WardrobeStyleCatalog.HairGroups;
             if (beadIndex < 0 || beadIndex >= WardrobeStyleCatalog.HairBeads.Length) return;
-            activeHairBead = beadIndex;
             var group = groups[Mathf.Clamp(activeHairGroup, 0, groups.Length - 1)];
             ItemDef candidate = WardrobeStyleCatalog.FindHairItem(app.Database, group.headModelId, beadIndex);
+            // 未拥有的发色置灰且彻底不可选中
+            if (candidate == null || !app.Wardrobe.IsUnlocked(candidate)) return;
+            activeHairBead = beadIndex;
             ApplyHairPick(candidate);
         }
 
         void ApplyHairPick(ItemDef item)
         {
-            if (item == null) return;
-            bool unlocked = app.Wardrobe.IsUnlocked(item);
+            if (item == null || !app.Wardrobe.IsUnlocked(item)) return;
             Sfx.Fitting(item.slot);
             previewHair = item;
-            if (unlocked)
-            {
-                app.Wardrobe.Equip(item);
-                Analytics.DressUpEquip(item.id, item.slot.ToString());
-            }
-            RecomputeLockedPreview(unlocked ? null : item);
+            app.Wardrobe.Equip(item);
+            Analytics.DressUpEquip(item.id, item.slot.ToString());
+            RecomputeLockedPreview();
             PaintHairDual();
             UpdateSaveButton();
             Redraw();
@@ -302,15 +334,14 @@ namespace DressSort
         {
             if (index < 0 || index >= shown.Count) return;
             ItemDef item = shown[index];
-            if (item == null) return;
+            if (item == null || !app.Wardrobe.IsUnlocked(item)) return;
 
-            bool unlocked = app.Wardrobe.IsUnlocked(item);
             Sfx.Fitting(item.slot);
 
             if (activeSlot == ItemSlot.Wings && previewWings == item)
             {
                 previewWings = null;
-                if (unlocked) app.Wardrobe.Unequip(ItemSlot.Wings);
+                app.Wardrobe.Unequip(ItemSlot.Wings);
                 RecomputeLockedPreview();
             }
             else
@@ -319,12 +350,9 @@ namespace DressSort
                 else if (activeSlot == ItemSlot.Hair) previewHair = item;
                 else previewWings = item;
 
-                if (unlocked)
-                {
-                    app.Wardrobe.Equip(item);
-                    Analytics.DressUpEquip(item.id, item.slot.ToString());
-                }
-                RecomputeLockedPreview(unlocked ? null : item);
+                app.Wardrobe.Equip(item);
+                Analytics.DressUpEquip(item.id, item.slot.ToString());
+                RecomputeLockedPreview();
             }
 
             PaintCards();

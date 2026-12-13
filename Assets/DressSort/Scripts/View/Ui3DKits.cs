@@ -861,6 +861,8 @@ namespace DressSort
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            var sel = GetComponent<Selectable>();
+            if (sel != null && !sel.IsInteractable()) return;
             isDown = true;
             targetScale = restScale * pressedScale;
         }

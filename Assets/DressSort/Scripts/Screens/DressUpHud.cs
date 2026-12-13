@@ -74,10 +74,14 @@ namespace DressSort
 
         public Button[] hairBeadButtons;
         public Image[] hairBeadRings;
+        public Image[] hairBeadRims;
         public Image[] hairBeadFills;
+        public Image[] hairBeadGlosses;
         public Image[] hairBeadLocks;
         public Text[] hairBeadLabels;
 
+        RectTransform emptyHintRoot;
+        Text emptyHintLabel;
         RectTransform drawerInner;
         float currentBottomPad;
 
@@ -182,8 +186,9 @@ namespace DressSort
             cardButtons = new Button[0];
             EnsureCards(16);
             LayoutCards(12);
+            BuildEmptyHint(vp);
 
-            // 3. 旗舰【双排 3D 选发器】（仅在发型页签显示：上排 12 尊雕塑头模 + 下排 7 颗高光泽发色糖珠）
+            // 3. 旗舰【双排 3D 选发器】（仅在发型页签显示：上排已拥有 3D 头模 + 下排 7 颗发色糖珠）
             BuildHairDualSelector(viewBottom, viewTop);
 
             // 4. 底部3D 保存 / 获取途径 CTA
@@ -237,7 +242,9 @@ namespace DressSort
             int beadCount = WardrobeStyleCatalog.HairBeads.Length;
             hairBeadButtons = new Button[beadCount];
             hairBeadRings = new Image[beadCount];
+            hairBeadRims = new Image[beadCount];
             hairBeadFills = new Image[beadCount];
+            hairBeadGlosses = new Image[beadCount];
             hairBeadLocks = new Image[beadCount];
             hairBeadLabels = new Text[beadCount];
 
@@ -254,7 +261,11 @@ namespace DressSort
                     Ui3DKits.T4, Cocoa, TextAnchor.MiddleCenter, withOutline: false);
                 hairBeadButtons[b] = btn;
                 hairBeadRings[b] = ring;
+                Transform rimT = btn.transform.Find("Rim");
+                hairBeadRims[b] = rimT != null ? rimT.GetComponent<Image>() : null;
                 hairBeadFills[b] = fill;
+                Transform glossT = btn.transform.Find("Gloss");
+                hairBeadGlosses[b] = glossT != null ? glossT.GetComponent<Image>() : null;
                 hairBeadLocks[b] = lockImg;
                 hairBeadLabels[b] = lbl;
             }
@@ -398,25 +409,78 @@ namespace DressSort
             }
         }
 
-        public void PaintHairGroup(int groupIndex, Sprite immediateFallback, string headModelId,
+        void BuildEmptyHint(RectTransform parent)
+        {
+            emptyHintRoot = UiKit.Rect(parent, "EmptyHint", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 12f), new Vector2(760f, 260f));
+            Image card = Ui3DKits.MakeCreamCard(emptyHintRoot, "Box", new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(740f, 248f), slotStyle: false);
+            Ui3DKits.ApplySprite(card, "lobby_slot", card.rectTransform.sizeDelta);
+            card.color = new Color32(0xE8, 0xE2, 0xFF, 0xEC);
+            card.raycastTarget = false;
+
+            Sprite giftSp = Ui3DKits.GetSprite("berry_gift", false);
+            if (giftSp != null)
+            {
+                Image ico = UiKit.Icon(card.transform, "Icon", giftSp, new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 52f), new Vector2(82f, 82f));
+                ico.preserveAspect = true;
+                ico.raycastTarget = false;
+            }
+
+            emptyHintLabel = Ui3DKits.MakeText(card.transform, "Text",
+                "暂未收集到该类装扮\n闯关获得图纸，去工坊制作解锁",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -44f), new Vector2(680f, 96f),
+                Ui3DKits.T3, Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+            emptyHintLabel.lineSpacing = 1.22f;
+            emptyHintLabel.raycastTarget = false;
+            emptyHintRoot.gameObject.SetActive(false);
+        }
+
+        public void SetEmptyHint(bool show, string message = null)
+        {
+            if (emptyHintRoot == null) return;
+            emptyHintRoot.gameObject.SetActive(show);
+            if (show && emptyHintLabel != null && !string.IsNullOrEmpty(message))
+                emptyHintLabel.text = message;
+            if (show) emptyHintRoot.SetAsLastSibling();
+        }
+
+        public void LayoutHairGroups(int visibleCount)
+        {
+            if (hairGroupContent == null || hairGroupFaces == null) return;
+            int count = Mathf.Clamp(visibleCount, 0, hairGroupFaces.Length);
+            int rows = Mathf.Max(1, Mathf.CeilToInt(count / (float)Columns));
+            float contentH = 18f + rows * HairCardH + (rows - 1) * HairGapY;
+            hairGroupContent.sizeDelta = new Vector2(hairGroupContent.sizeDelta.x, contentH);
+            hairGroupContent.anchoredPosition = Vector2.zero;
+            for (int g = 0; g < hairGroupFaces.Length; g++)
+            {
+                if (hairGroupFaces[g] != null)
+                    hairGroupFaces[g].transform.parent.gameObject.SetActive(g < count);
+            }
+        }
+
+        public void PaintHairGroup(int slotIndex, Sprite immediateFallback, string headModelId,
             bool isArtCdn, string displayName, bool anyUnlocked, bool isSelected)
         {
-            if (hairGroupFaces == null || groupIndex < 0 || groupIndex >= hairGroupFaces.Length) return;
-            if (hairGroupSelected[groupIndex] != null)
-                hairGroupSelected[groupIndex].gameObject.SetActive(isSelected);
-            if (hairGroupFaces[groupIndex] != null)
-                hairGroupFaces[groupIndex].color = isSelected
+            if (hairGroupFaces == null || slotIndex < 0 || slotIndex >= hairGroupFaces.Length) return;
+            hairGroupFaces[slotIndex].transform.parent.gameObject.SetActive(true);
+            if (hairGroupSelected[slotIndex] != null)
+                hairGroupSelected[slotIndex].gameObject.SetActive(isSelected);
+            if (hairGroupFaces[slotIndex] != null)
+                hairGroupFaces[slotIndex].color = isSelected
                     ? new Color32(0xFF, 0xF5, 0xB4, 0xFF)
                     : (anyUnlocked ? Color.white : new Color(0.92f, 0.89f, 0.92f, 0.92f));
-            if (hairGroupNames[groupIndex] != null)
+            if (hairGroupNames[slotIndex] != null)
             {
-                hairGroupNames[groupIndex].text = displayName;
-                hairGroupNames[groupIndex].color = anyUnlocked || isSelected ? Cocoa : Ui3DKits.CocoaMuted;
+                hairGroupNames[slotIndex].text = displayName;
+                hairGroupNames[slotIndex].color = anyUnlocked || isSelected ? Cocoa : Ui3DKits.CocoaMuted;
             }
-            if (hairGroupLocks[groupIndex] != null)
-                hairGroupLocks[groupIndex].gameObject.SetActive(!anyUnlocked);
+            if (hairGroupLocks[slotIndex] != null)
+                hairGroupLocks[slotIndex].gameObject.SetActive(!anyUnlocked);
 
-            Image ico = hairGroupIcons[groupIndex];
+            Image ico = hairGroupIcons[slotIndex];
             if (ico != null)
             {
                 ico.enabled = true;
@@ -427,21 +491,38 @@ namespace DressSort
             }
         }
 
+        static readonly Color LockedBeadFill = new Color32(0xA6, 0xA2, 0xB2, 0xFF);
+        static readonly Color LockedBeadRim = new Color32(0xD2, 0xCF, 0xDC, 0xFF);
+        static readonly Color LockedBeadLabel = new Color32(0x8A, 0x84, 0x9C, 0xFF);
+
         public void PaintHairBead(int beadIndex, bool unlocked, bool isSelected)
         {
             if (hairBeadRings == null || beadIndex < 0 || beadIndex >= hairBeadRings.Length) return;
+            bool active = unlocked && isSelected;
             if (hairBeadRings[beadIndex] != null)
-                hairBeadRings[beadIndex].gameObject.SetActive(isSelected);
+                hairBeadRings[beadIndex].gameObject.SetActive(active);
+            if (hairBeadFills != null && beadIndex < hairBeadFills.Length && hairBeadFills[beadIndex] != null)
+            {
+                Color realColor = beadIndex < WardrobeStyleCatalog.HairBeads.Length
+                    ? WardrobeStyleCatalog.HairBeads[beadIndex].swatchColor
+                    : Color.white;
+                hairBeadFills[beadIndex].color = unlocked ? realColor : LockedBeadFill;
+            }
+            if (hairBeadRims != null && beadIndex < hairBeadRims.Length && hairBeadRims[beadIndex] != null)
+                hairBeadRims[beadIndex].color = unlocked ? Ui3DKits.CreamLight : LockedBeadRim;
+            if (hairBeadGlosses != null && beadIndex < hairBeadGlosses.Length && hairBeadGlosses[beadIndex] != null)
+                hairBeadGlosses[beadIndex].color = new Color(1f, 1f, 1f, unlocked ? 0.55f : 0.22f);
             if (hairBeadLocks[beadIndex] != null)
                 hairBeadLocks[beadIndex].gameObject.SetActive(!unlocked);
             if (hairBeadLabels[beadIndex] != null)
-                hairBeadLabels[beadIndex].color = isSelected
+                hairBeadLabels[beadIndex].color = active
                     ? new Color32(0xB8, 0x2A, 0x5A, 0xFF)
-                    : (unlocked ? Cocoa : Ui3DKits.CocoaMuted);
+                    : (unlocked ? Cocoa : LockedBeadLabel);
             if (hairBeadButtons[beadIndex] != null)
             {
+                hairBeadButtons[beadIndex].interactable = unlocked;
                 var squish = hairBeadButtons[beadIndex].GetComponent<Ui3DPressSquish>();
-                if (squish != null) squish.RestScale = isSelected ? 1.10f : 1f;
+                if (squish != null) squish.RestScale = active ? 1.10f : 1f;
             }
         }
 
