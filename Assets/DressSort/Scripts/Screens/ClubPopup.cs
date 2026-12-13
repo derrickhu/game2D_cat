@@ -7,7 +7,6 @@ namespace DressSort
 {
     /// <summary>
     /// Phase 1 3D 休闲游戏圈弹窗：
-    /// 暖瓷奶油 3D 面板 + 天蓝折耳丝带 + 3D 立体双格礼盘 + 高光泽转发刷新/前往游戏圈/领取大钮。
     /// 完整保留微信原生透明游戏圈按钮叠加与发帖轮询逻辑。
     /// </summary>
     public class ClubPopup : PopupView
@@ -34,48 +33,43 @@ namespace DressSort
         protected override bool BuildUi3D()
         {
             var size = new Vector2(880f, 1020f);
-            RectTransform b = BuildShell("游戏圈", size, Ui3DKits.Keys.BtnSky);
-            float top = size.y * 0.5f;
+            RectTransform b = Salon("游戏圈", size, "soft_bar_blue", "salon_circle");
+            float top = size.y * .5f;
 
-            Image hero = UiKit.Icon(b, "HeroClub", Ui3DKits.GetSprite(Ui3DKits.Keys.IcoClub, false),
-                new Vector2(0.5f, 0.5f), new Vector2(-318f, top - 16f), new Vector2(114f, 114f));
-            hero.preserveAspect = true;
-            hero.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(hero, new Vector2(0f, -4f));
-
-            Ui3DKits.MakeText(b, "Sub", "每天发一条帖子，领取今天的奖励", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 122f), new Vector2(740f, 46f), Ui3DKits.T3, Ui3DKits.CocoaSoft);
+            Ui3DKits.MakeText(b, "Sub", "在游戏圈发帖 1 次，即可领奖", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, top - 122f), new Vector2(740f, 46f), Ui3DKits.T3, Ink);
 
             // 今日双格礼盘卡片
             Image card = Ui3DKits.MakeCreamCard(b, "RewardCard", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 116f), new Vector2(680f, 290f), slotStyle: true);
+                new Vector2(0f, 104f), new Vector2(752f, 342f), slotStyle: true);
+            Ui3DKits.ApplySprite(card, "atelier_card", card.rectTransform.sizeDelta);
             Ui3DKits.AddSoftShadow(card, new Vector2(0f, -5f));
             rewardCard = card.rectTransform;
 
-            Ui3DKits.MakeText(rewardCard, "CardTitle", "今日专属好礼", new Vector2(0.5f, 1f),
-                new Vector2(0f, -34f), new Vector2(400f, 44f), Ui3DKits.T3, Ui3DKits.Cocoa);
+            Ui3DKits.MakeText(rewardCard, "CardTitle", "今日奖励", new Vector2(0.5f, 1f),
+                new Vector2(0f, -46f), new Vector2(400f, 44f), 34, Ink);
 
             rewardLabel = Ui3DKits.MakeText(rewardCard, "RewardFallback", "", new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(560f, 48f), Ui3DKits.T3, Ui3DKits.Cocoa);
+                Vector2.zero, new Vector2(560f, 48f), 34, Ink);
             rewardLabel.gameObject.SetActive(false);
 
-            refreshButton = Ui3DKits.MakeJellyButton(b, "RefreshBtn", Ui3DKits.Keys.BtnRose, "转发换一次",
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -104f), new Vector2(390f, 84f),
+            refreshButton = Ui3DKits.MakeJellyButton(b, "RefreshBtn", "soft_bar_rose", "转发换一次",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -128f), new Vector2(396f, 90f),
                 Ui3DKits.T2, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(refreshButton.targetGraphic, new Vector2(0f, -4f));
             Sfx.BindClick(refreshButton, OnRefresh);
 
             taskLabel = Ui3DKits.MakeText(b, "TaskStatus", "今日发帖  0/1", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -206f), new Vector2(720f, 52f), Ui3DKits.T2, Ui3DKits.Cocoa);
+                new Vector2(0f, -226f), new Vector2(720f, 52f), 36, Ink);
 
             float btnY = -346f;
-            goButton = Ui3DKits.MakeJellyButton(b, "GoBtn", Ui3DKits.Keys.BtnSky, "去游戏圈",
-                new Vector2(0.5f, 0.5f), new Vector2(-188f, btnY), new Vector2(340f, 104f),
+            goButton = Ui3DKits.MakeJellyButton(b, "GoBtn", "soft_bar_blue", "去游戏圈",
+                new Vector2(0.5f, 0.5f), new Vector2(-188f, btnY), new Vector2(352f, 118f),
                 34, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(goButton.targetGraphic, new Vector2(0f, -5f));
 
-            claimButton = Ui3DKits.MakeJellyButton(b, "ClaimBtn", Ui3DKits.Keys.BtnMint, "领取",
-                new Vector2(0.5f, 0.5f), new Vector2(188f, btnY), new Vector2(340f, 104f),
+            claimButton = Ui3DKits.MakeJellyButton(b, "ClaimBtn", "soft_bar_lime", "领取",
+                new Vector2(0.5f, 0.5f), new Vector2(188f, btnY), new Vector2(352f, 118f),
                 34, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(claimButton.targetGraphic, new Vector2(0f, -5f));
             claimLabel = claimButton.GetComponentInChildren<Text>();
@@ -170,7 +164,7 @@ namespace DressSort
             if (!claimed && posts <= 0 && !string.IsNullOrEmpty(block))
             {
                 if (taskLabel != null) taskLabel.text = block;
-                SetJellyState(claimButton, claimLabel, "领取", Ui3DKits.Keys.PanelCream, false, true);
+                SetJellyState(claimButton, claimLabel, "领取", "atelier_tab_track", false, true);
                 return;
             }
             int done = claimed ? 1 : Mathf.Clamp(posts, 0, 1);
@@ -178,7 +172,7 @@ namespace DressSort
                 taskLabel.text = claimed ? "今天的奖励已经领走啦" : "今日发帖  " + done + "/1";
             bool ready = !claimed && posts > 0;
             SetJellyState(claimButton, claimLabel, claimed ? "已领取" : "领取",
-                ready ? Ui3DKits.Keys.BtnMint : Ui3DKits.Keys.PanelCream,
+                ready ? "soft_bar_lime" : "atelier_tab_track",
                 lightText: ready, interactable: !claimed);
         }
 
@@ -196,7 +190,7 @@ namespace DressSort
             }
 
             RectTransform host = UiKit.Rect(card, "ClubIcons", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -22f), new Vector2(560f, 180f));
+                new Vector2(0f, -18f), new Vector2(560f, 180f));
 
             DrawOfferSlot(host, -138f, offer.mat0, offer.count0);
             DrawOfferSlot(host, 138f, offer.mat1, offer.count1);
@@ -206,12 +200,13 @@ namespace DressSort
         void DrawOfferSlot(Transform parent, float x, int mat, int count)
         {
             Sprite sprite = mat < 0
-                ? Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy, app.Database != null ? app.Database.iconHomeEnergy : null, out _)
+                ? Ui3DKits.GetSpriteOr("lobby_energy", app.Database != null ? app.Database.iconHomeEnergy : null, out _)
                 : CraftView.MatIcon(app.Database, mat);
             Image well = Ui3DKits.MakeCreamCard(parent, "Slot", new Vector2(0.5f, 0.5f),
-                new Vector2(x, 0f), new Vector2(210f, 166f), slotStyle: false);
+                new Vector2(x, 0f), new Vector2(234f, 206f), slotStyle: false);
+            Ui3DKits.ApplySprite(well, "atelier_niche", well.rectTransform.sizeDelta);
             Image icon = UiKit.Icon(well.transform, "Icon", sprite, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 20f), new Vector2(92f, 92f));
+                new Vector2(0f, 24f), new Vector2(128f, 128f));
             icon.preserveAspect = true;
             if (icon.sprite == null)
             {
@@ -219,7 +214,7 @@ namespace DressSort
                 icon.color = Ui3DKits.Gold;
             }
             Ui3DKits.MakeText(well.transform, "Count", "×" + count, new Vector2(0.5f, 0f),
-                new Vector2(0f, 34f), new Vector2(180f, 44f), Ui3DKits.T2, Ui3DKits.Cocoa);
+                new Vector2(0f, 34f), new Vector2(180f, 44f), 36, Ink);
         }
 
         void SyncRefresh(WardrobeService.ClubOffer offer)
@@ -230,7 +225,7 @@ namespace DressSort
             bool canRefresh = !claimed && !offer.refreshed && !shareBusy;
             Text label = refreshButton.GetComponentInChildren<Text>();
             SetJellyState(refreshButton, label, offer.refreshed ? "已经换过" : "转发换一次",
-                canRefresh ? Ui3DKits.Keys.BtnRose : Ui3DKits.Keys.PanelCream,
+                canRefresh ? "soft_bar_rose" : "atelier_tab_track",
                 lightText: canRefresh, interactable: canRefresh);
         }
 
@@ -321,7 +316,7 @@ namespace DressSort
             if (!placed) bit.world = transform.position;
             if (bit.sprite != null) return;
             bit.sprite = mat < 0
-                ? Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy, app.Database != null ? app.Database.iconHomeEnergy : null, out _)
+                ? Ui3DKits.GetSpriteOr("lobby_energy", app.Database != null ? app.Database.iconHomeEnergy : null, out _)
                 : CraftView.MatIcon(app.Database, mat);
         }
     }

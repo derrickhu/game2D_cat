@@ -51,10 +51,7 @@ namespace DressSort
 
             if (_sessionStarted) return;
             _sessionStarted = true;
-            if (string.IsNullOrEmpty(PublishSdk.Analytics.LatestLaunchScene))
-            {
-                PublishSdk.Analytics.CaptureLaunchAttribution();
-            }
+            // 初始化时 SDK 已自动采集冷启动归因，登录回调不重复上报。
             PublishSdk.Analytics.TrackSessionStart("main", string.IsNullOrEmpty(_boundUserId) ? "anon" : "confirmed");
             _ = PublishSdk.Analytics.FlushAsync("session_start");
         }
@@ -91,9 +88,8 @@ namespace DressSort
                 };
             }
             if (lo != null)
-                PublishSdk.Analytics.TrackAppShow(bgMs, lo);
-            else
-                PublishSdk.Analytics.TrackAppShow(bgMs);
+                PublishSdk.Analytics.CaptureLaunchAttribution(lo, isReengagement: true);
+            PublishSdk.Analytics.TrackAppShow(bgMs);
             Flush();
         }
 

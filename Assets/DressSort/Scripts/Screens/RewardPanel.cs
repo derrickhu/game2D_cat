@@ -240,7 +240,7 @@ namespace DressSort
             FinishReveal();
             StartCoroutine(PopIn(plate, .24f));
             yield return new WaitForSeconds(.09f);
-            if (OfferDouble) StartCoroutine(PopIn((RectTransform)doubleButton.transform, .21f));
+            if (OfferDouble && doubleButton != null) StartCoroutine(PopIn((RectTransform)doubleButton.transform, .21f));
             StartCoroutine(PopIn((RectTransform)takeButton.transform, .22f));
             yield return new WaitForSeconds(.07f);
             yield return PopIn((RectTransform)continueButton.transform, .24f);
@@ -320,7 +320,7 @@ namespace DressSort
             if (Application.isPlaying && stillClosed) Celebrate();
             FinishReveal();
             plate.localScale = Vector3.one;
-            if (OfferDouble)
+            if (OfferDouble && doubleButton != null)
             {
                 doubleButton.gameObject.SetActive(true);
                 doubleButton.transform.localScale = Vector3.one;
@@ -422,15 +422,14 @@ namespace DressSort
 
             if (item != null)
             {
-                Sprite immediate = hair ? HairIcon(item) : item.ResolveIcon();
-                Image mark = UiKit.Icon(sheet, "Dress", immediate, new Vector2(0.5f, 0.5f),
+                Image mark = UiKit.Icon(sheet, "Dress", null, new Vector2(0.5f, 0.5f),
                     Vector2.zero, Vector2.one * 100f);
                 mark.preserveAspect = true;
                 mark.raycastTarget = false;
                 RectTransform dressRect = mark.rectTransform;
-                // 裙子图标四周有透明边，框画大一点才铺满纸心。发型小图居中，别撑破金边。
-                dressRect.anchorMin = hair ? new Vector2(0.16f, 0.10f) : new Vector2(-0.04f, 0.06f);
-                dressRect.anchorMax = hair ? new Vector2(0.84f, 0.80f) : new Vector2(1.04f, 0.90f);
+                // 裙子图标四周有透明边，框画大一点才铺满纸心。发型/翅膀小图居中，别撑破金边。
+                dressRect.anchorMin = hair ? new Vector2(0.14f, 0.12f) : new Vector2(-0.04f, 0.06f);
+                dressRect.anchorMax = hair ? new Vector2(0.86f, 0.84f) : new Vector2(1.04f, 0.90f);
                 dressRect.offsetMin = Vector2.zero;
                 dressRect.offsetMax = Vector2.zero;
                 WardrobeStyleCatalog.BindItemIconZeroFlash(mark, item);
@@ -453,8 +452,7 @@ namespace DressSort
 
         void SpawnPrizeForItem(ItemDef item)
         {
-            Sprite immediate = item != null ? item.ResolveIcon() : null;
-            Image image = UiKit.Icon(gift, "Prize", immediate, new Vector2(0.5f, 0.5f),
+            Image image = UiKit.Icon(gift, "Prize", null, new Vector2(0.5f, 0.5f),
                 Vector2.zero, Vector2.one * 200f);
             image.preserveAspect = true;
             image.raycastTarget = false;
@@ -467,22 +465,6 @@ namespace DressSort
                 image.color = Palette.Lemon;
             }
             prizes.Add(new Prize { rect = image.rectTransform, card = false });
-        }
-
-        /// <summary>发型用 Icons/hair_ 小图。物品上的引用有时指到全身头像，这里按文件名取。</summary>
-        static Sprite HairIcon(ItemDef item)
-        {
-            if (item == null) return null;
-#if UNITY_EDITOR
-            if (!string.IsNullOrEmpty(item.id))
-            {
-                string key = item.id.StartsWith("hair_") ? item.id.Substring(5) : item.id;
-                Sprite file = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
-                    "Assets/DressSort/Art/Icons/hair_" + key + ".png");
-                if (file != null) return file;
-            }
-#endif
-            return item.icon;
         }
 
         static Sprite BlueprintPaper()

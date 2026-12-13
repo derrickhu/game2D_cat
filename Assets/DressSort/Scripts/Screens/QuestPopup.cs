@@ -6,7 +6,6 @@ namespace DressSort
 {
     /// <summary>
     /// Phase 1 3D 休闲过关任务弹窗（贯通 L2–L1000 全 30 档里程碑）：
-    /// 暖瓷奶油 3D 面板 + 耀金折耳丝带 + 顶置皇冠进度胶囊 + 滚动高光泽 3D 任务行 + 底部进度提示条。
     /// </summary>
     public class QuestPopup : PopupView
     {
@@ -28,20 +27,13 @@ namespace DressSort
         protected override bool BuildUi3D()
         {
             var size = new Vector2(920f, 1280f);
-            RectTransform b = BuildShell("过关有礼", size, Ui3DKits.Keys.BtnGold);
-            float top = size.y * 0.5f;
+            RectTransform b = Salon("闯关任务", size, "soft_bar_blue", "salon_quest");
+            float top = size.y * .5f;
 
-            Image scrollBadge = UiKit.Icon(b, "HeroQuest", Ui3DKits.GetSprite(Ui3DKits.Keys.IcoQuest, false),
-                new Vector2(0.5f, 0.5f), new Vector2(-334f, top - 16f), new Vector2(114f, 114f));
-            scrollBadge.preserveAspect = true;
-            scrollBadge.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(scrollBadge, new Vector2(0f, -4f));
-
-            // 顶部通关进度胶囊
             Ui3DKits.MakeHudPill(b, "ProgressPill", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 118f), new Vector2(360f, 62f),
-                Ui3DKits.Keys.IcoCrown, "已通关 0 关", Ui3DKits.T2,
-                out progressLabel, out _, Ui3DKits.CreamLight, Ui3DKits.Keys.PillHud);
+                new Vector2(0f, top - 130f), new Vector2(406f, 72f),
+                "soft_star_icon", "已通关 0 关", Ui3DKits.T2,
+                out progressLabel, out _, Ui3DKits.CreamLight, "soft_counter");
 
             // 中间滚动列表视口
             var vpGo = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
@@ -50,8 +42,8 @@ namespace DressSort
             var vp = (RectTransform)vpGo.transform;
             vp.anchorMin = vp.anchorMax = new Vector2(0.5f, 0.5f);
             vp.pivot = new Vector2(0.5f, 0.5f);
-            vp.sizeDelta = new Vector2(RowW + 24f, 892f);
-            vp.anchoredPosition = new Vector2(0f, -24f);
+            vp.sizeDelta = new Vector2(RowW + 24f, 968f);
+            vp.anchoredPosition = new Vector2(0f, -26f);
             vpGo.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
 
             content = UiKit.Rect(vp, "Content", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(RowW + 24f, 0f));
@@ -68,9 +60,10 @@ namespace DressSort
 
             // 底部柔和提示胶囊
             Image foot = Ui3DKits.MakeCreamCard(b, "Footer", new Vector2(0.5f, 0f),
-                new Vector2(0f, 66f), new Vector2(780f, 68f), slotStyle: false);
+                new Vector2(0f, 83f), new Vector2(780f, 68f), slotStyle: false);
+            foot.enabled = false;
             footerLabel = Ui3DKits.MakeText(foot.transform, "Text", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(740f, 52f), Ui3DKits.T3, Ui3DKits.Cocoa,
+                new Vector2(0f, 2f), new Vector2(740f, 52f), Ui3DKits.T3, Ink,
                 TextAnchor.MiddleCenter, withOutline: false);
             footerLabel.resizeTextForBestFit = true;
             footerLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
@@ -94,7 +87,7 @@ namespace DressSort
             if (footerLabel != null)
             {
                 if (gap < 0) footerLabel.text = "礼物都领完啦";
-                else if (gap == 0) footerLabel.text = "有礼物可以领，快点领取";
+                else if (gap == 0) footerLabel.text = "有奖励可领取";
                 else footerLabel.text = "距离下一份礼物还差 " + gap + " 关";
             }
 
@@ -116,7 +109,11 @@ namespace DressSort
                 }
             }
             if (scroll != null)
-                scroll.verticalNormalizedPosition = count <= 1 ? 1f : 1f - focus / (float)(count - 1);
+            {
+                scroll.StopMovement();
+                float limit = Mathf.Max(0, content.sizeDelta.y - scroll.viewport.rect.height);
+                content.anchoredPosition = new Vector2(0, Mathf.Min(limit, focus * (RowH + Gap)));
+            }
         }
 
         void BuildRow(int index)
@@ -129,25 +126,19 @@ namespace DressSort
             float y = -12f - RowH * 0.5f - index * (RowH + Gap);
             Image plate = Ui3DKits.MakeCreamCard(content, "Row" + index, new Vector2(0.5f, 1f),
                 new Vector2(0f, y), new Vector2(RowW, RowH), slotStyle: !claimed);
-            if (ready)
-            {
-                Ui3DKits.ApplySprite(plate, Ui3DKits.Keys.CardSlot, new Vector2(RowW, RowH), null, preserveAspect: false);
-                plate.color = new Color32(0xFF, 0xFB, 0xEA, 0xFF);
-            }
-            else if (claimed)
-            {
-                plate.color = new Color(0.95f, 0.93f, 0.92f, 0.90f);
-            }
+            Ui3DKits.ApplySprite(plate, "atelier_card", new Vector2(RowW, RowH));
+            plate.color = ready ? new Color32(255,246,204,255)
+                : claimed ? new Color32(198,212,238,255) : Color.white;
             Ui3DKits.AddSoftShadow(plate, new Vector2(0f, -4f));
             plate.raycastTarget = true;
             RectTransform row = plate.rectTransform;
 
             // 左侧关卡徽章（兼容 L2–L1000 四位数）
-            string badgeKey = ready ? Ui3DKits.Keys.BtnGold
-                : claimed ? Ui3DKits.Keys.BtnCocoa : Ui3DKits.Keys.BtnRose;
+            string badgeKey = ready ? "soft_bar_mango"
+                : claimed ? "soft_bar_slate" : "soft_bar_rose";
             Image badge = UiKit.Icon(row, "Badge", null, new Vector2(0f, 0.5f),
-                new Vector2(74f, 6f), new Vector2(108f, 90f));
-            Ui3DKits.ApplySprite(badge, badgeKey, new Vector2(108f, 90f), null, preserveAspect: false);
+                new Vector2(74f, 6f), new Vector2(126f, 88f));
+            Ui3DKits.ApplySprite(badge, badgeKey, new Vector2(126f, 88f), null, preserveAspect: false);
             badge.raycastTarget = false;
 
             Text level = Ui3DKits.MakeText(badge.rectTransform, "Level", "第" + reward.level + "关",
@@ -164,13 +155,15 @@ namespace DressSort
             if (shown <= 1)
             {
                 const float iconSize = 100f;
-                Image icon = UiKit.Icon(row, "Icon0", shown == 1 ? icons[0].sprite : null, new Vector2(0f, 0.5f),
+                Image icon = UiKit.Icon(row, "Icon0", shown == 1 && icons[0].item == null ? icons[0].sprite : null, new Vector2(0f, 0.5f),
                     new Vector2(204f, 6f), new Vector2(iconSize, iconSize));
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
+                if (shown == 1 && icons[0].item != null)
+                    WardrobeStyleCatalog.BindItemIconZeroFlash(icon, icons[0].item);
 
                 Text name = Ui3DKits.MakeText(row, "Name", title, new Vector2(0f, 0.5f),
-                    new Vector2(424f, 6f), new Vector2(310f, 76f), Ui3DKits.T2, Ui3DKits.Cocoa,
+                    new Vector2(424f, 6f), new Vector2(310f, 76f), Ui3DKits.T2, Ink,
                     TextAnchor.MiddleLeft, withOutline: false);
                 name.horizontalOverflow = HorizontalWrapMode.Wrap;
                 name.verticalOverflow = VerticalWrapMode.Truncate;
@@ -180,37 +173,41 @@ namespace DressSort
             }
             else
             {
-                const float iconSize = 74f;
+                const float iconSize = 72f;
                 float span = shown * iconSize + (shown - 1) * 14f;
-                float origin = 370f - span * 0.5f + iconSize * 0.5f;
+                float origin = 380f - span * 0.5f + iconSize * 0.5f;
                 for (int n = 0; n < shown; n++)
                 {
-                    Image icon = UiKit.Icon(row, "Icon" + n, icons[n].sprite, new Vector2(0f, 0.5f),
-                        new Vector2(origin + n * (iconSize + 14f), 34f), new Vector2(iconSize, iconSize));
+                    Image icon = UiKit.Icon(row, "Icon" + n, icons[n].item == null ? icons[n].sprite : null, new Vector2(0f, 0.5f),
+                        new Vector2(origin + n * (iconSize + 14f), 32f), new Vector2(iconSize, iconSize));
                     icon.preserveAspect = true;
                     icon.raycastTarget = false;
+                    if (icons[n].item != null)
+                        WardrobeStyleCatalog.BindItemIconZeroFlash(icon, icons[n].item);
                 }
                 Text name = Ui3DKits.MakeText(row, "Name", title, new Vector2(0f, 0.5f),
-                    new Vector2(370f, -32f), new Vector2(404f, 42f), Ui3DKits.T4, Ui3DKits.Cocoa,
+                    new Vector2(380f, -40f), new Vector2(452f, 52f), 24, Ink,
                     TextAnchor.MiddleCenter, withOutline: false);
+                name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                name.verticalOverflow = VerticalWrapMode.Truncate;
                 name.resizeTextForBestFit = true;
-                name.resizeTextMinSize = Ui3DKits.MinFontSize;
-                name.resizeTextMaxSize = Ui3DKits.T4;
+                name.resizeTextMinSize = 18;
+                name.resizeTextMaxSize = 24;
             }
 
             // 右侧操作状态按钮
             if (claimed)
             {
-                Button doneBtn = Ui3DKits.MakeJellyButton(row, "Claim", Ui3DKits.Keys.PanelCream, "已领",
-                    new Vector2(1f, 0.5f), new Vector2(-104f, 6f), new Vector2(164f, 76f),
-                    Ui3DKits.T3, Ui3DKits.CocoaSoft, outlineText: false, pressedScale: 1f);
+                Button doneBtn = Ui3DKits.MakeJellyButton(row, "Claim", "atelier_tab_track", "已领",
+                    new Vector2(1f, 0.5f), new Vector2(-104f, 6f), new Vector2(176f, 90f),
+                    Ui3DKits.T3, Ink, outlineText: false, pressedScale: 1f);
                 doneBtn.interactable = false;
                 return;
             }
             if (ready)
             {
                 int captured = index;
-                Button btn = Ui3DKits.MakeJellyButton(row, "Claim", Ui3DKits.Keys.BtnMint, "领取",
+                Button btn = Ui3DKits.MakeJellyButton(row, "Claim", "soft_bar_lime", "领取",
                     new Vector2(1f, 0.5f), new Vector2(-104f, 6f), new Vector2(164f, 82f),
                     Ui3DKits.T2, Color.white, outlineText: true, pressedScale: 0.93f);
                 Sfx.BindClick(btn, () => OnClaim(captured));
@@ -218,8 +215,9 @@ namespace DressSort
             }
             Image waitPill = Ui3DKits.MakeCreamCard(row, "WaitPill", new Vector2(1f, 0.5f),
                 new Vector2(-104f, 6f), new Vector2(168f, 64f), slotStyle: false);
+            Ui3DKits.ApplySprite(waitPill, "atelier_tab_track", waitPill.rectTransform.sizeDelta);
             Ui3DKits.MakeText(waitPill.transform, "Wait", "再过" + left + "关", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(154f, 46f), Ui3DKits.T4, Ui3DKits.CocoaSoft);
+                new Vector2(0f, 2f), new Vector2(154f, 46f), Ui3DKits.T4, Ink);
         }
 
         void OnClaim(int index)
@@ -259,9 +257,13 @@ namespace DressSort
             for (int n = 0; n < shown; n++)
             {
                 Transform icon = row != null ? row.Find("Icon" + n) : null;
+                Image iconImg = icon != null ? icon.GetComponent<Image>() : null;
+                Sprite flySprite = iconImg != null && iconImg.sprite != null && iconImg.sprite != ArtPackLoader.TransparentSprite
+                    ? iconImg.sprite
+                    : (icons[n].item != null ? ArtPackLoader.TryGetItemIconCached(icons[n].item.id) : null) ?? icons[n].sprite;
                 bits[n] = new RewardFly.Bit
                 {
-                    sprite = icons[n].sprite,
+                    sprite = flySprite,
                     count = icons[n].count,
                     world = icon != null ? icon.position : transform.position,
                     nudge = icon != null ? 0f : (n - (shown - 1) * 0.5f) * 90f,

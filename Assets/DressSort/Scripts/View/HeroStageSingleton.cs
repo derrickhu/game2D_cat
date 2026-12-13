@@ -372,9 +372,9 @@ namespace DressSort
             quad.RecalculateBounds();
             mf.sharedMesh = quad;
             worldContactShadow.transform.SetParent(boutiqueRoot.transform, false);
-            worldContactShadow.transform.localPosition = new Vector3(0f, 0.006f, 0f);
+            worldContactShadow.transform.localPosition = new Vector3(0f, 0.006f, -.115f);
             worldContactShadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            worldContactShadow.transform.localScale = new Vector3(0.68f, 0.56f, 1f);
+            worldContactShadow.transform.localScale = new Vector3(0.82f, 0.67f, 1f);
 
             var mr = worldContactShadow.GetComponent<MeshRenderer>();
             Shader bubbleSh = Resources.Load<Shader>("Dress3D/Shaders/DressBubble3D")
@@ -382,7 +382,7 @@ namespace DressSort
                 ?? Shader.Find("Sprites/Default");
             var mat = new Material(bubbleSh != null ? bubbleSh : toonShader) { name = "Mat_HeroWorldShadow" };
             mat.mainTexture = MakeSoftShadowTex(64);
-            mat.SetColor("_Color", new Color(0.28f, 0.14f, 0.18f, 0.46f));
+            mat.SetColor("_Color", new Color(0.19f, 0.09f, 0.25f, 0.56f));
             mat.SetFloat("_Mode", 4.0f);
             mat.SetFloat("_Opacity", 1.0f);
             mat.SetFloat("_Cull", 0.0f);
@@ -462,7 +462,10 @@ namespace DressSort
                     float dy = (y - half) / half;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
                     float a = Mathf.Clamp01(1f - d);
-                    a = a * a * (3f - 2f * a);
+                    // Two close contact lobes under the shoes, in the same quad as the penumbra.
+                    float foot = (Mathf.Abs(dx) - .29f) * 2.65f;
+                    float core = Mathf.Clamp01(1f - foot * foot - dy * dy * 2.6f);
+                    a = .63f * a * a * (3f - 2f * a) + .55f * core * core;
                     px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                 }
             }
@@ -595,7 +598,7 @@ namespace DressSort
         {
             if (sharedStage == null || !sharedStage.IsReady) return;
             bool direct = UseDirectWorldMode && syncToWorldPlinth;
-            sharedStage.SetDirectWorldMode(direct, worldHeroAnchor);
+            sharedStage.SetDirectWorldMode(direct, worldHeroAnchor, outline: activeScreen != ScreenId.Home);
             if (worldContactShadow != null)
                 worldContactShadow.SetActive(direct && boutiqueRoot != null && boutiqueRoot.activeSelf);
         }

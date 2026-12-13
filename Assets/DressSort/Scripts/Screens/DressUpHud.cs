@@ -419,18 +419,11 @@ namespace DressSort
             Image ico = hairGroupIcons[groupIndex];
             if (ico != null)
             {
-                if (isArtCdn)
-                {
-                    ArtPackLoader.BindHeadIcon(ico, headModelId, immediateFallback);
-                }
-                else
-                {
-                    ico.sprite = immediateFallback;
-                    ico.enabled = immediateFallback != null;
-                }
+                ico.enabled = true;
                 ico.color = anyUnlocked
                     ? Color.white
                     : (isSelected ? new Color(0.95f, 0.93f, 0.97f, 0.95f) : PreviewTint);
+                ArtPackLoader.BindHeadIcon(ico, headModelId, immediateFallback);
             }
         }
 

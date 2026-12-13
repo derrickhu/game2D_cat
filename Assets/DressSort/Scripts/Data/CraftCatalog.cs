@@ -16,47 +16,47 @@ namespace DressSort
     }
 
     /// <summary>
-    /// 关卡奖励与工坊配方。前 10 关每关直送一件；第 11 关起改发图纸和材料，
-    /// 工坊同时开放。图纸在工坊用材料做成衣服。所有数值都在这里，调节奏只改这一个文件。
+    /// 关卡奖励与工坊配方（全 1000 关图纸制闭环）：
+    /// - 第 1 关通关即开放工坊并掉落首张裙子图纸 + 首件可立刻制作的起步材料（0 直送整件，全流程统一工坊制作心流）；
+    /// - 前 20 关：单数关 L1/3/5/7/9/11/13/15/17/19 共 10 张裙子图纸，L10/L20 共 2 张发型图纸，L18 首张翅膀图纸；
+    /// - L21–L1000：尾数 5 发裙子图纸（98 张），尾数 0 非 50 倍数发发型图纸（78 张），50 的倍数发翅膀图纸（20 张）；
+    /// - 全 240 件装扮（120 裙 + 84 发型 + 36 翅膀）0 重复、0 不可达、0 断档。
     /// </summary>
     public static class CraftCatalog
     {
         public const int MatCount = 8;
-        public const int GiftLevels = 10;
-        public const int WorkshopLevel = 8;
+        public const int GiftLevels = 0;
+        public const int WorkshopLevel = 1;
 
         public static readonly string[] MatNames = { "布匹", "发丝", "莓红染料", "柠黄染料", "湖蓝染料", "墨黑染料", "蕾丝", "星砂" };
         public static readonly string[] MatKeys = { "cloth", "hair", "dye_red", "dye_yellow", "dye_blue", "dye_black", "lace", "stardust" };
 
-        /// <summary>第 1–7 关与第 9–10 关直送；第 8 关提前发首张裙子图纸并开放工坊。</summary>
-        static readonly string[] Gifts =
-        {
-            "lemon_print", "mint_bow", "orange_slice", "sky_dot", "strawberry",
-            "cherry_red", "ivory_lace", null, "peach_puff", "hair_caramel",
-        };
+        /// <summary>现已全面改为图纸+材料奖励，不再直接赠送整件装扮。</summary>
+        static readonly string[] Gifts = Array.Empty<string>();
 
-        // 第 11 关发第一张裙子图纸，工坊同时开放。
-        // 之后尾数 5 发下一张裙子，尾数 0（50 的倍数除外）发下一张发型，50 的倍数发翅膀。
-        // 材料每关只给一小份，图纸关也不把整份配方一次发完。某一类图纸发完，那个关卡改成材料大礼包。
-        // 原来 11–19 关直送的裙子，排在裙子图纸末尾，补上发完后的空位。
-        // 裙子每两件旧工坊裙插一件新装。发型奶茶长发打头，之后华丽长发和旧发交替，新的靠前。
+        // 主线 108 张裙子图纸：
+        // - [0..9]  对应前 20 关单数关（L1, L3, L5, L7, L9, L11, L13, L15, L17, L19）共 10 张入门裙图纸；
+        // - [10..107] 对应 L25..L995（每 10 关尾数 5）共 98 张进阶与 Wave-2 高定裙图纸。
         static readonly string[] DressBlueprints =
         {
-            "honey_bow", "apple_denim", "berry_buns", "maple_coat",
-            "black_gold", "camellia", "hawthorn_jumper", "candy_berry",
-            "candy_blueberry", "snow_coat", "candy_grape", "coral_pearl",
-            "pine_velvet", "cream_cat", "festival_hydrangea", "camel_cape",
-            "festival_lantern", "festival_matcha", "lemon_raincoat", "fruit_mango",
-            "fruit_melon", "peach_dance", "fruit_plum", "glacier_gold",
-            "mint_apron", "honey_amber", "ivory_pearl", "tennis_dress",
-            "macaron_lemon", "macaron_pistachio", "starfish_dress", "macaron_sky",
-            "mint_latte", "night_gown", "rose_wine", "ruby_heart",
-            "sakura_bloom", "sapphire_star", "sea_coral", "sea_navy",
-            "sea_peach", "sunflower", "wisteria_jewel",
-            "cream_collar", "cocoa_bow",
+            // L1–L19 单数关（10 张）
+            "lemon_print", "mint_bow", "strawberry", "cherry_red", "ivory_lace",
+            "orange_slice", "sky_dot", "peach_puff", "honey_bow", "apple_denim",
+            // L25–L995 尾数 5（98 张）
+            "berry_buns", "maple_coat", "black_gold", "camellia",
+            "hawthorn_jumper", "candy_berry", "candy_blueberry", "snow_coat",
+            "candy_grape", "coral_pearl", "pine_velvet", "cream_cat",
+            "festival_hydrangea", "camel_cape", "festival_lantern", "festival_matcha",
+            "lemon_raincoat", "fruit_mango", "fruit_melon", "peach_dance",
+            "fruit_plum", "glacier_gold", "mint_apron", "honey_amber",
+            "ivory_pearl", "tennis_dress", "macaron_lemon", "macaron_pistachio",
+            "starfish_dress", "macaron_sky", "mint_latte", "night_gown",
+            "rose_wine", "ruby_heart", "sakura_bloom", "sapphire_star",
+            "sea_coral", "sea_navy", "sea_peach", "sunflower",
+            "wisteria_jewel", "cream_collar", "cocoa_bow",
             "navy_stripe", "lilac_lace", "matcha_pinafore", "coral_sun", "cocoa_check",
             "lavender_star", "cream_cloud", "blueberry", "rose_velvet",
-            // Phase 1 千关补齐：46 款全新混元 3D 廓形裙图纸（覆盖至第 995 关，0 空档！）
+            // Phase 1 千关补齐：46 款混元 3D 廓形裙图纸（覆盖至第 995 关，0 空档！）
             "lolita_cream_berry", "pinafore_sky_denim", "tennis_mint_soda", "gown_sakura_ball",
             "cape_berry_velvet", "silk_crimson_cloud", "lolita_mint_lace", "pinafore_berry_check",
             "tennis_sakura_pink", "gown_glacier_queen", "cape_cream_snow", "silk_jade_lotus",
@@ -70,15 +70,22 @@ namespace DressSort
             "cape_honey_camel", "silk_ivory_pearl", "lolita_moon_pearl", "pinafore_navy_school",
             "tennis_navy_star", "cape_sakura_fluff",
         };
+
+        // 主线 80 张发型图纸：
+        // - [0] 对应 L10（焦糖棕侧尾），[1] 对应 L20（波浪奶茶长发）；
+        // - [2..79] 对应 L30..L990（尾数 0 且非 50 倍数，共 78 张；粉红马尾 hair_pink 专属七日签到第 7 天，不再重复发放！）。
         static readonly string[] HairBlueprints =
         {
-            "hair_milktea_long", "hair_ice_wave", "hair_berry", "hair_honey_cascade",
+            // L10 / L20（2 张）
+            "hair_caramel", "hair_milktea_long",
+            // L30–L990（78 张）
+            "hair_denim", "hair_ice_wave", "hair_berry", "hair_honey_cascade",
             "hair_maple_beret", "hair_sakura_bow", "hair_ink", "hair_grape_gloss",
             "hair_peach_bun", "hair_coral_wings", "hair_coral", "hair_navy_curl",
             "hair_cafe_tails", "hair_cream_twins", "hair_matcha", "hair_tea_crown",
             "hair_tennis_pony", "hair_mint_hook", "hair_glacier", "hair_lilac_streak",
             "hair_sea_bob", "hair_sakura", "hair_jewel", "hair_baguette",
-            // Phase 1 千关补齐：54 款新雕塑头模发色图纸 + 第 990 关粉红马尾兜底（0 空档！）
+            // Phase 1 千关补齐：54 款新雕塑头模发色图纸（0 重复 0 空档！）
             "hair_bob_apricot", "hair_beret_apricot", "hair_pbow_apricot", "hair_flower_apricot",
             "hair_oriental_apricot", "hair_crown_apricot", "hair_buns_milktea", "hair_bob_milktea",
             "hair_pbow_milktea", "hair_pony_milktea", "hair_flower_milktea", "hair_braids_milktea",
@@ -92,15 +99,22 @@ namespace DressSort
             "hair_pbow_mint", "hair_pony_mint", "hair_braids_mint", "hair_oriental_mint",
             "hair_crown_mint", "hair_twintails_ink", "hair_buns_ink", "hair_bob_ink",
             "hair_beret_ink", "hair_pbow_ink", "hair_pony_ink", "hair_flower_ink",
-            "hair_braids_ink", "hair_crown_ink", "hair_pink",
+            "hair_braids_ink", "hair_crown_ink",
         };
+
+        // 主线 21 张翅膀图纸：
+        // - [0] 对应 L18（首款水色蝶翼 wing_aqua，提前在前 20 关点亮背饰收集爽点）；
+        // - [1..20] 对应 L50..L1000（每 50 关 1 张，共 20 张；wing_rose 专属过关任务 L80，不再重复！）。
         static readonly string[] WingBlueprints =
         {
-            "wing_aqua", "wing_rose", "wing_wisteria",
-            "wing_sunflower", "wing_sea", "wing_sakura", "wing_plum", "wing_pearl",
-            "wing_moon", "wing_mint", "wing_lilac", "wing_glacier", "wing_cocoa",
-            // Phase 1 千关补齐：7 款全新雕塑翅膀/背饰图纸（覆盖 L700–L1000 每 50 关，0 空档！）
-            "wing_angel_gold", "wing_crystal_amethyst", "wing_lolita_rose", "wing_plush_berry", "wing_sakura_peach", "wing_ice_crystal", "wing_cloud_cotton",
+            // L18 首款翅膀图纸
+            "wing_aqua",
+            // L50–L1000（20 张，含 2 款新增珠光三色版压轴翅膀）
+            "wing_wisteria", "wing_sunflower", "wing_sea", "wing_sakura", "wing_plum",
+            "wing_pearl", "wing_moon", "wing_mint", "wing_lilac", "wing_glacier",
+            "wing_cocoa", "wing_angel_gold", "wing_crystal_amethyst", "wing_lolita_rose",
+            "wing_plush_berry", "wing_sakura_peach", "wing_ice_crystal", "wing_cloud_cotton",
+            "wing_aqua_aurora", "wing_rose_champagne",
         };
 
         static int[] Need(int cloth = 0, int hair = 0, int red = 0, int yellow = 0, int blue = 0,
@@ -114,18 +128,18 @@ namespace DressSort
         static readonly Dictionary<string, int[]> Recipes = new Dictionary<string, int[]>
         {
             { "teal_sailor", Need(cloth: 8, blue: 3, yellow: 1) },
-            { "black_ribbon", Need(cloth: 8, black: 4) },
-            { "pink_gingham", Need(cloth: 8, red: 2, lace: 1) },
-            { "lemon_print", Need(cloth: 8, yellow: 4, black: 1) },
-            { "orange_slice", Need(cloth: 8, red: 2, yellow: 3) },
-            { "ivory_lace", Need(cloth: 8, lace: 3) },
-            { "strawberry", Need(cloth: 8, red: 4, lace: 1) },
-            { "grape_school", Need(cloth: 8, red: 2, blue: 2, lace: 1) },
-            { "mint_bow", Need(cloth: 8, yellow: 2, blue: 2) },
-            { "sky_dot", Need(cloth: 8, blue: 3) },
-            { "cherry_red", Need(cloth: 8, red: 5) },
+            { "black_ribbon", Need(cloth: 5, black: 2) },
+            { "pink_gingham", Need(cloth: 7, red: 2, lace: 1) },
+            { "lemon_print", Need(cloth: 2, yellow: 1) },          // L1 首件图纸：过 L1 即可直接制作体验工坊闭环
+            { "orange_slice", Need(cloth: 6, red: 1, yellow: 2) },
+            { "ivory_lace", Need(cloth: 5, lace: 1) },
+            { "strawberry", Need(cloth: 4, red: 2) },
+            { "grape_school", Need(cloth: 4, red: 1, blue: 1) },
+            { "mint_bow", Need(cloth: 3, yellow: 1, blue: 1) },
+            { "sky_dot", Need(cloth: 6, blue: 2) },
+            { "cherry_red", Need(cloth: 5, red: 2) },
             { "navy_stripe", Need(cloth: 8, blue: 4, black: 1) },
-            { "peach_puff", Need(cloth: 8, red: 2, yellow: 2) },
+            { "peach_puff", Need(cloth: 6, red: 2, yellow: 1) },
             { "lilac_lace", Need(cloth: 8, red: 1, blue: 1, lace: 3) },
             { "matcha_pinafore", Need(cloth: 8, yellow: 3, blue: 1, black: 1) },
             { "coral_sun", Need(cloth: 8, red: 3, yellow: 3) },
@@ -180,12 +194,12 @@ namespace DressSort
             { "cream_collar", Need(cloth: 8, yellow: 3, black: 2) },
             { "cocoa_bow", Need(cloth: 8, yellow: 2, black: 3) },
             { "hair_milktea", Need(hair: 5, red: 1, yellow: 1, black: 1) },
-            { "hair_wisteria", Need(hair: 5, red: 1, blue: 2) },
-            { "hair_caramel", Need(hair: 5, red: 1, yellow: 1, black: 1) },
+            { "hair_wisteria", Need(hair: 4, red: 1, blue: 1) },
+            { "hair_caramel", Need(hair: 3, black: 1) },
             { "hair_baguette", Need(hair: 5, yellow: 3) },
-            { "hair_pink", Need(hair: 5, red: 2) }, // 只在首次七日签到的第 7 天发图纸
+            { "hair_pink", Need(hair: 5, red: 2) }, // 专属首次七日签到第 7 天图纸
             { "hair_denim", Need(hair: 5, blue: 2, black: 1) },
-            { "hair_apricot", Need(hair: 5, red: 2, yellow: 2) },
+            { "hair_apricot", Need(hair: 2, yellow: 1) }, // 任务 L2 首款发型图纸：领完 L2 即可制作体验换发
             { "hair_milktea_long", Need(hair: 9, red: 1, yellow: 2, black: 2) },
             { "hair_ice_wave", Need(hair: 14, blue: 4, lace: 2) },
             { "hair_honey_cascade", Need(hair: 14, yellow: 4, red: 2, lace: 1) },
@@ -209,7 +223,7 @@ namespace DressSort
             { "hair_cafe_tails", Need(hair: 5, red: 1, yellow: 2, black: 1) },
             { "hair_tennis_pony", Need(hair: 5, yellow: 3) },
             { "hair_sea_bob", Need(hair: 5, blue: 3) },
-            { "wing_aqua", Need(cloth: 4, blue: 3, yellow: 1, lace: 4, star: 5) },
+            { "wing_aqua", Need(cloth: 3, blue: 2, lace: 2, star: 1) }, // L18 首款翅膀图纸：轻量起步体验背饰制作
             { "wing_rose", Need(cloth: 4, red: 3, yellow: 1, lace: 4, star: 5) },
             { "wing_wisteria", Need(cloth: 4, red: 2, blue: 3, lace: 4, star: 5) },
             { "wing_sunflower", Need(cloth: 4, yellow: 4, lace: 4, star: 5) },
@@ -342,6 +356,19 @@ namespace DressSort
             { "wing_butterfly_amber", Need(cloth: 4, red: 2, yellow: 3, lace: 4, star: 5) },
             { "wing_cloud_cotton", Need(cloth: 4, red: 2, blue: 3, lace: 4, star: 5) },
             { "wing_silk_crimson", Need(cloth: 4, red: 4, yellow: 1, lace: 4, star: 5) },
+            // === 珠光三色扩展：12 款新增 3D 翅膀配方（12 模型 × 3 配色 = 36 翅）===
+            { "wing_aqua_aurora", Need(cloth: 4, red: 1, blue: 3, lace: 4, star: 5) },
+            { "wing_rose_champagne", Need(cloth: 4, red: 2, yellow: 3, lace: 4, star: 5) },
+            { "wing_angel_sakura", Need(cloth: 4, red: 3, lace: 4, star: 4) },
+            { "wing_crystal_emerald", Need(cloth: 4, yellow: 2, blue: 3, lace: 4, star: 4) },
+            { "wing_lolita_sky", Need(cloth: 4, blue: 3, lace: 4, star: 5) },
+            { "wing_plush_matcha", Need(cloth: 4, yellow: 3, blue: 2, lace: 4, star: 5) },
+            { "wing_star_rose", Need(cloth: 4, red: 3, yellow: 1, lace: 4, star: 5) },
+            { "wing_sakura_lilac", Need(cloth: 4, red: 2, blue: 3, lace: 4, star: 5) },
+            { "wing_ice_sapphire", Need(cloth: 4, blue: 4, black: 1, lace: 4, star: 5) },
+            { "wing_butterfly_jade", Need(cloth: 4, yellow: 2, blue: 3, lace: 4, star: 5) },
+            { "wing_cloud_lavender", Need(cloth: 4, red: 2, blue: 3, lace: 4, star: 5) },
+            { "wing_silk_azure", Need(cloth: 4, blue: 4, yellow: 1, lace: 4, star: 5) },
         };
 
         public enum Kind
@@ -387,17 +414,25 @@ namespace DressSort
                 reward.itemId = Gifts[index - 1];
                 return reward;
             }
-            if (index == WorkshopLevel)
-                return Blueprint(reward, Kind.DressBlueprint, DressBlueprints, 0);
-            if (index % 50 == 0)
-                return Blueprint(reward, Kind.WingBlueprint, WingBlueprints, index / 50 - 1);
-            if (index % 10 == 0)
+            // 前 20 关全图纸起步节奏：单数关 L1..L19 发 10 张裙子图纸，L10/L20 发 2 张发型图纸，L18 发首张翅膀图纸
+            if (index >= 1 && index <= 19 && index % 2 == 1)
+                return Blueprint(reward, Kind.DressBlueprint, DressBlueprints, (index - 1) / 2);
+            if (index == 10)
+                return Blueprint(reward, Kind.HairBlueprint, HairBlueprints, 0);
+            if (index == 18)
+                return Blueprint(reward, Kind.WingBlueprint, WingBlueprints, 0);
+            if (index == 20)
+                return Blueprint(reward, Kind.HairBlueprint, HairBlueprints, 1);
+            // L21–L1000 稳态长线节奏：每 50 关翅膀（20 张）、尾数 0 非 50 倍数发型（78 张）、尾数 5 裙子（98 张）
+            if (index >= 25 && index % 50 == 0)
+                return Blueprint(reward, Kind.WingBlueprint, WingBlueprints, index / 50);
+            if (index >= 30 && index % 10 == 0)
             {
-                int slot = (index - 20) / 10 - (index - 1) / 50;
+                int slot = 2 + (index - 30) / 10 - (index - 1) / 50;
                 return Blueprint(reward, Kind.HairBlueprint, HairBlueprints, slot);
             }
-            if (index % 10 == 5)
-                return Blueprint(reward, Kind.DressBlueprint, DressBlueprints, 1 + (index - 15) / 10);
+            if (index >= 25 && index % 10 == 5)
+                return Blueprint(reward, Kind.DressBlueprint, DressBlueprints, 10 + (index - 25) / 10);
             return reward;
         }
 
@@ -428,13 +463,20 @@ namespace DressSort
         {
             var drop = new int[MatCount];
             if (IsGiftLevel(index)) return drop;
+            // 第 1 关固定掉落首件「柠檬碎花裙」所需完整起步材料（布匹×2 + 柠黄染料×1），通关即进工坊亲手缝制首件新裙！
+            if (index == 1)
+            {
+                drop[(int)CraftMat.Cloth] = 2;
+                drop[(int)CraftMat.DyeYellow] = 1;
+                return drop;
+            }
             LevelReward reward = RewardFor(index);
             if (asIfStocked) reward.bigPack = false;
             var rng = new Random(index * 48271 + 7);
 
             // 一组 10 关大约产出布匹 10、发丝 5、染料 10、蕾丝 2、星砂 1。
-            // 普通关 1 布 + 1 染料，双数关再加 1 发丝。难关和大礼包多 1 布、1 染料、蕾丝和星砂。
-            bool rich = reward.hard || reward.bigPack;
+            // 普通关 1 布 + 1 染料，双数关再加 1 发丝。难关、翅膀关和大礼包多 1 布、1 染料、蕾丝和星砂。
+            bool rich = reward.hard || reward.bigPack || reward.kind == Kind.WingBlueprint;
             drop[(int)CraftMat.Cloth] = rich ? 2 : 1;
             drop[(int)CraftMat.Hair] = rich || index % 2 == 0 ? 1 : 0;
             int dyes = rich ? 2 : 1;

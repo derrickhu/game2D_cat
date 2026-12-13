@@ -85,12 +85,12 @@ namespace DressSort.Tests.Editor
             Assert.GreaterOrEqual(boardEligibleDresses, 90, "Expected >= 90 boardEligible dresses");
             Assert.AreEqual(96, boardEligibleDresses, "Expected exactly 96 boardEligible dresses");
             Assert.AreEqual(84, hairs, "Expected exactly 84 hairs (12 heads x 7 beads)");
-            Assert.AreEqual(24, wings, "Expected exactly 24 wings (12 models x 2 tints)");
-            Assert.AreEqual(228, db.items.Count, "Expected exactly 228 total catalog items");
+            Assert.AreEqual(36, wings, "Expected exactly 36 wings (12 models x 3 pearl colorways)");
+            Assert.AreEqual(240, db.items.Count, "Expected exactly 240 total catalog items");
         }
 
         [Test]
-        public void WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_24Wings()
+        public void WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings()
         {
             Assert.AreEqual(7, WardrobeStyleCatalog.HairBeads.Length, "Expected 7 hair color beads");
             Assert.AreEqual(12, WardrobeStyleCatalog.HairGroups.Length, "Expected 12 sculpted head groups");
@@ -123,8 +123,9 @@ namespace DressSort.Tests.Editor
             Assert.AreEqual(84, seenHairs.Count);
 
             var wingModels = new HashSet<string>();
+            var wingModelCounts = new Dictionary<string, int>();
             List<ItemDef> wings = db.ItemsInSlot(ItemSlot.Wings);
-            Assert.AreEqual(24, wings.Count);
+            Assert.AreEqual(36, wings.Count);
             for (int i = 0; i < wings.Count; i++)
             {
                 Assert.IsTrue(
@@ -132,8 +133,11 @@ namespace DressSort.Tests.Editor
                     "Wing missing from WardrobeStyleCatalog: " + wings[i].id);
                 Assert.IsFalse(string.IsNullOrEmpty(wv.wingModelId));
                 wingModels.Add(wv.wingModelId);
+                wingModelCounts[wv.wingModelId] = wingModelCounts.TryGetValue(wv.wingModelId, out int c) ? c + 1 : 1;
             }
             Assert.AreEqual(12, wingModels.Count, "Expected 12 distinct 3D wing models");
+            foreach (var kv in wingModelCounts)
+                Assert.AreEqual(3, kv.Value, "Expected exactly 3 pearl colorways for wing model: " + kv.Key);
 
             var dressSilhouettes = new HashSet<string>();
             List<ItemDef> dresses = db.ItemsInSlot(ItemSlot.Dress);
@@ -150,6 +154,9 @@ namespace DressSort.Tests.Editor
         [Test]
         public void Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes()
         {
+            Assert.AreEqual(0, CraftCatalog.GiftLevels, "All levels must award blueprints + materials (0 direct gifts)");
+            Assert.AreEqual(1, CraftCatalog.WorkshopLevel, "Workshop must unlock immediately after clearing Level 1");
+
             int gifts = 0;
             int dressPrints = 0;
             int hairPrints = 0;
@@ -160,12 +167,12 @@ namespace DressSort.Tests.Editor
             {
                 ItemDef item = db.items[i];
                 if (item.unlockedFromStart)
-                    obtainable.Add(item.id);
+                    Assert.IsTrue(obtainable.Add(item.id), "Duplicate starter item: " + item.id);
                 int[] recipe = CraftCatalog.RecipeOf(item.id);
                 Assert.IsNotNull(recipe, "Missing CraftCatalog recipe for " + item.id);
                 Assert.AreEqual(CraftCatalog.MatCount, recipe.Length, "Invalid recipe length for " + item.id);
             }
-            obtainable.Add(WardrobeService.CheckInPrizeId);
+            Assert.IsTrue(obtainable.Add(WardrobeService.CheckInPrizeId), "CheckIn Day 7 prize duplicated with starter: " + WardrobeService.CheckInPrizeId);
 
             for (int lv = 1; lv <= LevelCatalog.Count; lv++)
             {
@@ -177,7 +184,7 @@ namespace DressSort.Tests.Editor
 
                 ItemDef item = db.Find(reward.itemId);
                 Assert.IsNotNull(item, "Reward item missing from GameDatabase at Level " + lv + ": " + reward.itemId);
-                obtainable.Add(item.id);
+                Assert.IsTrue(obtainable.Add(item.id), "Duplicate reward source across Main/CheckIn/Starter at L" + lv + ": " + item.id);
 
                 if (reward.kind == CraftCatalog.Kind.Gift) gifts++;
                 else if (reward.kind == CraftCatalog.Kind.DressBlueprint)
@@ -200,19 +207,17 @@ namespace DressSort.Tests.Editor
             for (int i = 0; i < TaskCatalog.Count; i++)
             {
                 TaskCatalog.Reward tr = TaskCatalog.Track[i];
-                if (tr.items != null)
-                {
-                    for (int k = 0; k < tr.items.Length; k++)
-                        obtainable.Add(tr.items[k]);
-                }
+                Assert.IsTrue(tr.items == null || tr.items.Length == 0,
+                    "TaskCatalog tier " + i + " (L" + tr.level + ") must not gift direct whole items");
                 if (!string.IsNullOrEmpty(tr.blueprint))
-                    obtainable.Add(tr.blueprint);
+                    Assert.IsTrue(obtainable.Add(tr.blueprint), "Duplicate blueprint in TaskCatalog L" + tr.level + ": " + tr.blueprint);
             }
 
-            Assert.AreEqual(9, gifts, "Expected 9 direct gift levels (L1-L7, L9-L10)");
-            Assert.AreEqual(100, dressPrints, "Expected 100 DressBlueprint slots (L8 + L15..L995)");
-            Assert.AreEqual(79, hairPrints, "Expected 79 HairBlueprint slots (L20..L990)");
-            Assert.AreEqual(20, wingPrints, "Expected 20 WingBlueprint slots (L50..L1000)");
+            Assert.AreEqual(0, gifts, "Expected 0 direct gift levels (L1-L20 all blueprints)");
+            Assert.AreEqual(108, dressPrints, "Expected 108 DressBlueprint slots (10 in L1-19 odd + 98 in L25-995)");
+            Assert.AreEqual(80, hairPrints, "Expected 80 HairBlueprint slots (L10/L20 + 78 in L30-990)");
+            Assert.AreEqual(21, wingPrints, "Expected 21 WingBlueprint slots (L18 + 20 in L50-1000)");
+            Assert.AreEqual(240, obtainable.Count, "Expected all 240 items uniquely reachable with 0 duplicates");
 
             for (int i = 0; i < db.items.Count; i++)
             {
@@ -220,6 +225,26 @@ namespace DressSort.Tests.Editor
                     obtainable.Contains(db.items[i].id),
                     "Unreachable item with no unlock source in L1-L1000 / Tasks / CheckIn: " + db.items[i].id);
             }
+
+            // 验证 L1 首关闭环：过第 1 关立刻开放工坊、拿到 lemon_print 图纸 + 刚好可缝制的起步材料，L2 领任务可缝制首款发型
+            PlayerPrefs.DeleteKey("dresssort.save.v2");
+            var fresh = new WardrobeService(db);
+            Assert.IsFalse(fresh.WorkshopOpen);
+            CraftCatalog.LevelReward l1 = CraftCatalog.RewardFor(1);
+            Assert.AreEqual(CraftCatalog.Kind.DressBlueprint, l1.kind);
+            Assert.AreEqual("lemon_print", l1.itemId);
+            fresh.ReportCleared(1, 3);
+            Assert.IsTrue(fresh.WorkshopOpen, "Clearing L1 must immediately open Workshop");
+            Assert.IsTrue(fresh.AddBlueprint(db.Find(l1.itemId)));
+            fresh.AddMaterials(CraftCatalog.MaterialsFor(1, fresh.Shortage()));
+            Assert.IsTrue(fresh.CanCraft(db.Find("lemon_print")), "L1 blueprint must be immediately craftable from L1 materials");
+            Assert.IsTrue(fresh.Craft(db.Find("lemon_print")));
+            Assert.IsTrue(fresh.IsUnlocked(db.Find("lemon_print")));
+
+            fresh.ReportCleared(2, 3);
+            Assert.IsTrue(fresh.ClaimTask(0));
+            Assert.IsTrue(fresh.HasBlueprint(db.Find("hair_apricot")));
+            Assert.IsTrue(fresh.CanCraft(db.Find("hair_apricot")), "Task L2 hair_apricot blueprint must be craftable immediately");
         }
 
         [Test]
@@ -231,29 +256,31 @@ namespace DressSort.Tests.Editor
             for (int i = 0; i < legacyLevels.Length; i++)
                 Assert.AreEqual(legacyLevels[i], TaskCatalog.Track[i].level, "Legacy task index shifted at " + i);
 
-            Assert.AreEqual("hair_apricot", TaskCatalog.Track[0].items[0]);
-            Assert.AreEqual("grape_school", TaskCatalog.Track[2].items[0]);
-            Assert.AreEqual("black_ribbon", TaskCatalog.Track[4].items[0]);
-            Assert.AreEqual("hair_wisteria", TaskCatalog.Track[5].items[0]);
-            Assert.AreEqual("pink_gingham", TaskCatalog.Track[6].items[0]);
-            Assert.AreEqual("hair_denim", TaskCatalog.Track[6].items[1]);
+            Assert.AreEqual("hair_apricot", TaskCatalog.Track[0].blueprint);
+            Assert.AreEqual("grape_school", TaskCatalog.Track[2].blueprint);
+            Assert.AreEqual("black_ribbon", TaskCatalog.Track[4].blueprint);
+            Assert.AreEqual("hair_wisteria", TaskCatalog.Track[5].blueprint);
+            Assert.AreEqual("pink_gingham", TaskCatalog.Track[6].blueprint);
+            Assert.AreEqual("wing_angel_sakura", TaskCatalog.Track[7].blueprint);
             Assert.AreEqual("wing_rose", TaskCatalog.Track[9].blueprint);
             Assert.AreEqual(1000, TaskCatalog.Track[29].level);
 
             int prevLevel = 0;
+            var iconSlots = new List<TaskCatalog.SpriteSlot>();
             for (int i = 0; i < TaskCatalog.Count; i++)
             {
                 TaskCatalog.Reward r = TaskCatalog.Track[i];
                 Assert.Greater(r.level, prevLevel, "TaskCatalog levels must strictly increase at index " + i);
                 prevLevel = r.level;
-
-                if (r.items != null)
-                {
-                    for (int k = 0; k < r.items.Length; k++)
-                        Assert.IsNotNull(db.Find(r.items[k]), "Missing TaskCatalog item at index " + i + ": " + r.items[k]);
-                }
+                Assert.IsTrue(r.items == null || r.items.Length == 0, "TaskCatalog must not gift whole items at index " + i);
                 if (!string.IsNullOrEmpty(r.blueprint))
-                    Assert.IsNotNull(db.Find(r.blueprint), "Missing TaskCatalog blueprint at index " + i + ": " + r.blueprint);
+                {
+                    ItemDef bp = db.Find(r.blueprint);
+                    Assert.IsNotNull(bp, "Missing TaskCatalog blueprint at index " + i + ": " + r.blueprint);
+                    TaskCatalog.Icons(r, db, iconSlots);
+                    Assert.Greater(iconSlots.Count, 0);
+                    Assert.AreEqual(bp, iconSlots[0].item, "First SpriteSlot must carry ItemDef for 3D icon binding at index " + i);
+                }
             }
         }
 
@@ -331,11 +358,12 @@ namespace DressSort.Tests.Editor
             wardrobe.ReportCleared(150, 3);
             Assert.IsTrue(wardrobe.CanClaimTask(11));
             Assert.IsTrue(wardrobe.ClaimTask(11));
-            Assert.IsTrue(wardrobe.IsUnlocked(db.Find("lolita_ink_rose")), "Claiming L150 task must unlock lolita_ink_rose");
+            Assert.IsTrue(wardrobe.HasBlueprint(db.Find("lolita_ink_rose")), "Claiming L150 task must grant lolita_ink_rose blueprint");
+            Assert.IsFalse(wardrobe.IsUnlocked(db.Find("lolita_ink_rose")), "L150 task must grant blueprint instead of direct whole item");
         }
 
         [Test]
-        public void AllDresses_HaveStudio3DIconSource_NoFlat2DFallback()
+        public void All240Items_HaveStudio3DIconSource_NoFlat2DFallback()
         {
             var missing = new List<string>();
             List<ItemDef> dresses = db.ItemsInSlot(ItemSlot.Dress);
@@ -346,10 +374,30 @@ namespace DressSort.Tests.Editor
                 bool hasCdnIcon = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Icons/" + id + ".png") != null;
                 bool hasCdnBoard = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Board25D/" + id + ".png") != null;
                 if (!hasResources && !hasCdnIcon && !hasCdnBoard)
-                    missing.Add(id);
+                    missing.Add("dress:" + id);
             }
+            List<ItemDef> hairs = db.ItemsInSlot(ItemSlot.Hair);
+            for (int i = 0; i < hairs.Count; i++)
+            {
+                string id = hairs[i].id;
+                if (AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Icons/" + id + ".png") == null)
+                    missing.Add("hair:" + id);
+            }
+            Assert.IsNotNull(Resources.Load<Sprite>("Dress3D/Board25D/head_hair_apricot_icon"), "Missing starter 3D head icon hair_apricot");
+            Assert.IsNotNull(Resources.Load<Sprite>("Dress3D/Board25D/head_hair_milktea_long_icon"), "Missing starter 3D head icon hair_milktea_long");
+
+            List<ItemDef> wings = db.ItemsInSlot(ItemSlot.Wings);
+            for (int i = 0; i < wings.Count; i++)
+            {
+                string id = wings[i].id;
+                if (AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DressSort/ArtCdn/Icons/" + id + ".png") == null)
+                    missing.Add("wing:" + id);
+            }
+            Assert.IsNotNull(Resources.Load<Sprite>("Dress3D/Board25D/wing_aqua_icon"), "Missing starter 3D wing icon wing_aqua");
+            Assert.IsNotNull(Resources.Load<Sprite>("Dress3D/Board25D/wing_rose_icon"), "Missing starter 3D wing icon wing_rose");
+
             Assert.AreEqual(0, missing.Count,
-                "Dresses still falling back to flat 2D item.icon (need ArtCdn/Icons/<id>.png): " + string.Join(", ", missing));
+                "Items still falling back to flat 2D item.icon (need 3D Icons): " + string.Join(", ", missing));
         }
 
         [Test]

@@ -37,7 +37,7 @@ namespace DressSort
             view.plate = card;
 
             // 名次勋章（前 3 名）+ 普榜序号圆牌
-            Image medalImg = UiKit.Icon(r, "Medal", Ui3DKits.GetSprite(Ui3DKits.Keys.IcoCrown, true),
+            Image medalImg = UiKit.Icon(r, "Medal", Ui3DKits.GetSprite("salon_rank", true),
                 new Vector2(0f, 0.5f), new Vector2(68f, 0f), new Vector2(76f, 76f));
             medalImg.preserveAspect = true;
             medalImg.raycastTarget = false;
@@ -57,7 +57,7 @@ namespace DressSort
             view.numberLabel.resizeTextMaxSize = 30;
 
             // 头像框
-            Image avFrame = UiKit.Icon(r, "AvatarFrame", Ui3DKits.GetSprite(Ui3DKits.Keys.IcoProfile, true),
+            Image avFrame = UiKit.Icon(r, "AvatarFrame", Ui3DKits.GetSprite("lobby_tile", true),
                 new Vector2(0f, 0.5f), new Vector2(168f, 0f), new Vector2(86f, 86f));
             avFrame.preserveAspect = true;
             avFrame.raycastTarget = false;
@@ -97,16 +97,16 @@ namespace DressSort
             // 右侧关数胶囊
             Image countPill = UiKit.Icon(r, "CountPill", null, new Vector2(1f, 0.5f),
                 new Vector2(-106f, 0f), new Vector2(168f, 64f));
-            Ui3DKits.ApplySprite(countPill, Ui3DKits.Keys.PillHud, new Vector2(168f, 64f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(countPill, "soft_counter", new Vector2(168f, 64f), null, preserveAspect: false);
             countPill.raycastTarget = false;
             view.countLabel = Ui3DKits.MakeText(countPill.transform, "Count", "0 关", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(150f, 46f), Ui3DKits.T3, Ui3DKits.AmberWarn,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
 
             // 「我」小印章
-            Image meBadge = UiKit.Icon(r, "MeStamp", null, new Vector2(0f, 1f),
-                new Vector2(28f, -18f), new Vector2(56f, 36f));
-            Ui3DKits.ApplySprite(meBadge, Ui3DKits.Keys.BtnRose, new Vector2(56f, 36f), null, preserveAspect: false);
+            Image meBadge = UiKit.Icon(r, "MeStamp", null, new Vector2(0f, .5f),
+                new Vector2(575f, 0f), new Vector2(56f, 36f));
+            Ui3DKits.ApplySprite(meBadge, "soft_bar_rose", new Vector2(56f, 36f), null, preserveAspect: false);
             Ui3DKits.MakeText(meBadge.transform, "MeTxt", "我", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(48f, 32f), Ui3DKits.T4, Color.white);
             meBadge.gameObject.SetActive(false);
@@ -120,10 +120,14 @@ namespace DressSort
             bool isMeRow = pinned || r.isMe;
             if (plate != null)
             {
-                string key = isMeRow ? Ui3DKits.Keys.CardSlot : Ui3DKits.Keys.PanelCream;
+                string key = "atelier_card";
                 Ui3DKits.ApplySprite(plate, key, plate.rectTransform.sizeDelta,
                     isMeRow ? minePlate : idlePlate, preserveAspect: false);
-                plate.color = isMeRow ? new Color32(0xFF, 0xEE, 0xF3, 0xFF) : Color.white;
+                plate.color = pinned ? new Color32(199, 255, 227, 255)
+                    : isMeRow ? new Color32(255,210,232,255)
+                    : r.rank == 1 ? new Color32(255,232,145,255)
+                    : r.rank == 2 ? new Color32(216,236,255,255)
+                    : r.rank == 3 ? new Color32(255,222,190,255) : Color.white;
             }
 
             bool podium = r.rank >= 1 && r.rank <= 3;
@@ -137,7 +141,7 @@ namespace DressSort
                 numberPlate.color = r.rank == 1 ? GoldMedal
                     : r.rank == 2 ? SilverMedal
                     : r.rank == 3 ? BronzeMedal
-                    : Ui3DKits.Cocoa;
+                    : new Color32(81,84,151,255);
             }
             if (numberLabel != null)
             {
@@ -148,7 +152,7 @@ namespace DressSort
             string display = string.IsNullOrEmpty(r.displayName) ? "裙友" : r.displayName;
             if (nameLabel != null)
             {
-                nameLabel.text = Clip(display, 8);
+                nameLabel.text = pinned && r.rank > 0 ? "我的排名" : Clip(display, 8);
                 if (nameFont != null) nameLabel.font = nameFont;
             }
             if (avatarInitial != null)
@@ -176,7 +180,7 @@ namespace DressSort
             if (countLabel != null)
                 countLabel.text = r.cleared + " 关";
             if (meStamp != null)
-                meStamp.SetActive(isMeRow);
+                meStamp.SetActive(r.isMe && !pinned);
 
             if (!Application.isPlaying) return;
             RankService.AvatarOf(r.avatarUrl, sprite =>

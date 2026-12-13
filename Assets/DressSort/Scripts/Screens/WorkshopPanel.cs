@@ -66,7 +66,7 @@ namespace DressSort
             var backdrop = transform.Find("Backdrop")?.GetComponent<Image>();
             if (backdrop != null)
             {
-                backdrop.sprite = Ui3DKits.GetSprite("loom_room") ?? app.Database.craftBg;
+                backdrop.sprite = Ui3DKits.GetSprite("berry_bg") ?? app.Database.craftBg;
                 backdrop.color = Color.white;
             }
             RefreshGm();
@@ -210,7 +210,7 @@ namespace DressSort
                     Text hdr = Ui3DKits.MakeText(hud.content, "UpcomingHeader",
                         "即将解锁 · 更多" + WorkshopHud.TabNames[tab] + "图纸",
                         new Vector2(0.5f, 1f), new Vector2(0f, cursorY - headerH * 0.5f),
-                        new Vector2(880f, headerH), 26, WorkshopHud.PlumMuted,
+                        new Vector2(880f, headerH), 26, new Color32(0xF0, 0xEC, 0xFF, 0xFF),
                         TextAnchor.MiddleLeft, withOutline: false);
                     cards.Add(hdr.rectTransform);
                     cursorY -= headerH + 10f;
@@ -267,7 +267,7 @@ namespace DressSort
             Ui3DKits.ApplySprite(niche, "atelier_niche", new Vector2(316f, 336f));
             niche.raycastTarget = false;
 
-            Image icon = UiKit.Icon(niche.transform, "Icon", item.ResolveIcon(), new Vector2(0.5f, 0.5f),
+            Image icon = UiKit.Icon(niche.transform, "Icon", null, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 4f), new Vector2(256f, 256f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
@@ -310,11 +310,11 @@ namespace DressSort
                 centerX: infoLeft + 244f, centerY: -8f, maxWidth: 492f, singleHero: true);
 
             string caption = owned ? "去试穿" : ready ? "立即制作" : "材料不足";
-            string btnKey = owned ? "lobby_pink" : ready ? "lobby_lime" : "lobby_lilac";
-            Color ink = (owned || ready) ? Color.white : new Color32(0x5A, 0x42, 0x7E, 0xFF);
+            string btnKey = owned ? "soft_bar_rose" : ready ? "soft_bar_lime" : "soft_bar_slate";
+            Color ink = Color.white;
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
                 new Vector2(0.5f, 0f), new Vector2(infoLeft + 244f, 70f), new Vector2(488f, 84f),
-                34, ink, outlineText: owned || ready, pressedScale: 0.94f);
+                34, ink, outlineText: true, pressedScale: 0.94f);
             Sfx.BindSilent(button, () => OnCard(item, card));
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -5f));
             if (ready)
@@ -348,7 +348,7 @@ namespace DressSort
                 new Vector2(textX, 24f), new Vector2(436f, 38f), 26,
                 WorkshopHud.PlumMuted, TextAnchor.MiddleCenter, withOutline: false);
 
-            Button goBtn = Ui3DKits.MakeJellyButton(card, "GuidePlay", "lobby_lime", "继续闯关",
+            Button goBtn = Ui3DKits.MakeJellyButton(card, "GuidePlay", "soft_bar_lime", "继续闯关",
                 new Vector2(0.5f, 0.5f), new Vector2(textX, -68f), new Vector2(348f, 82f),
                 34, Color.white, outlineText: true, pressedScale: 0.94f, onClick: PlayNext);
             Ui3DKits.AddSoftShadow(goBtn.targetGraphic, new Vector2(0f, -5f));
@@ -374,8 +374,8 @@ namespace DressSort
             Ui3DKits.ApplySprite(niche, "atelier_niche", new Vector2(402f, 204f));
             niche.raycastTarget = false;
 
-            Image icon = UiKit.Icon(niche.transform, "Icon", item.ResolveIcon(), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(176f, 176f));
+            Image icon = UiKit.Icon(niche.transform, "Icon", null, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(196f, 196f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item);
@@ -396,7 +396,7 @@ namespace DressSort
 
             // 2. 服饰名称（高可读深可可色，与展台/配方留足呼吸间距）
             Text name = Ui3DKits.MakeText(card, "Name", item.displayName, new Vector2(0.5f, 1f),
-                new Vector2(0f, -250f), new Vector2(WorkshopHud.CardW - 44f, 44f), 30,
+                new Vector2(0f, -252f), new Vector2(WorkshopHud.CardW - 44f, 44f), 30,
                 WorkshopHud.CocoaInk, TextAnchor.MiddleCenter, withOutline: false);
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 26;
@@ -408,11 +408,11 @@ namespace DressSort
 
             // 4. 底部高光泽 3D 行动钮
             string caption = owned ? "试穿" : ready ? "制作" : "材料不足";
-            string btnKey = owned ? "lobby_pink" : ready ? "lobby_lime" : "lobby_lilac";
-            Color ink = (owned || ready) ? Color.white : new Color32(0x5A, 0x42, 0x7E, 0xFF);
+            string btnKey = owned ? "soft_bar_rose" : ready ? "soft_bar_lime" : "soft_bar_slate";
+            Color ink = Color.white;
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
-                new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(376f, 76f),
-                32, ink, outlineText: owned || ready, pressedScale: 0.93f);
+                new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(370f, 82f),
+                36, ink, outlineText: true, pressedScale: 0.93f);
             Sfx.BindSilent(button, () => OnCard(item, card));
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -4f));
             if (ready)
@@ -611,12 +611,11 @@ namespace DressSort
             Ui3DKits.ApplySprite(niche, "atelier_niche", new Vector2(174f, 206f));
             niche.raycastTarget = false;
 
-            Image icon = UiKit.Icon(niche.transform, "Icon", item.ResolveIcon(), new Vector2(0.5f, 0.5f),
+            Image icon = UiKit.Icon(niche.transform, "Icon", null, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(146f, 146f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item);
-            icon.color = new Color(0.84f, 0.80f, 0.90f, 0.82f);
+            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item, new Color(0.84f, 0.80f, 0.90f, 0.82f));
 
             const float rightX = 96f;
             Text name = Ui3DKits.MakeText(card, "Name", item.displayName, new Vector2(0.5f, 0.5f),

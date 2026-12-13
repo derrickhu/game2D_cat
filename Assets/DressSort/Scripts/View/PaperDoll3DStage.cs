@@ -307,7 +307,7 @@ namespace DressSort
         /// <summary>
         /// Phase 0.5 默认锁定 Mode B 零 RT 高性能直渲；仅当显式切换 Mode A 时按需延迟创建离屏 1024² RT！
         /// </summary>
-        public void SetDirectWorldMode(bool directWorld, Transform worldAnchor)
+        public void SetDirectWorldMode(bool directWorld, Transform worldAnchor, bool outline = true)
         {
             directWorldMode = directWorld;
             if (!directWorld)
@@ -337,10 +337,10 @@ namespace DressSort
                 display.color = directWorld ? new Color(1f, 1f, 1f, 0f) : Color.white;
             }
 
-            // Mode B 精细调优暖可可手办平滑外描边（清脆精致不发灰！）
+            // 描边由当前页面统一控制，换衣、发型和翅膀时沿用当前设置。
             Color modeBOutline = new Color(0.31f, 0.16f, 0.18f, 1f);
-            float clothOutline = directWorld ? 0.0042f : 0.0f;
-            float faceOutline = directWorld ? 0.0032f : 0.0f;
+            float clothOutline = directWorld && outline ? 0.0042f : 0.0f;
+            float faceOutline = directWorld && outline ? 0.0032f : 0.0f;
             if (dressMat != null) { dressMat.SetFloat("_OutlineWidth", clothOutline); dressMat.SetColor("_OutlineColor", modeBOutline); }
             if (bodyMat != null)  { bodyMat.SetFloat("_OutlineWidth", clothOutline);  bodyMat.SetColor("_OutlineColor", modeBOutline); }
             if (wingMat != null)  { wingMat.SetFloat("_OutlineWidth", clothOutline);  wingMat.SetColor("_OutlineColor", modeBOutline); }
@@ -574,6 +574,8 @@ namespace DressSort
             {
                 if (mat == null) return;
                 mat.SetVector("_LightDir", key);
+                mat.SetVector("_SurfaceWeights", new Vector4(mat == hairMat ? 1 : 0,
+                    mat == faceMat || mat == bodyMat ? 1 : 0, mat == dressMat ? 1 : 0, mat == faceMat ? 1 : 0));
                 mat.SetVector("_RoomFill", new Vector4(sky.r, sky.g, sky.b, amount));
                 mat.SetVector("_FloorFill", new Vector4(floor.r, floor.g, floor.b, sheen));
             }
@@ -809,8 +811,6 @@ namespace DressSort
             dressMat.SetColor("_Color", fabricCol);
             dressMat.SetColor("_TrimColor", trimCol);
             dressMat.SetColor("_AccentColor", accentCol);
-            if (directWorldMode)
-                dressMat.SetFloat("_OutlineWidth", 0.0042f);
         }
 
         void EquipStarterDress(ItemDef dress)
@@ -929,8 +929,6 @@ namespace DressSort
             hairMat.SetFloat("_HairBaseLuma", hv.baseLuma);
             hairMat.SetColor("_HairDyeColor", hv.dyeMain);
             hairMat.SetColor("_HairShadowColor", hv.dyeShadow);
-            if (directWorldMode)
-                hairMat.SetFloat("_OutlineWidth", 0.0032f);
             ApplyFaceCell(activeFaceCell);
         }
 
@@ -991,8 +989,6 @@ namespace DressSort
             if (activeWingGo != null) activeWingGo.SetActive(true);
             if (assets.albedoTex != null) wingMat.mainTexture = assets.albedoTex;
             wingMat.SetColor("_Color", wv.useOriginalTex ? Color.white : wv.tintColor);
-            if (directWorldMode)
-                wingMat.SetFloat("_OutlineWidth", 0.0042f);
         }
 
         void EquipStarterWingFallback(ItemDef wingItem)

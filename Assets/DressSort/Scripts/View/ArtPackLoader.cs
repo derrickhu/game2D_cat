@@ -803,7 +803,7 @@ namespace DressSort
             });
         }
 
-        /// <summary>加载头部 256² 工作室缩略图（双排发型选择器第 1 排使用）。</summary>
+        /// <summary>加载头部 256² 工作室缩略图（双排发型选择器第 1 排使用，首发双头优先 0ms 读 Resources）。</summary>
         public static void LoadHeadIcon(string headId, Action<Sprite> onReady)
         {
             if (string.IsNullOrEmpty(headId))
@@ -811,11 +811,17 @@ namespace DressSort
                 onReady?.Invoke(null);
                 return;
             }
+            Sprite res = Resources.Load<Sprite>("Dress3D/Board25D/head_" + headId + "_icon");
+            if (res != null)
+            {
+                onReady?.Invoke(res);
+                return;
+            }
             string path = $"{ArtCdnRoot}Heads/{headId}/{headId}_icon.png";
             LoadAssetByArtCdnPath(path, onReady);
         }
 
-        /// <summary>加载翅膀/背饰 256² 工作室缩略图。</summary>
+        /// <summary>加载翅膀/背饰 256² 工作室缩略图（首发双翅优先 0ms 读 Resources）。</summary>
         public static void LoadWingIcon(string wingId, Action<Sprite> onReady)
         {
             if (string.IsNullOrEmpty(wingId))
@@ -823,8 +829,52 @@ namespace DressSort
                 onReady?.Invoke(null);
                 return;
             }
+            Sprite res = Resources.Load<Sprite>("Dress3D/Board25D/" + wingId + "_icon");
+            if (res != null)
+            {
+                onReady?.Invoke(res);
+                return;
+            }
             string path = $"{ArtCdnRoot}Wings/{wingId}/{wingId}_icon.png";
             LoadAssetByArtCdnPath(path, onReady);
+        }
+
+        /// <summary>加载任意装扮的精准配色 256² 3D 工作室图标（ArtCdn/Icons/&lt;itemId&gt;.png，全部打入 ui_icons_wave2）。</summary>
+        public static void LoadItemIcon(string itemId, Action<Sprite> onReady)
+        {
+            if (string.IsNullOrEmpty(itemId))
+            {
+                onReady?.Invoke(null);
+                return;
+            }
+            string path = $"{ArtCdnRoot}Icons/{itemId}.png";
+            LoadAssetByArtCdnPath(path, onReady);
+        }
+
+        /// <summary>同步查询缓存中的 3D 装扮图标（给飞入粒子等瞬时动效复用，绝不阻塞）。</summary>
+        public static Sprite TryGetItemIconCached(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return null;
+            string path = $"{ArtCdnRoot}Icons/{itemId}.png";
+            if (UseEditorDirectAssets)
+            {
+                Sprite direct = LoadEditorAsset<Sprite>(path);
+                if (direct != null) return direct;
+            }
+            else
+            {
+                string packId = ResolvePackIdForPath(path) ?? PackUiIconsWave2;
+                if (Loaded.TryGetValue(packId, out LoadedPack cached) && cached.bundle != null)
+                {
+                    TouchLru(packId);
+                    Sprite bundled = LoadFromBundle<Sprite>(cached.bundle, path);
+                    if (bundled != null) return bundled;
+                }
+            }
+            Sprite res = Resources.Load<Sprite>("Dress3D/Board25D/dress_" + itemId)
+                ?? Resources.Load<Sprite>("Dress3D/Board25D/head_" + itemId + "_icon")
+                ?? Resources.Load<Sprite>("Dress3D/Board25D/" + itemId + "_icon");
+            return res;
         }
 
         /// <summary>加载裙装 256²/512² 工作室缩略图（按顺序兼容 Dresses/&lt;id&gt;_icon、Icons/&lt;id&gt;、Board25D）。</summary>
@@ -872,6 +922,9 @@ namespace DressSort
         }
 
         // ============================================================ 零白闪 + 令牌防串图 UI Image 绑定器
+
+        public static void BindItemIcon(Image target, string itemId, Sprite immediateFallback = null) =>
+            BindImageZeroFlashInternal(target, immediateFallback, cb => LoadItemIcon(itemId, cb));
 
         public static void BindHeadIcon(Image target, string headId, Sprite immediateFallback = null) =>
             BindImageZeroFlashInternal(target, immediateFallback, cb => LoadHeadIcon(headId, cb));

@@ -217,23 +217,16 @@ namespace DressSort
             {
                 var group = groups[g];
                 bool anyUnlocked = false;
-                Sprite fallback = null;
                 for (int b = 0; b < group.variantIds.Length; b++)
                 {
                     ItemDef v = app.Database.Find(group.variantIds[b]);
-                    if (v == null) continue;
-                    if (fallback == null)
-                        fallback = v.ResolveIcon() != null ? v.ResolveIcon() : v.worn;
-                    if (app.Wardrobe.IsUnlocked(v))
+                    if (v != null && app.Wardrobe.IsUnlocked(v))
                         anyUnlocked = true;
                 }
-                // 若当前选中的发色在非 ArtCdn 首发头模上存在图标，优先用默认代表图
-                if (!group.isArtCdn)
-                {
-                    ItemDef rep = app.Database.Find(group.headModelId);
-                    if (rep != null && rep.ResolveIcon() != null)
-                        fallback = rep.ResolveIcon();
-                }
+                // 首发 2 款头模走 Resources/Dress3D/Board25D 0ms 3D 棚拍头像；其余 10 款走 ArtCdn 零白闪 3D 头像，彻底告别 2D 简笔画！
+                Sprite fallback = !group.isArtCdn
+                    ? Resources.Load<Sprite>("Dress3D/Board25D/head_" + group.headModelId + "_icon")
+                    : null;
                 hud.PaintHairGroup(g, fallback, group.headModelId, group.isArtCdn,
                     group.displayName, anyUnlocked, g == activeHairGroup);
             }

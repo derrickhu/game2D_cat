@@ -5,7 +5,6 @@ namespace DressSort
 {
     /// <summary>
     /// Phase 1 3D 休闲七日签到弹窗：
-    /// 暖瓷奶油 3D 面板 + 玫瑰折耳标题 + prop_gift_calendar_ui 英雄摆件 + 6+1 高光泽立体礼盒日历卡 + 双倍视频按钮。
     /// 断签一天从第 1 天重来，七天签满下一天也从头开始。
     /// </summary>
     public class CheckInPopup : PopupView
@@ -33,17 +32,12 @@ namespace DressSort
 
         protected override bool BuildUi3D()
         {
-            var size = new Vector2(920f, 1260f);
-            RectTransform b = BuildShell("每日签到", size, Ui3DKits.Keys.BtnRose);
-            float top = size.y * 0.5f;
+            var size = new Vector2(920f, 1130f);
+            RectTransform b = Salon("每日签到", size, "soft_bar_rose", "salon_checkin");
+            float top = size.y * .5f;
 
-            // 左上英雄 3D 摆件（优先加载 ArtCdn prop_gift_calendar_ui，平滑回退 ico_checkin）
-            Ui3DKits.MakeHeroPropAccent(b, "HeroCalendar", new Vector2(0.5f, 0.5f),
-                new Vector2(-334f, top - 16f), new Vector2(126f, 126f),
-                "prop_gift_calendar", "props_meta", Ui3DKits.Keys.IcoCheckin);
-
-            Ui3DKits.MakeText(b, "Sub", "连续签到领材料，断签从第 1 天重来", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 122f), new Vector2(780f, 44f), Ui3DKits.T3, Ui3DKits.CocoaSoft);
+            Ui3DKits.MakeText(b, "Sub", "连续签到领好礼，断签从第 1 天重来", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, top - 122f), new Vector2(780f, 44f), Ui3DKits.T3, Ink);
 
             cards = new Image[WardrobeService.CheckInDays];
             amounts = new Text[WardrobeService.CheckInDays];
@@ -52,7 +46,7 @@ namespace DressSort
 
             // 前 6 天：2 行 × 3 列高光泽 3D 礼卡
             var cardSize = new Vector2(252f, 244f);
-            float row1 = top - 282f;
+            float row1 = top - 302f;
             float row2 = row1 - 266f;
             for (int i = 0; i < 6; i++)
             {
@@ -65,29 +59,29 @@ namespace DressSort
 
                 // 顶部天数胶囊条
                 Image hdr = UiKit.Icon(c, "Header", null, new Vector2(0.5f, 1f),
-                    new Vector2(0f, -28f), new Vector2(168f, 42f));
-                Ui3DKits.ApplySprite(hdr, Ui3DKits.Keys.BtnCocoa, new Vector2(168f, 42f), null, preserveAspect: false);
+                    new Vector2(0f, -35f), new Vector2(174f, 52f));
+                Ui3DKits.ApplySprite(hdr, "soft_bar_slate", new Vector2(174f, 52f), null, preserveAspect: false);
                 dayHeaders[i] = hdr;
                 dayLabels[i] = Ui3DKits.MakeText(hdr.transform, "Label", "第 " + (i + 1) + " 天",
                     new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(156f, 36f),
-                    Ui3DKits.T4, Ui3DKits.CreamLight, TextAnchor.MiddleCenter, withOutline: false);
+                    29, Ui3DKits.CreamLight, TextAnchor.MiddleCenter, withOutline: false);
 
                 Image ico = UiKit.Icon(c, "Energy", null, new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 4f), new Vector2(88f, 88f));
+                    new Vector2(0f, 0f), new Vector2(110f, 110f));
                 ico.preserveAspect = true;
                 ico.raycastTarget = false;
 
                 amounts[i] = Ui3DKits.MakeText(c, "Amount", "×2", new Vector2(0.5f, 0f),
-                    new Vector2(0f, 38f), new Vector2(210f, 44f), Ui3DKits.T2, Ui3DKits.Cocoa,
+                    new Vector2(0f, 41f), new Vector2(210f, 44f), Ui3DKits.T2, Ink,
                     TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
 
-                stamps[i] = BuildClaimedStamp(c, new Vector2(84f, 78f));
+                stamps[i] = BuildClaimedStamp(c, new Vector2(84f, -65f));
                 cards[i] = card;
             }
 
             // 第 7 天大奖横卡
-            var wideSize = new Vector2(800f, 198f);
-            float row3 = row2 - 246f;
+            var wideSize = new Vector2(804f, 212f);
+            float row3 = row2 - 250f;
             Image wideCard = Ui3DKits.MakeCreamCard(b, "Day7", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, row3), wideSize, slotStyle: true);
             Ui3DKits.AddSoftShadow(wideCard, new Vector2(0f, -5f));
@@ -95,7 +89,7 @@ namespace DressSort
 
             Image wHdr = UiKit.Icon(wRect, "Header", null, new Vector2(0f, 0.5f),
                 new Vector2(124f, 42f), new Vector2(176f, 46f));
-            Ui3DKits.ApplySprite(wHdr, Ui3DKits.Keys.BtnGold, new Vector2(176f, 46f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(wHdr, "soft_bar_mango", new Vector2(176f, 46f), null, preserveAspect: false);
             dayHeaders[6] = wHdr;
             dayLabels[6] = Ui3DKits.MakeText(wHdr.transform, "Label", "第 7 天",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(160f, 38f),
@@ -105,12 +99,12 @@ namespace DressSort
                 new Vector2(124f, -24f), new Vector2(180f, 40f), Ui3DKits.T4, Ui3DKits.Rose);
 
             Image wIco = UiKit.Icon(wRect, "Energy", null, new Vector2(0.5f, 0.5f),
-                new Vector2(-46f, 2f), new Vector2(108f, 108f));
+                new Vector2(-86f, 2f), new Vector2(108f, 108f));
             wIco.preserveAspect = true;
             wIco.raycastTarget = false;
 
             amounts[6] = Ui3DKits.MakeText(wRect, "Amount", "×2", new Vector2(0.5f, 0.5f),
-                new Vector2(146f, 2f), new Vector2(300f, 64f), 36, Ui3DKits.Cocoa,
+                new Vector2(172f, 2f), new Vector2(300f, 64f), 36, Ink,
                 TextAnchor.MiddleLeft, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
             amounts[6].resizeTextForBestFit = true;
             amounts[6].resizeTextMinSize = Ui3DKits.T4;
@@ -120,16 +114,16 @@ namespace DressSort
             cards[6] = wideCard;
 
             // 底部高光泽操作区
-            float btnY = -size.y * 0.5f + 98f;
-            signButton = Ui3DKits.MakeJellyButton(b, "SignBtn", Ui3DKits.Keys.BtnMint, "签到领取",
+            float btnY = -size.y * 0.5f + 112f;
+            signButton = Ui3DKits.MakeJellyButton(b, "SignBtn", "soft_bar_lime", "签到领取",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, btnY), new Vector2(460f, 106f),
                 Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(signButton.targetGraphic, new Vector2(0f, -5f));
             signLabel = signButton.GetComponentInChildren<Text>();
 
-            doubleButton = Ui3DKits.MakeJellyButton(b, "DoubleBtn", Ui3DKits.Keys.BtnEmerald, "双倍签到",
+            doubleButton = Ui3DKits.MakeJellyButton(b, "DoubleBtn", "soft_bar_mango", "双倍签到",
                 new Vector2(0.5f, 0.5f), new Vector2(190f, btnY), new Vector2(380f, 106f),
-                34, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 48f,
+                34, Color.white, leadingIconKey: "soft_play_icon", iconSize: 48f,
                 outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -5f));
             doubleLabel = doubleButton.GetComponentInChildren<Text>();
@@ -141,8 +135,8 @@ namespace DressSort
 
         static Image BuildClaimedStamp(Transform parent, Vector2 pos)
         {
-            Image stamp = UiKit.Icon(parent, "Stamp", null, new Vector2(0.5f, 0.5f), pos, new Vector2(68f, 44f));
-            Ui3DKits.ApplySprite(stamp, Ui3DKits.Keys.BtnMint, new Vector2(68f, 44f), null, preserveAspect: false);
+            Image stamp = UiKit.Icon(parent, "Stamp", null, new Vector2(0.5f, 0.5f), pos, new Vector2(76f, 50f));
+            Ui3DKits.ApplySprite(stamp, "soft_bar_lime", new Vector2(76f, 50f), null, preserveAspect: false);
             Ui3DKits.MakeText(stamp.transform, "Tick", "已领", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(64f, 36f), Ui3DKits.T4, Color.white,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
@@ -177,14 +171,13 @@ namespace DressSort
 
                 if (cards[i] != null)
                 {
-                    string key = isToday ? Ui3DKits.Keys.BtnGold
-                        : claimed ? Ui3DKits.Keys.PanelCream : Ui3DKits.Keys.CardSlot;
+                    string key = wide ? "atelier_card" : (isToday ? "soft_mango" : "lobby_tile");
                     Ui3DKits.ApplySprite(cards[i], key, cards[i].rectTransform.sizeDelta, null, preserveAspect: false);
-                    cards[i].color = claimed ? new Color(0.96f, 0.94f, 0.92f, 0.94f) : Color.white;
+                    cards[i].color = claimed ? new Color32(184,196,222,255) : wide ? new Color32(255,230,250,255) : Color.white;
                 }
                 if (dayHeaders[i] != null)
                 {
-                    string hk = isToday ? Ui3DKits.Keys.BtnRose : (wide ? Ui3DKits.Keys.BtnGold : Ui3DKits.Keys.BtnCocoa);
+                    string hk = isToday ? "soft_bar_rose" : (wide ? "soft_bar_mango" : "soft_bar_slate");
                     Ui3DKits.ApplySprite(dayHeaders[i], hk, dayHeaders[i].rectTransform.sizeDelta, null, preserveAspect: false);
                 }
 
@@ -206,7 +199,7 @@ namespace DressSort
                 signRect.sizeDelta = new Vector2(346f, 106f);
                 signRect.anchoredPosition = new Vector2(-196f, baseY);
                 SetJellyState(signButton, signLabel, done ? "今日已签" : "普通签到",
-                    done ? Ui3DKits.Keys.PanelCream : Ui3DKits.Keys.BtnMint, !done, !done);
+                    done ? "atelier_tab_track" : "soft_bar_lime", !done, !done);
 
                 var dblRect = doubleButton.transform as RectTransform;
                 dblRect.sizeDelta = new Vector2(396f, 106f);
@@ -225,7 +218,7 @@ namespace DressSort
                     signRect.anchoredPosition = new Vector2(0f, baseY);
                 }
                 SetJellyState(signButton, signLabel, done ? "明天再来" : "签到领取",
-                    done ? Ui3DKits.Keys.PanelCream : Ui3DKits.Keys.BtnMint, !done, !done);
+                    done ? "atelier_tab_track" : "soft_bar_lime", !done, !done);
                 if (doubleButton != null)
                     doubleButton.gameObject.SetActive(false);
             }
@@ -296,22 +289,23 @@ namespace DressSort
                 if (icon != null)
                 {
                     Sprite paper = Resources.Load<Sprite>("Ui/blueprint_paper");
-                    icon.sprite = paper != null ? paper : Ui3DKits.GetSprite(Ui3DKits.Keys.PanelCream, true);
+                    icon.sprite = paper != null ? paper : Ui3DKits.GetSprite("atelier_tab_track", true);
                     icon.preserveAspect = true;
                     icon.color = Color.white;
-                    icon.rectTransform.sizeDelta = new Vector2(96f, 118f);
-                    if (wide) icon.rectTransform.anchoredPosition = new Vector2(-46f, 2f);
+                    icon.rectTransform.sizeDelta = new Vector2(120f, 146f);
+                    if (wide) icon.rectTransform.anchoredPosition = new Vector2(-86f, 2f);
                     if (mark == null)
                         mark = UiKit.Icon(icon.transform, "Mark", null, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one);
                     ItemDef hair = app.Database.Find(WardrobeService.CheckInPrizeId);
-                    mark.sprite = hair != null ? hair.ResolveIcon() : null;
                     mark.preserveAspect = true;
-                    mark.gameObject.SetActive(mark.sprite != null);
+                    mark.gameObject.SetActive(hair != null);
                     RectTransform picture = mark.rectTransform;
                     picture.anchorMin = new Vector2(0.08f, 0.08f);
                     picture.anchorMax = new Vector2(0.92f, 0.92f);
                     picture.offsetMin = Vector2.zero;
                     picture.offsetMax = Vector2.zero;
+                    if (hair != null)
+                        WardrobeStyleCatalog.BindItemIconZeroFlash(mark, hair);
                 }
                 if (amounts[index] != null)
                 {
@@ -319,7 +313,7 @@ namespace DressSort
                     string name = hair != null && !string.IsNullOrEmpty(hair.displayName) ? hair.displayName : "粉红马尾";
                     amounts[index].gameObject.SetActive(true);
                     amounts[index].text = name + "图纸";
-                    amounts[index].color = Ui3DKits.Cocoa;
+                    amounts[index].color = Ink;
                 }
                 return;
             }
@@ -335,7 +329,7 @@ namespace DressSort
             icon.preserveAspect = true;
             icon.color = Color.white;
             icon.sprite = CraftView.MatIcon(app.Database, grant.mat);
-            icon.rectTransform.sizeDelta = wide ? new Vector2(100f, 100f) : new Vector2(88f, 88f);
+            icon.rectTransform.sizeDelta = wide ? new Vector2(100f, 100f) : new Vector2(110f, 110f);
         }
 
         void OnSign()
@@ -383,7 +377,7 @@ namespace DressSort
                 if (grant.blueprint)
                 {
                     ItemDef hair = app.Database != null ? app.Database.Find(WardrobeService.CheckInPrizeId) : null;
-                    if (hair != null) sprite = hair.ResolveIcon();
+                    if (hair != null) sprite = ArtPackLoader.TryGetItemIconCached(hair.id) ?? hair.ResolveIcon();
                 }
                 else
                     sprite = CraftView.MatIcon(app.Database, grant.mat);

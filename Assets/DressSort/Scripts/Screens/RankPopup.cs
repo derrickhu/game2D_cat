@@ -6,7 +6,6 @@ namespace DressSort
 {
     /// <summary>
     /// Phase 1 3D 休闲通关排行榜弹窗：
-    /// 暖瓷奶油 3D 面板 + 耀金折耳丝带 + prop_gold_trophy_ui 英雄奖杯摆件 + 金银铜前三名高光行 + 底部个人置顶卡。
     /// 真机未授权昵称时，保留微信原生透明授权按钮叠加与隐私授权闭环。
     /// </summary>
     public class RankPopup : PopupView
@@ -32,16 +31,11 @@ namespace DressSort
         protected override bool BuildUi3D()
         {
             var size = new Vector2(920f, 1320f);
-            RectTransform b = BuildShell("排行榜", size, Ui3DKits.Keys.BtnGold);
-            float top = size.y * 0.5f;
-
-            // 左上英雄 3D 奖杯摆件（优先加载 ArtCdn prop_gold_trophy_ui，回退 ico_rank）
-            Ui3DKits.MakeHeroPropAccent(b, "HeroTrophy", new Vector2(0.5f, 0.5f),
-                new Vector2(-334f, top - 16f), new Vector2(126f, 126f),
-                "prop_gold_trophy", "props_meta", Ui3DKits.Keys.IcoRank);
+            RectTransform b = Salon("排行榜", size, "soft_bar_mango", "salon_rank");
+            float top = size.y * .5f;
 
             Ui3DKits.MakeText(b, "Sub", "按累计通关数排行", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 116f), new Vector2(760f, 44f), Ui3DKits.T3, Ui3DKits.CocoaSoft);
+                new Vector2(0f, top - 116f), new Vector2(760f, 44f), Ui3DKits.T3, Ink);
 
             // 排行榜滚动视口
             var vpGo = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
@@ -72,8 +66,8 @@ namespace DressSort
             rowPrefab.gameObject.SetActive(false);
 
             statusLabel = Ui3DKits.MakeText(viewport, "Status", "排行榜加载中…", new Vector2(0.5f, 0.55f),
-                Vector2.zero, new Vector2(740f, 64f), Ui3DKits.T2, Ui3DKits.CocoaSoft);
-            retryButton = Ui3DKits.MakeJellyButton(viewport, "Retry", Ui3DKits.Keys.BtnSky, "重新加载",
+                Vector2.zero, new Vector2(740f, 64f), Ui3DKits.T2, Ink);
+            retryButton = Ui3DKits.MakeJellyButton(viewport, "Retry", "soft_bar_blue", "重新加载",
                 new Vector2(0.5f, 0.42f), Vector2.zero, new Vector2(260f, 82f),
                 Ui3DKits.T2, Color.white, outlineText: true, pressedScale: 0.93f);
             retryButton.gameObject.SetActive(false);
@@ -83,11 +77,11 @@ namespace DressSort
             var mineRt = (RectTransform)mineRow.transform;
             mineRt.anchorMin = mineRt.anchorMax = new Vector2(0.5f, 0f);
             mineRt.pivot = new Vector2(0.5f, 0.5f);
-            mineRt.anchoredPosition = new Vector2(0f, 238f);
+            mineRt.anchoredPosition = new Vector2(0f, 248f);
 
             // 底部微信头像昵称授权钮（仅真机未授权时显示）
-            authButton = Ui3DKits.MakeJellyButton(b, "AuthBtn", Ui3DKits.Keys.BtnMint, "使用微信昵称头像上榜",
-                new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(560f, 96f),
+            authButton = Ui3DKits.MakeJellyButton(b, "AuthBtn", "soft_bar_lime", "使用微信昵称头像上榜",
+                new Vector2(0.5f, 0f), new Vector2(0f, 105f), new Vector2(606f, 112f),
                 32, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(authButton.targetGraphic, new Vector2(0f, -4f));
 

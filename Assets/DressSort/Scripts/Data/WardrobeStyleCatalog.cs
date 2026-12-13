@@ -7,7 +7,7 @@ namespace DressSort
     /// <summary>
     /// 全衣柜 3D 外观与双排选发单一真源（Phase 1 千关全量资产映射）：
     /// - 12 尊独立雕塑混元 3D 发型头模 × 7 颗标准高光泽发色糖珠 = 84 款发型（100% 兼容旧版 30 款 ID）；
-    /// - 12 款独立雕塑混元 3D 翅膀/背饰 × 2 珠光染色 = 24 款翅膀（100% 兼容旧版 13 款 ID）；
+    /// - 12 款独立雕塑混元 3D 翅膀/背饰 × 3 珠光染色 = 36 款翅膀（100% 兼容旧版 24 款 ID）；
     /// - 120 款连衣裙映射至 12 大 3D 廓形家族（6 套 Resources 招牌廓形 + 6 套 ArtCdn 全新混元 3D 廓形），
     ///   同步支撑 PaperDoll3DStage、BoardView、DressUp 双排选发与 LevelCatalog CIELAB+廓形多样性挑盘！
     /// </summary>
@@ -132,36 +132,48 @@ namespace DressSort
             { "hair_matcha",        (Hex("#8EB46A"),   Hex("#668A46"),   false) },
         };
 
-        // 24 款翅膀（12 尊独立雕塑混元 3D 模型 × 2 珠光配色）
+        // 36 款翅膀（12 尊独立雕塑混元 3D 模型 × 3 珠光配色）
         static readonly Dictionary<string, WingVisual> WingCatalog = new Dictionary<string, WingVisual>
         {
-            // 2 套基础 Resources 翅膀（4 款）
+            // 2 套基础 Resources 翅膀（6 款）
             { "wing_aqua",             MakeWing("wing_aqua",           false, true,  Color.white) },
             { "wing_glacier",          MakeWing("wing_aqua",           false, false, Hex("#B8E6FF")) },
+            { "wing_aqua_aurora",      MakeWing("wing_aqua",           false, false, Hex("#C6A8FF")) },
             { "wing_rose",             MakeWing("wing_rose",           false, true,  Color.white) },
             { "wing_plum",             MakeWing("wing_rose",           false, false, Hex("#C88CE2")) },
+            { "wing_rose_champagne",   MakeWing("wing_rose",           false, false, Hex("#FFE2AE")) },
 
-            // 10 套全新 ArtCdn/Wings 混元 3D 翅膀/背饰（20 款）
+            // 10 套 ArtCdn/Wings 混元 3D 翅膀/背饰（30 款）
             { "wing_pearl",            MakeWing("wing_angel_feather",  true,  true,  Color.white) },
             { "wing_angel_gold",       MakeWing("wing_angel_feather",  true,  false, Hex("#FFE6A8")) },
+            { "wing_angel_sakura",     MakeWing("wing_angel_feather",  true,  false, Hex("#FFC8DC")) },
             { "wing_sea",              MakeWing("wing_crystal_fairy",  true,  true,  Color.white) },
             { "wing_crystal_amethyst", MakeWing("wing_crystal_fairy",  true,  false, Hex("#D8B4FF")) },
+            { "wing_crystal_emerald",  MakeWing("wing_crystal_fairy",  true,  false, Hex("#9AF2D4")) },
             { "wing_lolita_rose",      MakeWing("wing_lolita_bow",     true,  true,  Color.white) },
             { "wing_cocoa",            MakeWing("wing_lolita_bow",     true,  false, Hex("#C89B7E")) },
+            { "wing_lolita_sky",       MakeWing("wing_lolita_bow",     true,  false, Hex("#9FD4FF")) },
             { "wing_plush_honey",      MakeWing("wing_plush_bear",     true,  true,  Color.white) },
             { "wing_plush_berry",      MakeWing("wing_plush_bear",     true,  false, Hex("#FFBFD4")) },
+            { "wing_plush_matcha",     MakeWing("wing_plush_bear",     true,  false, Hex("#BCE8A8")) },
             { "wing_moon",             MakeWing("wing_star_halo",      true,  true,  Color.white) },
             { "wing_star_aurora",      MakeWing("wing_star_halo",      true,  false, Hex("#C8F0FF")) },
+            { "wing_star_rose",        MakeWing("wing_star_halo",      true,  false, Hex("#FFB8D4")) },
             { "wing_sakura",           MakeWing("wing_sakura_petal",   true,  true,  Color.white) },
             { "wing_sakura_peach",     MakeWing("wing_sakura_petal",   true,  false, Hex("#FFC6B2")) },
+            { "wing_sakura_lilac",     MakeWing("wing_sakura_petal",   true,  false, Hex("#D4BEFF")) },
             { "wing_ice_crystal",      MakeWing("wing_ice_snowflake",  true,  true,  Color.white) },
             { "wing_mint",             MakeWing("wing_ice_snowflake",  true,  false, Hex("#A8F2DC")) },
+            { "wing_ice_sapphire",     MakeWing("wing_ice_snowflake",  true,  false, Hex("#8EC4FF")) },
             { "wing_wisteria",         MakeWing("wing_butterfly_cape", true,  true,  Color.white) },
             { "wing_butterfly_amber",  MakeWing("wing_butterfly_cape", true,  false, Hex("#FFD286")) },
+            { "wing_butterfly_jade",   MakeWing("wing_butterfly_cape", true,  false, Hex("#8CE6C8")) },
             { "wing_cloud_cotton",     MakeWing("wing_cloud_rainbow",  true,  true,  Color.white) },
             { "wing_sunflower",        MakeWing("wing_cloud_rainbow",  true,  false, Hex("#FFE8A6")) },
+            { "wing_cloud_lavender",   MakeWing("wing_cloud_rainbow",  true,  false, Hex("#CEB8FF")) },
             { "wing_lilac",            MakeWing("wing_silk_ribbons",   true,  true,  Color.white) },
             { "wing_silk_crimson",     MakeWing("wing_silk_ribbons",   true,  false, Hex("#FF8EA4")) },
+            { "wing_silk_azure",       MakeWing("wing_silk_ribbons",   true,  false, Hex("#94D8FF")) },
         };
 
         // 6 套全新 ArtCdn/Dresses 混元 3D 廓形绑定表（覆盖全部 54 款新裙 + 24 款升级旧裙 = 78 款！）
@@ -435,23 +447,15 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 返回物品卡片图标的珠光配色修饰（24 款翅膀的 12 组变体通过柔和珠光着色一眼区分，其余物品返回纯白）。
+        /// 返回物品卡片图标的颜色修饰。
+        /// 全 240 件装扮（120 裙 + 84 染发 + 36 珠光翅膀）均已独立烘焙真实 3D 棚拍配色图与干净白边，
+        /// 统一返回纯白避免二次叠色发脏或污染白边贴纸描边。
         /// </summary>
-        public static Color ResolveIconTint(ItemDef item)
-        {
-            if (item == null || item.slot != ItemSlot.Wings) return Color.white;
-            if (!TryGetWingVisual(item.id, out WingVisual wv) || wv.useOriginalTex) return Color.white;
-            Color.RGBToHSV(wv.tintColor, out float h, out float s, out float v);
-            float iconS = Mathf.Clamp(s * 1.45f, 0.28f, 0.58f);
-            float iconV = Mathf.Clamp(v, 0.84f, 1.0f);
-            Color tint = Color.HSVToRGB(h, iconS, iconV);
-            tint.a = 1f;
-            return tint;
-        }
+        public static Color ResolveIconTint(ItemDef item) => Color.white;
 
         /// <summary>
-        /// 统一零白闪 UI 图标绑定器（供 DressUp / Workshop / Reward / Quest 共用）：
-        /// 优先绑定高质感工作室 2.5D / 3D 图标，Starter 资产 0ms 同步呈现，Wave-2 资产自动走 ArtPackLoader 异步 0.18s 柔和淡入！
+        /// 统一零白闪 UI 图标绑定器（供 DressUp / Workshop / Reward / Quest / CheckIn / CraftCelebrate 全屏共用）：
+        /// 全量 240 件装扮 100% 绑定专属 3D 棚拍配色图标（首发资源 0ms 同步兜底，ArtCdn 自动 0.18s 淡入，绝不上屏旧版 2D 简笔画）。
         /// </summary>
         public static void BindItemIconZeroFlash(Image target, ItemDef item) =>
             BindItemIconZeroFlash(target, item, Color.white);
@@ -459,19 +463,17 @@ namespace DressSort
         public static void BindItemIconZeroFlash(Image target, ItemDef item, Color stateTint)
         {
             if (target == null || item == null) return;
-            Sprite immediate = item.ResolveIcon();
-            Color finalColor = ResolveIconTint(item) * stateTint;
-            target.color = finalColor;
+            target.color = ResolveIconTint(item) * stateTint;
 
             if (item.slot == ItemSlot.Dress)
             {
+                Sprite immediate = item.ResolveIcon();
                 if (IsResourcesBoard25D(item.id) && immediate != null)
                 {
                     target.sprite = immediate;
                     return;
                 }
-                // 只把 3D 棚拍图（Board25D 缓存命中）当作同步兜底；旧版扁平 2D 简笔 item.icon 一律不再上屏，
-                // 异步飞行中保持全透明，3D 棚拍图到达后 0.18s 柔和淡入。
+                // 只把 3D 棚拍图（Board25D 缓存命中）当作同步兜底；旧版扁平 2D 简笔 item.icon 一律不再上屏。
                 Sprite studioFallback = immediate != null && immediate != item.icon ? immediate : null;
                 ArtPackLoader.BindDressIcon(target, item.id, studioFallback);
                 return;
@@ -479,26 +481,21 @@ namespace DressSort
 
             if (item.slot == ItemSlot.Hair)
             {
-                HairStyleGroup group = FindHairGroupByItemId(item.id, out _);
-                if (group.isArtCdn)
-                {
-                    ArtPackLoader.BindHeadIcon(target, group.headModelId, immediate);
-                    return;
-                }
-                if (immediate != null)
-                    target.sprite = immediate;
+                // 仅首发 2 款原色头模（hair_apricot / hair_milktea_long）可取 Resources 0ms 同步兜底；
+                // 其余 82 款发色全部按 item.id 精准拉取专属染发 3D 棚拍图，杜绝串色或闪旧 2D 图！
+                Sprite starterFallback = item.id == "hair_apricot" || item.id == "hair_milktea_long"
+                    ? Resources.Load<Sprite>("Dress3D/Board25D/head_" + item.id + "_icon")
+                    : null;
+                ArtPackLoader.BindItemIcon(target, item.id, starterFallback);
                 return;
             }
 
             if (item.slot == ItemSlot.Wings)
             {
-                if (TryGetWingVisual(item.id, out WingVisual wv) && wv.isArtCdn)
-                {
-                    ArtPackLoader.BindWingIcon(target, wv.wingModelId, immediate);
-                    return;
-                }
-                if (immediate != null)
-                    target.sprite = immediate;
+                Sprite starterFallback = item.id == "wing_aqua" || item.id == "wing_rose"
+                    ? Resources.Load<Sprite>("Dress3D/Board25D/" + item.id + "_icon")
+                    : null;
+                ArtPackLoader.BindItemIcon(target, item.id, starterFallback);
             }
         }
     }

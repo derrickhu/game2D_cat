@@ -14,6 +14,7 @@ Shader "DressSort/ComicToon3D"
         _OutlineWidth ("Outline Width (0 = Off, >0 = Smooth Inverted Hull)", Float) = 0.0
         _ShadowTint ("Shadow Tint", Color) = (0.91, 0.85, 0.92, 1)
         _RimStrength ("Rim Catchlight", Range(0, 1)) = 0.18
+        _SurfaceWeights ("Hero hair / skin / fabric", Vector) = (0,0,0,0)
         _RoomFill ("Room edge light / strength", Vector) = (1,1,1,0)
         _FloorFill ("Reflected floor light", Vector) = (1,1,1,0)
         _LightDir ("Key Light Dir", Vector) = (-0.32, 0.68, -0.66, 0)
@@ -57,7 +58,7 @@ Shader "DressSort/ComicToon3D"
             fixed4 _ShadowTint;
             float _RimStrength;
             float4 _LightDir;
-            half4 _RoomFill;
+            half4 _RoomFill, _SurfaceWeights;
             half4 _FloorFill;
             float _IsFace;
             float _UseVertexAO;
@@ -218,6 +219,7 @@ Shader "DressSort/ComicToon3D"
                     specMul *= lerp(1.0, 0.55, clothK);
                     float3 specCol = lerp(float3(1.0, 0.985, 0.965), saturate(baseCol * 0.55 + 0.45), clothK);
                     float spec = pow(ndh, specPow) * specMask * specMul;
+                    spec *= 1.0h - dot(_SurfaceWeights.xyz, half3(.50h, .0h, .38h)) - .85h * _SurfaceWeights.w;
                     lit += specCol * spec;
 
                     // 暖粉秀台底面反光 + 柔和舞台暖金轮廓光
@@ -244,6 +246,26 @@ Shader "DressSort/ComicToon3D"
                         ambient += _FloorFill.rgb * (0.115h * floorBounce);
                         half form = (1.0h - 0.17h * fill - 0.10h * (1.0h - ao)) * (1.0h - 0.035h * fabric);
                         lit = lerp(lit, lit * form + ambient * reflectance * occlusion, _RoomFill.a);
+
+                        // Follow the curved hair mass with a wide satin lobe and soft shoulder.
+                        half band = N.y - .48h + .17h * N.x;
+                        half shine = saturate(1.0h - band * band * 11.0h);
+                        half softKey = smoothstep(-.25h, .95h, ndl);
+                        half shade = 1.0h - softKey;
+                        lit *= 1.0h - _SurfaceWeights.x * (.012h + .095h * shade);
+                        lit += _SurfaceWeights.x * shine * shine * facing * ao *
+                               (.025h + .065h * softKey) * half3(1, .86h, .72h);
+
+                        // Warm the skin terminator without lifting eyes or leather shoes.
+                        half skin = _SurfaceWeights.y * smoothstep(.48h, .78h, luma);
+                        half3 peach = baseCol * half3(1.075h,1.02h,1.00h);
+                        lit = lerp(lit, peach, skin * .58h);
+                        lit += skin * half3(.027h,.003h,.005h) * (.5h + shade);
+
+                        // Emphasize the actual pleat normals and occlusion in the cloth.
+                        half fold = saturate(.54h - .78h * ndl + .38h * (1.0h - ao));
+                        lit *= 1.0h - _SurfaceWeights.z * (.032h + fold * half3(.30h,.245h,.16h));
+                        lit += _SurfaceWeights.z * reflectance * (.056h * softKey * softKey * ao);
                     }
 
                     // 3D 拖拽磁吸高亮 / 归类流光加成（默认 0 零开销）

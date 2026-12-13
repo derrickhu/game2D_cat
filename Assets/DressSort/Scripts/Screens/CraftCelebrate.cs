@@ -108,9 +108,8 @@ namespace DressSort
             shock = Disc(hoop, "Shock", 680f, new Color(1f, 0.98f, 0.93f, 0f));
             shock.transform.SetAsFirstSibling();
 
-            Sprite pictureSprite = item.ResolveIcon() != null ? item.ResolveIcon() : item.worn;
             Vector2 pictureSize = item.slot == ItemSlot.Dress ? new Vector2(459f, 490f) : new Vector2(420f, 420f);
-            Image icon = UiKit.Icon(hoop, "Picture", pictureSprite, new Vector2(0.5f, 0.5f),
+            Image icon = UiKit.Icon(hoop, "Picture", null, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -24f), pictureSize);
             icon.preserveAspect = true;
             icon.raycastTarget = false;

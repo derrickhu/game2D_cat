@@ -57,6 +57,7 @@ namespace DressSort
 
         public override void OnShow()
         {
+            ArtPackLoader.PrewarmUiIcons();
             RefreshGm();
             if (app != null && app.HeroStage != null)
                 app.HeroStage.SetRoomSkin(app.Wardrobe.EquippedBg);

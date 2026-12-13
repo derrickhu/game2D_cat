@@ -53,10 +53,10 @@ namespace DressSort
         };
 
         // 左右入口各自使用浅色底，末行留出猫和镜子的活动范围
-        static readonly float[] SideYs = { 488f, 280f, 72f };
+        static readonly float[] SideYs = { 460f, 265f, 70f };
 
-        const float WingOffsetX = 115f;
-        const float WingIconSize = 111f;
+        const float WingOffsetX = 108f;
+        const float WingIconSize = 109f;
         const float TopRowY = -62f;
         const float StagePodiumY = 0.258f;
         const float DollHeightFrac = 0.42f;
@@ -162,7 +162,7 @@ namespace DressSort
         HomeSideEntry MakeWingEntry(string id, string caption, string iconKey, Sprite legacyFallback,
             Vector2 anchor, Vector2 offset)
         {
-            var size = new Vector2(184f, 202f);
+            var size = new Vector2(164f, 180f);
             RectTransform cell = UiKit.Rect(transform, "Side_" + id, anchor, offset, size);
             var tile = cell.gameObject.AddComponent<Image>();
             Ui3DKits.ApplySprite(tile, "lobby_tile", size);
@@ -172,11 +172,11 @@ namespace DressSort
             btn.transition = Selectable.Transition.None;
             Ui3DPressSquish.Attach(btn, .91f);
             Image icon = UiKit.Icon(cell, "Icon", Ui3DKits.GetSprite(iconKey) ?? legacyFallback,
-                new Vector2(.5f,.5f), new Vector2(0, 23), Vector2.one * WingIconSize);
+                new Vector2(.5f,.5f), new Vector2(0, 24), Vector2.one * WingIconSize);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             Text label = Ui3DKits.MakeText(cell, "Label", caption, new Vector2(.5f,.5f),
-                new Vector2(0,-49), new Vector2(158,48), 34, new Color32(66, 40, 92, 255));
+                new Vector2(0,-44), new Vector2(158,48), 34, new Color32(66, 40, 92, 255));
             return new HomeSideEntry
             {
                 id = id,
@@ -191,24 +191,29 @@ namespace DressSort
         {
             // 主入口独占一行，下排归拢装扮与收藏进度。
             Sprite legacyStart = db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal);
-            startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "lobby_lime", "开始第 1 关",
-                new Vector2(0.5f, 0f), new Vector2(0f, 344f), new Vector2(706f, 190f),
+            startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "soft_bar_lime", "开始第 1 关",
+                new Vector2(0.5f, 0f), new Vector2(0f, 346f), new Vector2(740f, 192f),
                 40, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
             if (startButton.GetComponent<Ui3DBreathe>() == null)
                 startButton.gameObject.AddComponent<Ui3DBreathe>();
 
             Sprite legacyDress = db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink);
-            dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "lobby_pink", "装扮",
-                new Vector2(0.5f, 0f), new Vector2(-166f, 144f), new Vector2(320f, 104f),
-                44, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyDress);
-
-            // 底部收集进度胶囊（T4 >=26px 硬底线）
-            progressPill = Ui3DKits.MakeCreamCard(transform, "ProgressPill", new Vector2(0.5f, 0f),
-                new Vector2(177f, 144f), new Vector2(342f, 72f), slotStyle: false);
-            progressPill.enabled = false;
-            progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 1f), new Vector2(350f, 56f), 34, new Color32(67, 41, 96, 255),
-                TextAnchor.MiddleCenter, withOutline: false);
+            dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "soft_bar_rose", "装扮",
+                new Vector2(.5f, 0f), new Vector2(0, 138), new Vector2(550, 130),
+                44, Color.white, pressedScale: .94f, legacyFallback: legacyDress);
+            var dressText = dressButton.GetComponentInChildren<Text>().rectTransform;
+            dressText.sizeDelta = new Vector2(138, 76);
+            dressText.anchoredPosition = new Vector2(-107, 7);
+            var hanger = UiKit.Icon(dressButton.transform, "Hanger", Ui3DKits.GetSprite("berry_hanger"),
+                Vector2.one * .5f, new Vector2(-202, 8), Vector2.one * 88);
+            hanger.raycastTarget = false;
+            progressPill = UiKit.Icon(dressButton.transform, "ProgressPill", Ui3DKits.GetSprite("soft_counter"),
+                Vector2.one * .5f, new Vector2(98, 5), new Vector2(280, 80));
+            progressPill.preserveAspect = false;
+            progressPill.raycastTarget = false;
+            progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", Vector2.one * .5f,
+                new Vector2(0, 4), new Vector2(270, 58), 32, Color.white, TextAnchor.MiddleCenter);
+            progressLabel.raycastTarget = false;
 
             // GM / 重置按钮仅开发态显示，绝不与进度胶囊重叠
             gmButton = Ui3DKits.MakeJellyButton(transform, "Btn_GM", "lobby_ink", "GM",
@@ -222,7 +227,7 @@ namespace DressSort
         void BuildToast()
         {
             toastPill = Ui3DKits.MakeCreamCard(transform, "ToastPill", new Vector2(0.5f, 0f),
-                new Vector2(0f, 266f), new Vector2(640f, 68f), slotStyle: false);
+                new Vector2(0f, 486f), new Vector2(640f, 68f), slotStyle: false);
             toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(600f, 56f), Ui3DKits.T3, Ui3DKits.Cocoa,
                 TextAnchor.MiddleCenter, withOutline: false);
@@ -240,6 +245,12 @@ namespace DressSort
                 RebuildFromLegacy(UiKit.Skin);
                 return;
             }
+
+            // Keep the play action close to the runway on tall devices.
+            float lift = Mathf.Clamp((ScreenFit.CanvasH - ScreenFit.DesignH) * .15f, 0f, 64f);
+            if (startButton) ((RectTransform)startButton.transform).anchoredPosition = new Vector2(0, 346 + lift);
+            if (dressButton) ((RectTransform)dressButton.transform).anchoredPosition = new Vector2(0, 138 + lift * .65f);
+            if (toastPill) toastPill.rectTransform.anchoredPosition = new Vector2(0, 486 + lift);
 
             HideNamed("Title");
             HideNamed("Gear");
@@ -426,14 +437,14 @@ namespace DressSort
             {
                 HomeSideEntry entry = sideButtons[i];
                 if (entry == null || entry.id != id || entry.button == null) continue;
-                Ui3DKits.ApplyBadge(entry.button.transform, showDot, countText, new Vector2(string.IsNullOrEmpty(countText) ? 70f : 51f, 78f));
+                Ui3DKits.ApplyBadge(entry.button.transform, showDot, countText, new Vector2(string.IsNullOrEmpty(countText) ? 63f : 44f, 70f));
             }
         }
 
         public void SetDressBadge(bool showDot)
         {
             if (dressButton == null) return;
-            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(126f, 40f));
+            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(240f, 47f));
         }
 
         public void ShowToast(string message)

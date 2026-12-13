@@ -4,13 +4,7 @@ using UnityEngine.UI;
 
 namespace DressSort
 {
-    /// <summary>
-    /// 梦幻裁缝工坊 HUD（对标 Royal Match / Gossip Harbor 高定精品屋布局）：
-    /// - 顶栏极简对齐装扮页（左侧糖果蓝返回 + 居中香槟金缝纫工坊牌匾，严格避让微信右上胶囊）；
-    /// - 主体一体化「香槟奶油主陈列柜」：顶置一体分段书签页签（带可制作翡翠提示点）+ 轻盈收集摘要带 +
-    ///   内凹柔薰衣草展示井（滚动严丝合缝裁剪，零悬空断头）+ 底部紧凑 1×8 交互式材料百宝带。
-    /// 完整保留全部历史公共字段与方法签名以 100% 兼容 WorkshopPanel / WorkshopPrefabBuilder。
-    /// </summary>
+    /// <summary>图纸工坊的分类、陈列区和材料库存。</summary>
     public class WorkshopHud : MonoBehaviour
     {
         public const float CardW = 442f;
@@ -39,8 +33,8 @@ namespace DressSort
 
         public static readonly string[] TabNames = { "裙子", "发型", "翅膀" };
 
-        public static readonly Color CocoaInk = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        public static readonly Color PlumMuted = new Color32(0x7B, 0x5A, 0x74, 0xFF);
+        public static readonly Color CocoaInk = new Color32(0x28, 0x26, 0x59, 0xFF);
+        public static readonly Color PlumMuted = new Color32(0x49, 0x46, 0x82, 0xFF);
         public static readonly Color PlumDim = new Color32(0xB4, 0xA2, 0xBA, 0xFF);
         public static readonly Color MintOk = new Color32(0x18, 0x86, 0x52, 0xFF);
         public static readonly Color CoralShort = new Color32(0xD6, 0x3E, 0x55, 0xFF);
@@ -100,18 +94,18 @@ namespace DressSort
             cardSprite = Ui3DKits.GetSprite("atelier_card") ?? Ui3DKits.GetSprite("panel_cream");
 
             // 1. 极简精品顶栏（与装扮页返回钮 100% 统一视觉语言，右侧自然留空避让微信胶囊）
-            backButton = Ui3DKits.MakeJellyButton(transform, "Back", "lobby_blue", "返回",
+            backButton = Ui3DKits.MakeJellyButton(transform, "Back", "soft_bar_blue", "返回",
                 new Vector2(0f, 1f), new Vector2(108f, TopBarY), new Vector2(164f, 78f),
                 32, Color.white, outlineText: true, pressedScale: 0.93f);
             Ui3DKits.AddSoftShadow(backButton.targetGraphic, new Vector2(0f, -4f));
 
-            Image titlePlaque = Art(transform, "Title", "atelier_header_plaque", new Vector2(0.5f, 1f),
-                new Vector2(0f, TopBarY), new Vector2(368f, 88f));
+            Image titlePlaque = Art(transform, "Title", "soft_bar_blue", new Vector2(0.5f, 1f),
+                new Vector2(0f, TopBarY), new Vector2(450f, 110f));
             Ui3DKits.AddSoftShadow(titlePlaque, new Vector2(0f, -5f), new Color(0.38f, 0.22f, 0.28f, 0.26f));
             Art(titlePlaque.transform, "Machine", "lobby_workshop", Center,
-                new Vector2(-114f, 6f), new Vector2(84f, 84f), preserveAspect: true);
+                new Vector2(-144f, 6f), new Vector2(118f, 118f), preserveAspect: true);
             Ui3DKits.MakeText(titlePlaque.transform, "Title", "图纸工坊", Center,
-                new Vector2(34f, 4f), new Vector2(230f, 64f), 40, Color.white,
+                new Vector2(34f, 4f), new Vector2(260f, 72f), 48, Color.white,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: new Color32(0x6D, 0x38, 0x22, 0xF5));
 
             // 2. 主体一体化香槟奶油陈列柜（上下自适应伸缩，左右保留 34px 透出两侧法式布卷木架）
@@ -187,8 +181,12 @@ namespace DressSort
             wellRt.offsetMin = new Vector2(-WellW * 0.5f, WellBottomInset);
             wellRt.offsetMax = new Vector2(WellW * 0.5f, -WellTopInset);
             var wellImg = wellGo.GetComponent<Image>();
-            Ui3DKits.ApplySprite(wellImg, "atelier_niche", new Vector2(WellW, 1100f));
+            wellImg.sprite = UiKit.Rounded;
+            wellImg.type = Image.Type.Sliced;
+            wellImg.pixelsPerUnitMultiplier = .5f;
             wellImg.raycastTarget = false;
+            wellGo.AddComponent<Mask>().showMaskGraphic = false;
+            UiKit.Backdrop(wellRt, Ui3DKits.GetSprite("berry_well")).raycastTarget = false;
 
             var vpGo = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
                 typeof(ScrollRect));
@@ -216,13 +214,13 @@ namespace DressSort
             // 空页签状态（小猫裁缝师温馨陈列）
             emptyState = UiKit.Rect(vp, "EmptyState", new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(840f, 760f));
             Image kitten = Art(emptyState, "Sewing", "loom_kitten", Center,
-                new Vector2(0f, 92f), new Vector2(620f, 412f), preserveAspect: true);
+                new Vector2(0f, 124f), new Vector2(716f, 476f), preserveAspect: true);
             Ui3DKits.AddSoftShadow(kitten, new Vector2(0f, -6f), new Color(0.32f, 0.18f, 0.26f, 0.18f));
             emptyLabel = Ui3DKits.MakeText(emptyState, "Empty", "", Center,
-                new Vector2(0f, -156f), new Vector2(760f, 108f), 32, CocoaInk,
+                new Vector2(0f, -156f), new Vector2(780f, 118f), 37, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
-            playButton = Ui3DKits.MakeJellyButton(emptyState, "Play", "lobby_lime", "继续闯关",
-                Center, new Vector2(0f, -286f), new Vector2(420f, 98f), 38, Color.white,
+            playButton = Ui3DKits.MakeJellyButton(emptyState, "Play", "soft_bar_lime", "继续闯关",
+                Center, new Vector2(0f, -286f), new Vector2(512f, 130f), 44, Color.white,
                 outlineText: true, pressedScale: 0.93f);
             Ui3DKits.AddSoftShadow(playButton.targetGraphic, new Vector2(0f, -5f));
 
@@ -299,7 +297,7 @@ namespace DressSort
                 stockButtons[m] = btn;
 
                 var icon = UiKit.Icon(cellGo.transform, "Icon_" + m, CraftView.MatIcon(db, m), Center,
-                    new Vector2(0f, 18f), new Vector2(60f, 60f));
+                    new Vector2(0f, 17f), new Vector2(70f, 70f));
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
                 stockIcons[m] = icon;
@@ -352,7 +350,7 @@ namespace DressSort
 
         public void ApplyTabs()
         {
-            Sprite onSp = Ui3DKits.GetSprite("lobby_pink", false);
+            Sprite onSp = Ui3DKits.GetSprite("soft_bar_rose", false);
             if (tabFaces == null) return;
             if (tabOn == null || tabOn.Length != tabFaces.Length)
                 tabOn = new Sprite[tabFaces.Length];
@@ -389,7 +387,7 @@ namespace DressSort
                 {
                     if (on)
                     {
-                        Ui3DKits.ApplySprite(tabFaces[i], "lobby_pink", new Vector2(TabW, TabH), null, preserveAspect: false);
+                        Ui3DKits.ApplySprite(tabFaces[i], "soft_bar_rose", new Vector2(TabW, TabH), null, preserveAspect: false);
                         tabFaces[i].color = Color.white;
                     }
                     else

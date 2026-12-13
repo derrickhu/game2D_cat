@@ -17,6 +17,12 @@
       },
       "hash": "d49ae2953580f3481beb1e084a1da2682f0b5610"
     },
+    "com.gp.publish-sdk": {
+      "version": "file:../../publish_sdk/packages/sdk-unity",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.qq.weixin.minigame": {
       "version": "file:com.qq.weixin.minigame",
       "depth": 0,

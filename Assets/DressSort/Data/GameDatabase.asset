@@ -241,6 +241,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 148972851df064183b4d240a7b88aac1, type: 2}
   - {fileID: 11400000, guid: 2bf50b94272134e5cab7a4a845a6f9f9, type: 2}
   - {fileID: 11400000, guid: 4c61d83685b20455cb2e96aef370164a, type: 2}
+  - {fileID: 11400000, guid: bba096073f12a444982baa76dbcf3e29, type: 2}
+  - {fileID: 11400000, guid: efec7763c9ab44d7683a38a25efd88a8, type: 2}
+  - {fileID: 11400000, guid: faa0624cb51d6448eaa572bd1b63b19c, type: 2}
+  - {fileID: 11400000, guid: be6a9c704298b4cdcb0ba99a962b52e1, type: 2}
+  - {fileID: 11400000, guid: d39cf80443cc1401eba0abcb2936ee9a, type: 2}
+  - {fileID: 11400000, guid: 64cf09950c82a424a9497db53e2a7ed6, type: 2}
+  - {fileID: 11400000, guid: a7e618973671745bfa33d91a7da7cd8b, type: 2}
+  - {fileID: 11400000, guid: 2f50779e54fd14a5db4d41c5117a955f, type: 2}
+  - {fileID: 11400000, guid: e2fffc2a9074b49c4954ddde3b54cebb, type: 2}
+  - {fileID: 11400000, guid: 751e6a2ba7b6d4749b063d90bc649dd6, type: 2}
+  - {fileID: 11400000, guid: bd2069929f4854bc0b5e426a9933e2db, type: 2}
+  - {fileID: 11400000, guid: 176a4abe423a2427b9aa1cfa2bc41f07, type: 2}
   mysteryItem: {fileID: 11400000, guid: 72f31f3fc3411456a8f71ebbb6b856c2, type: 2}
   defaultDress: {fileID: 11400000, guid: 128f9e0cd8ec84dd3b424ff548380195, type: 2}
   defaultHair: {fileID: 11400000, guid: 11a1b2c3d4e5f60718293a4b5c6d7e80, type: 2}

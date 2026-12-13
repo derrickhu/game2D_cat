@@ -594,7 +594,7 @@ namespace DressSort
 
         // ------------------------------------------------------------ 工坊
 
-        /// <summary>第 11 关通关送第一张图纸，工坊从那时开放。GM 也可以单独放开。</summary>
+        /// <summary>通关第 1 关后开放工坊并掉落首张图纸。GM 也可以单独放开。</summary>
         public bool WorkshopOpen => data.levelsCleared >= CraftCatalog.WorkshopLevel || data.gmWorkshop;
 
         /// <summary>GM 放开工坊。不改关卡进度，重置存档后恢复上锁。</summary>
@@ -774,8 +774,8 @@ namespace DressSort
             if (item == null) return "";
             if (item.id == CheckInPrizeId)
             {
-                jump = SourceJump.CheckIn;
-                return "七日签到第 7 天领取 · 去签到";
+                jump = HasBlueprint(item) ? SourceJump.Workshop : SourceJump.CheckIn;
+                return HasBlueprint(item) ? "已有图纸 · 去工坊制作" : "七日签到第 7 天送图纸 · 去签到";
             }
             for (int i = 0; i < TaskCatalog.Count; i++)
             {
