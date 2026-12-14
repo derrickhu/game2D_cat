@@ -99,10 +99,10 @@ namespace DressSort
         static readonly Color AlarmFallback = new Color32(0xF0, 0x5A, 0x5E, 0xFF);
         static readonly Color AlarmUrgent = new Color32(0xE8, 0x2E, 0x3A, 0xFF);
 
-        static readonly Color LaneIdle = new Color(0.54f, 0.80f, 0.78f, 0.25f);
-        static readonly Color LanePick = new Color(0.26f, 0.78f, 0.72f, 0.36f);
-        static readonly Color LanePress = new Color(1.00f, 0.94f, 0.72f, 0.46f);
-        static readonly Color LaneDragHover = new Color(1.00f, 0.84f, 0.50f, 0.44f);
+        static readonly Color LaneIdle = new Color(1.00f, 1.00f, 1.00f, 0.42f);
+        static readonly Color LanePick = new Color(0.24f, 0.78f, 0.88f, 0.32f);
+        static readonly Color LanePress = new Color(1.00f, 0.94f, 0.66f, 0.52f);
+        static readonly Color LaneDragHover = new Color(1.00f, 0.86f, 0.48f, 0.48f);
         BoardFx fx;
         int moveCount;
         int lastClearMove = -99;

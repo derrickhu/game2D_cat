@@ -578,12 +578,12 @@ namespace DressSort
         {
             Transform parent = boardRoot != null ? (Transform)boardRoot : transform;
             toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 0f),
-                new Vector2(0f, 460f), new Vector2(740f, 52f), slotStyle: false);
-            Ui3DKits.ApplySprite(toastPill, "lobby_ink", toastPill.rectTransform.sizeDelta);
-            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f), new Color(0.24f, 0.44f, 0.45f, 0.24f));
-            toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(696f, 42f), 26, Cocoa,
-                TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, 460f), new Vector2(640f, 52f), slotStyle: false);
+            Ui3DKits.ApplySprite(toastPill, "hud_currency_tray", toastPill.rectTransform.sizeDelta);
+            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f), new Color(0.32f, 0.18f, 0.14f, 0.22f));
+            toastLabel = Ui3DKits.MakeBodyText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 1f), new Vector2(596f, 42f), 26, Color.white,
+                TextAnchor.MiddleCenter);
             toastLabel.resizeTextForBestFit = true;
             toastLabel.resizeTextMinSize = 22;
             toastLabel.resizeTextMaxSize = 26;
