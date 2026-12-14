@@ -289,7 +289,8 @@ namespace DressSort
             {
                 if (shadowGo != null) shadowGo.SetActive(false);
                 if (contactGo != null) contactGo.SetActive(false);
-                gameObject.SetActive(false);
+                // Mode B 直入 3D 世界时即使挂载到单例节点，也必须保持 active 才能在 Game 顶部小舞台持续呼吸、眨眼与欢呼！
+                gameObject.SetActive(directWorldMode);
             }
         }
 
@@ -337,15 +338,18 @@ namespace DressSort
                 display.color = directWorld ? new Color(1f, 1f, 1f, 0f) : Color.white;
             }
 
-            // 描边由当前页面统一控制，换衣、发型和翅膀时沿用当前设置。
-            Color modeBOutline = new Color(0.31f, 0.16f, 0.18f, 1f);
-            float clothOutline = directWorld && outline ? 0.0042f : 0.0f;
-            float faceOutline = directWorld && outline ? 0.0032f : 0.0f;
+            // Scheme A：阳光蜜桃精品屋全面采用无黑描边盲盒手办软质 PVC 光影（零厚重漫画描边外壳）
+            Color modeBOutline = new Color(0.38f, 0.22f, 0.24f, 1f);
+            float clothOutline = 0.0f;
+            float faceOutline = 0.0f;
             if (dressMat != null) { dressMat.SetFloat("_OutlineWidth", clothOutline); dressMat.SetColor("_OutlineColor", modeBOutline); }
             if (bodyMat != null)  { bodyMat.SetFloat("_OutlineWidth", clothOutline);  bodyMat.SetColor("_OutlineColor", modeBOutline); }
             if (wingMat != null)  { wingMat.SetFloat("_OutlineWidth", clothOutline);  wingMat.SetColor("_OutlineColor", modeBOutline); }
             if (faceMat != null)  { faceMat.SetFloat("_OutlineWidth", faceOutline);   faceMat.SetColor("_OutlineColor", modeBOutline); }
             if (hairMat != null)  { hairMat.SetFloat("_OutlineWidth", faceOutline);   hairMat.SetColor("_OutlineColor", modeBOutline); }
+            blinkElapsed = -1f;
+            if (blinkTimer < 1.5f) blinkTimer = 3.2f;
+            if (reactTimer <= 0f) ApplyFaceCell(-1);
         }
 
         /// <summary>同步主相机俯仰角（Mode A 透视对齐 3D 精品屋圆台）。</summary>

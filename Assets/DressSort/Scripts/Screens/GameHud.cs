@@ -10,15 +10,15 @@ namespace DressSort
     public partial class GameHud : MonoBehaviour
     {
         public const int MaxHangers = 8;
-        const float BaseDockY = 142f;
-        const float ToolSize = 194f;
-        const float ToolSpreadX = 266f;
-        const float HookPillOffsetY = -76f;
-        const float HookPillHalfH = 37f;
+        const float BaseDockY = 96f;
+        const float ToolSize = 156f;
+        const float ToolSpreadX = 278f;
+        const float HookPillOffsetY = -70f;
+        const float HookPillHalfH = 34f;
 
         static readonly Color Cocoa = Ui3DKits.Cocoa;
-        static readonly Color StepsWarnInk = new Color32(255, 171, 124, 255);
-        static readonly Color StepsWarnPlateTint = new Color32(255, 163, 167, 255);
+        static readonly Color StepsWarnInk = new Color32(217, 46, 78, 255);
+        static readonly Color StepsWarnPlateTint = new Color32(255, 220, 224, 255);
 
         // ------------------------------------------------------------ 公开字段（向后兼容 GamePanel / BoardView）
         public Image backdrop;
@@ -124,7 +124,7 @@ namespace DressSort
         public void Set3DBoardChrome(bool on)
         {
             Use3DBoardChrome = on;
-            foreach (var img in new[] { backdrop, rod, tray, stand })
+            foreach (var img in new[] { backdrop, oakFloor, rod, tray, stand, heroHeartBubble })
                 if (img != null) img.gameObject.SetActive(!on);
             if (on)
                 foreach (var pin in hangers) pin.gameObject.SetActive(false);
@@ -301,24 +301,26 @@ namespace DressSort
         Button BuildBooster(string caption, string iconKey, float x, bool hasStock, GameDatabase db,
             out Image faceImg, out Text captionLbl, out Image badgeBg, out Text countLbl, out Image adMark)
         {
+            // Scheme A 裸 3D 玩具道具：彻底取消旧米色大方块底托，让高光 3D 道具直接悬浮在阳光橡木地板上！
             RectTransform rect = UiKit.Rect(transform, "Btn_" + caption, new Vector2(0.5f, 0f),
                 new Vector2(x, currentDockY), new Vector2(ToolSize, ToolSize));
 
             faceImg = rect.gameObject.AddComponent<Image>();
+            faceImg.color = new Color(1f, 1f, 1f, 0f);
             faceImg.raycastTarget = true;
-            Skin(faceImg, "berry_cream");
-            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0, -8), new Color32(39, 33, 89, 115));
 
             Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
             Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 32f), new Vector2(104f, 104f));
+                new Vector2(0f, 8f), new Vector2(138f, 138f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.gameObject.SetActive(icoSp != null);
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -10f), new Color(0.38f, 0.22f, 0.12f, 0.36f));
 
+            // 精致低调的可可小字标签（无底框不抢戏，清晰传达功能）
             captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -48f), new Vector2(ToolSize - 16f, 56f),
-                36, new Color32(61, 55, 106, 255), TextAnchor.MiddleCenter,
+                new Vector2(0f, -68f), new Vector2(140f, 36f),
+                26, new Color32(106, 62, 42, 235), TextAnchor.MiddleCenter,
                 withOutline: false);
 
             badgeBg = null;
@@ -327,25 +329,27 @@ namespace DressSort
             if (hasStock)
             {
                 RectTransform badgeRect = UiKit.Rect(rect, "Badge", new Vector2(0.5f, 0.5f),
-                    new Vector2(ToolSize * 0.38f, ToolSize * 0.38f), new Vector2(72f, 72f));
+                    new Vector2(46f, -32f), new Vector2(58f, 58f));
                 badgeBg = badgeRect.gameObject.AddComponent<Image>();
                 Skin(badgeBg, "soft_badge");
+                badgeBg.preserveAspect = true;
                 badgeBg.raycastTarget = false;
 
                 countLbl = Ui3DKits.MakeText(badgeRect, "Count", "2", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 4f), new Vector2(62f, 52f), 36, Color.white,
-                    TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                    new Vector2(0f, 2f), new Vector2(52f, 44f), 30, Color.white,
+                    TextAnchor.MiddleCenter, withOutline: false);
+                Ui3DKits.AddSoftShadow(countLbl, new Vector2(0f, -2f), new Color32(142, 22, 46, 220));
 
                 Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                 adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
-                    new Vector2(ToolSize * 0.395f, ToolSize * 0.395f), new Vector2(52f, 52f));
+                    new Vector2(46f, -32f), new Vector2(48f, 48f));
                 adMark.preserveAspect = true;
                 adMark.raycastTarget = false;
                 adMark.gameObject.SetActive(false);
             }
 
             Button btn = MakeHit(faceImg);
-            Ui3DPressSquish.Attach(btn, 0.92f);
+            Ui3DPressSquish.Attach(btn, 0.90f);
             return btn;
         }
 
@@ -353,16 +357,26 @@ namespace DressSort
         {
             lastSwapCount = swaps;
             lastShuffleCount = shuffles;
-            PaintBoosterState(swapFace, "soft_blue", swapBadgeBg, swapCount, swapAdMark, swaps, swapArmed);
-            PaintBoosterState(shuffleFace, "soft_violet", shuffleBadgeBg, shuffleCount, shuffleAdMark, shuffles, false);
+            PaintBoosterState(swapFace, swapBadgeBg, swapCount, swapAdMark, swaps, swapArmed);
+            PaintBoosterState(shuffleFace, shuffleBadgeBg, shuffleCount, shuffleAdMark, shuffles, false);
         }
 
-        static void PaintBoosterState(Image face, string key, Image badgeBg, Text countLbl,
+        static void PaintBoosterState(Image face, Image badgeBg, Text countLbl,
             Image adMark, int count, bool armed)
         {
             bool hasStock = count > 0;
             if (face != null)
-                Skin(face, armed ? "soft_mint" : hasStock ? "berry_cream" : "berry_lilac");
+            {
+                face.sprite = null;
+                face.color = new Color(1f, 1f, 1f, 0f);
+                Transform ico = face.transform.Find("Icon");
+                if (ico != null)
+                {
+                    var icoImg = ico.GetComponent<Image>();
+                    if (icoImg != null)
+                        icoImg.color = armed ? new Color(1f, 0.96f, 0.78f, 1f) : Color.white;
+                }
+            }
             if (badgeBg != null)
                 badgeBg.gameObject.SetActive(hasStock);
             if (countLbl != null)
@@ -378,13 +392,13 @@ namespace DressSort
         {
             swapArmed = armed;
             if (swapButton == null) return;
-            float rest = armed ? 1.08f : 1f;
+            float rest = armed ? 1.12f : 1f;
             var squish = swapButton.GetComponent<Ui3DPressSquish>();
             if (squish != null)
                 squish.RestScale = rest;
             else
                 swapButton.transform.localScale = Vector3.one * rest;
-            PaintBoosterState(swapFace, "soft_blue", swapBadgeBg, swapCount, swapAdMark, lastSwapCount, swapArmed);
+            PaintBoosterState(swapFace, swapBadgeBg, swapCount, swapAdMark, lastSwapCount, swapArmed);
         }
 
         public void EnsureToolAdBadges(GameDatabase db)
@@ -420,15 +434,15 @@ namespace DressSort
                 if (hookFace == null)
                 {
                     hookFace = UiKit.Icon(hookSlot, "Face", null, new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 13f), new Vector2(203f, 203f));
+                        new Vector2(0f, 10f), new Vector2(158f, 158f));
                     hookFace.preserveAspect = false;
-                    Ui3DKits.AddSoftShadow(hookFace, new Vector2(0f, -5f), new Color(0.29f, 0.15f, 0.17f, 0.34f));
+                    Ui3DKits.AddSoftShadow(hookFace, new Vector2(0f, -5f), new Color(0.24f, 0.45f, 0.46f, 0.22f));
                 }
             }
             if (Use3DBoardChrome)
                 hookFace.color = new Color(1f, 1f, 1f, 0f);
             else
-                Skin(hookFace, "berry_lilac");
+                Ui3DKits.ApplySprite(hookFace, "sunlit_hook_card", new Vector2(158f, 158f), null, preserveAspect: false);
             hookFace.raycastTarget = true;
 
             if (hookHanger == null)
@@ -440,7 +454,7 @@ namespace DressSort
                     Sprite h = Ui3DKits.GetSpriteOr("berry_hanger",
                         db != null ? db.iconHanger : null, out _);
                     hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
-                        new Vector2(0f, -74f), new Vector2(132f, 132f));
+                        new Vector2(0f, -86f), new Vector2(118f, 118f));
                     hookHanger.preserveAspect = true;
                     hookHanger.raycastTarget = false;
                 }
@@ -454,29 +468,30 @@ namespace DressSort
                 if (hookAdPill == null)
                 {
                     RectTransform pr = UiKit.Rect(hookSlot, "CaptionPill", new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, HookPillOffsetY), new Vector2(232f, 70f));
+                        new Vector2(0f, HookPillOffsetY), new Vector2(216f, 62f));
                     hookAdPill = pr.gameObject.AddComponent<Image>();
                     hookAdPill.raycastTarget = true;
-                    Ui3DKits.ApplySprite(hookAdPill, "soft_bar_blue", new Vector2(232f, 70f),
+                    Ui3DKits.ApplySprite(hookAdPill, "soft_bar_lime", new Vector2(216f, 62f),
                         AdButton.Face(db), preserveAspect: false);
-                    Ui3DKits.AddSoftShadow(hookAdPill, new Vector2(0f, -4f));
+                    Ui3DKits.AddSoftShadow(hookAdPill, new Vector2(0f, -4f), new Color(0.20f, 0.44f, 0.40f, 0.28f));
 
                     Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                     hookAdIcon = UiKit.Icon(pr, "AdMark", playSp, new Vector2(1f, 0.5f),
-                        new Vector2(-37f, 4f), new Vector2(43f, 43f));
+                        new Vector2(-34f, 3f), new Vector2(38f, 38f));
                     hookAdIcon.preserveAspect = true;
                     hookAdIcon.raycastTarget = false;
 
                     Sprite hookSp = Ui3DKits.GetSprite("berry_hanger", false);
                     hookStandIcon = UiKit.Icon(pr, "HookMark", hookSp, new Vector2(0f, 0.5f),
-                        new Vector2(28f, 2f), new Vector2(34f, 34f));
+                        new Vector2(26f, 2f), new Vector2(32f, 32f));
                     hookStandIcon.preserveAspect = true;
                     hookStandIcon.raycastTarget = false;
                     hookStandIcon.gameObject.SetActive(false);
 
                     hookCaption = Ui3DKits.MakeText(pr, "Text", "免费解锁", new Vector2(0.5f, 0.5f),
-                        new Vector2(-16f, 4f), new Vector2(171f, 52f), 33, Color.white,
-                        TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                        new Vector2(-14f, 4f), new Vector2(158f, 48f), 28, Color.white,
+                        TextAnchor.MiddleCenter, withOutline: false);
+                    Ui3DKits.AddSoftShadow(hookCaption, new Vector2(0f, -2.5f), new Color32(28, 108, 36, 220));
                 }
             }
 
@@ -519,19 +534,19 @@ namespace DressSort
                 hookStandIcon.gameObject.SetActive(!showAd && hookStandIcon.sprite != null);
 
             string pillKey = showAd
-                ? "soft_bar_blue"
-                : hasHookItem ? "soft_bar_mango" : "soft_bar_blue";
+                ? "soft_bar_lime"
+                : hasHookItem ? "soft_bar_rose" : "soft_counter";
             Ui3DKits.ApplySprite(hookAdPill, pillKey, hookAdPill.rectTransform.sizeDelta,
                 showAd ? AdButton.Face(db) : null, preserveAspect: false);
 
             if (hookCaption != null)
             {
-                float shiftX = showAd ? -16f : (hookStandIcon != null && hookStandIcon.gameObject.activeSelf ? 14f : 0f);
-                hookCaption.rectTransform.anchoredPosition = new Vector2(shiftX, 3f);
-                hookCaption.color = Color.white;
-                var ol = hookCaption.GetComponent<Outline>();
-                if (ol != null)
-                    ol.effectColor = new Color32(32, 19, 69, 160);
+                float shiftX = showAd ? -14f : (hookStandIcon != null && hookStandIcon.gameObject.activeSelf ? 14f : 0f);
+                hookCaption.rectTransform.anchoredPosition = new Vector2(shiftX, 4f);
+                bool lightBg = !showAd && !hasHookItem;
+                hookCaption.color = lightBg ? Cocoa : Color.white;
+                var sh = hookCaption.GetComponent<Shadow>();
+                if (sh != null) sh.enabled = !lightBg;
                 hookCaption.text = !unlocked
                     ? "免费解锁"
                     : !hasHookItem
@@ -547,27 +562,24 @@ namespace DressSort
 
         void BuildToast()
         {
-            Transform parent = topBar != null ? (Transform)topBar : transform;
-            toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 1f),
-                new Vector2(0f, -148f), new Vector2(820f, 60f), slotStyle: false);
-            Ui3DKits.ApplySprite(toastPill, "stage_inset", toastPill.rectTransform.sizeDelta);
-            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f));
+            Transform parent = boardRoot != null ? (Transform)boardRoot : transform;
+            toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 0f),
+                new Vector2(0f, 460f), new Vector2(740f, 52f), slotStyle: false);
+            Ui3DKits.ApplySprite(toastPill, "lobby_ink", toastPill.rectTransform.sizeDelta);
+            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f), new Color(0.24f, 0.44f, 0.45f, 0.24f));
             toastLabel = Ui3DKits.MakeText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(776f, 48f), Ui3DKits.T3, Ui3DKits.CreamLight,
+                new Vector2(0f, 2f), new Vector2(696f, 42f), 26, Cocoa,
                 TextAnchor.MiddleCenter, withOutline: false);
             toastLabel.resizeTextForBestFit = true;
-            toastLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
-            toastLabel.resizeTextMaxSize = Ui3DKits.T3;
+            toastLabel.resizeTextMinSize = 22;
+            toastLabel.resizeTextMaxSize = 26;
             toastPill.gameObject.SetActive(false);
         }
 
         void UpdateToastY()
         {
             if (toastPill == null) return;
-            bool adShown = stepsAdButton != null && stepsAdButton.gameObject.activeSelf;
-            toastPill.rectTransform.anchoredPosition = new Vector2(adShown ? -154f : 0f, -164f);
-            toastPill.rectTransform.sizeDelta = new Vector2(adShown ? 690f : 920f, 62f);
-            toastLabel.rectTransform.sizeDelta = new Vector2(adShown ? 662f : 888f, 50f);
+            toastPill.transform.SetAsLastSibling();
         }
 
         /// <summary>轻量化顶置浮条，不压盖 3D 衣柜。</summary>
@@ -661,7 +673,7 @@ namespace DressSort
                 44, Color.white, outlineText: true, pressedScale: .94f);
             mapButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_返回首页", "lobby_ink", "返回首页",
                 new Vector2(.5f, .5f), new Vector2(0, -298), new Vector2(478, 127),
-                42, Color.white, outlineText: true, pressedScale: .94f);
+                42, Cocoa, outlineText: false, pressedScale: .94f);
 
             pauseLayer.gameObject.SetActive(false);
             EnsureFail(db);
@@ -794,9 +806,9 @@ namespace DressSort
         public void SetSteps(int left, bool animate)
         {
             if (movesLabel == null) return;
-            movesLabel.text = "步数  " + left;
+            movesLabel.text = "步数 " + left;
             bool low = left <= 5;
-            movesLabel.color = low ? StepsWarnInk : Ui3DKits.CreamLight;
+            movesLabel.color = low ? StepsWarnInk : Cocoa;
             if (stepsPlate != null)
                 stepsPlate.color = low ? StepsWarnPlateTint : stepsPlateRestColor;
 

@@ -37,6 +37,8 @@ namespace DressSort
         float boardRackScaleY = 1f;
         float boardDist = 22.5f;
         float boardTotalHeight = 10.8f;
+        float gameStageHorizonVpY = 0.778f;
+        float gameStageTopLimitVpY = 0.922f;
 
         CameraPose startPose;
         CameraPose goalPose;
@@ -101,6 +103,19 @@ namespace DressSort
             }
         }
 
+        public void SetGameStageWindow(float horizonVpY, float topLimitVpY)
+        {
+            gameStageHorizonVpY = Mathf.Clamp(horizonVpY, 0.60f, 0.84f);
+            gameStageTopLimitVpY = Mathf.Clamp(topLimitVpY, gameStageHorizonVpY + 0.08f, 0.97f);
+            if (currentScreen == ScreenId.Game)
+            {
+                goalPose = ComputeGameHeroPose();
+                startPose = goalPose;
+                glideElapsed = GlideDuration;
+                ApplyNow();
+            }
+        }
+
         public void SetTarget(ScreenId screen, bool instant = false)
         {
             bool boutiqueGlide = !instant && Application.isPlaying && hasPose
@@ -141,23 +156,47 @@ namespace DressSort
         CameraPose ComputePose(ScreenId screen)
         {
             if (screen == ScreenId.Game)
-                return ComputeBoardPose();
+                return ComputeGameHeroPose();
             if (screen == ScreenId.DressUp)
                 return ComputeDressUpPose();
             return ComputeHomePose();
         }
 
-        /// <summary>首页 3D 精品屋广角展示机位：圆台 y=0 位于屏底 ~33%，人偶顶 ~76%，避开顶栏与底部双 CTA。</summary>
+        /// <summary>首页阳光法式精品屋广角展示机位：脚底精准落于针织圆形地毯中心 (vpY≈0.375)，人偶居中通透。</summary>
         CameraPose ComputeHomePose()
         {
-            Vector3 pos = BoutiqueWorldOrigin + new Vector3(0f, 1.32f, -7.25f);
-            Vector3 look = BoutiqueWorldOrigin + new Vector3(0f, 0.56f, 0f);
+            Vector3 pos = BoutiqueWorldOrigin + new Vector3(0f, 1.24f, -7.05f);
+            Vector3 look = BoutiqueWorldOrigin + new Vector3(0f, 0.42f, 0f);
             return new CameraPose
             {
                 position = pos,
                 rotation = Quaternion.LookRotation((look - pos).normalized, Vector3.up),
-                refVerticalFov = 25.7f,
+                refVerticalFov = 26.2f,
                 backgroundColor = new Color32(0xFA, 0xF0, 0xE6, 0xFF),
+            };
+        }
+
+        /// <summary>局内顶部 ~23% 阳光精品屋实景小舞台机位：严格按实时衣柜顶沿与顶栏底沿动态定距，确保双分辨率 100% 精准贴合针织圆毯。</summary>
+        CameraPose ComputeGameHeroPose()
+        {
+            const float refFov = 26.0f;
+            float actualFov = ComputeCompensatedFov(refFov);
+            float tanHalfV = Mathf.Tan(actualFov * 0.5f * Mathf.Deg2Rad);
+            float feetVpY = gameStageHorizonVpY + 0.015f;
+            float windowH = Mathf.Max(0.10f, gameStageTopLimitVpY - feetVpY);
+            float dollVpH = Mathf.Clamp(windowH * 0.88f, 0.110f, 0.175f);
+            float totalWorldH = 1.54f / dollVpH;
+            float dist = totalWorldH / (2f * Mathf.Max(0.05f, tanHalfV));
+            float lookY = -(feetVpY - 0.5f) * totalWorldH;
+
+            Vector3 look = BoutiqueWorldOrigin + new Vector3(0f, lookY, 0f);
+            Vector3 pos = BoutiqueWorldOrigin + new Vector3(0f, lookY + dist * 0.055f, -dist);
+            return new CameraPose
+            {
+                position = pos,
+                rotation = Quaternion.LookRotation((look - pos).normalized, Vector3.up),
+                refVerticalFov = refFov,
+                backgroundColor = new Color32(0xD6, 0xF2, 0xEE, 0xFF),
             };
         }
 

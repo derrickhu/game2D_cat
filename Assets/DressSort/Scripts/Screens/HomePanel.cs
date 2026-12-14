@@ -70,7 +70,7 @@ namespace DressSort
                 hud.SetStars(app.Wardrobe.Stars);
             }
             if (hud != null && hud.progressLabel != null)
-                hud.progressLabel.text = $"已解锁 {app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
+                hud.progressLabel.text = $"{app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
             if (hud != null)
             {
                 LevelDef next = app.NextLevel;
@@ -339,7 +339,7 @@ namespace DressSort
         void PaintUnlockCount()
         {
             if (hud != null && hud.progressLabel != null)
-                hud.progressLabel.text = $"已解锁 {app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
+                hud.progressLabel.text = $"{app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
         }
 
         void CloseUnlock()

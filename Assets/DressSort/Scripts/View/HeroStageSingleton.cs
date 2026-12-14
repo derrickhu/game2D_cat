@@ -130,7 +130,8 @@ namespace DressSort
         }
 
         SpriteRenderer backdrop, podium;
-        Sprite dayRoom, showRoom;
+        Sprite dayRoom, showRoom, gameTopRoom;
+        float gameStageHorizonVpY = 0.778f;
 
         SpriteRenderer StageLayer(Sprite sprite, int order)
         {
@@ -152,16 +153,35 @@ namespace DressSort
             layer.transform.localScale = new Vector3(w / size.x, h / size.y, 1);
         }
 
+        static void FitCover(Camera cam, SpriteRenderer layer, float z, float centerVpY, float targetVpW, float targetVpH)
+        {
+            if (layer == null || layer.sprite == null) return;
+            var origin = cam.ViewportToWorldPoint(new Vector3(0f, 0f, z));
+            float worldW = Vector3.Distance(origin, cam.ViewportToWorldPoint(new Vector3(targetVpW, 0f, z)));
+            float worldH = Vector3.Distance(origin, cam.ViewportToWorldPoint(new Vector3(0f, targetVpH, z)));
+            Vector3 size = layer.sprite.bounds.size;
+            float scale = Mathf.Max(worldW / Mathf.Max(0.001f, size.x), worldH / Mathf.Max(0.001f, size.y));
+            layer.transform.SetPositionAndRotation(
+                cam.ViewportToWorldPoint(new Vector3(0.5f, centerVpY, z)),
+                cam.transform.rotation);
+            layer.transform.localScale = new Vector3(scale, scale, 1f);
+        }
+
         void BuildRoomGeometry()
         {
             var room = Ui3DKits.GetSprite("lobby_room");
             var baseArt = Ui3DKits.GetSprite("lobby_plinth");
-            if (room && baseArt)
+            gameTopRoom = Ui3DKits.GetSprite("sunlit_game_top");
+            if (room)
             {
                 showRoom = room;
                 dayRoom = Ui3DKits.GetSprite("lobby_day") ?? room;
                 backdrop = StageLayer(room, -60);
-                podium = StageLayer(baseArt, -50);
+                if (baseArt)
+                {
+                    podium = StageLayer(baseArt, -50);
+                    podium.gameObject.SetActive(false); // 阳光精品屋使用实景针织圆毯，隐藏旧椭圆底座
+                }
                 propTrimMat = MakeBoutiqueMat("Mat_BoutiqueGold", null,
                     new Color(0.94f, 0.80f, 0.56f, 1f), 0.34f, 28f, 0.24f);
                 return;
@@ -268,7 +288,7 @@ namespace DressSort
             // 可点击 3D 招财精品猫 & 心形镜：稳稳坐落于大理石圆台顶面 (y=0.00, r≈0.57 < 圆台金边 r=0.72)，
             // 0 陷台穿模且投影落于 x∈[225, 845]，与首页左右 3+3 悬浮图标及换装间花边栏彻底 0 重叠！
             bool hasRealRoom = Resources.Load<GameObject>(StagesRes + "room_ch1_boutique") != null;
-            Vector3 catPos = hasRealRoom ? new Vector3(0.56f, 0.00f, -0.10f) : new Vector3(0.46f, 0.00f, -0.08f);
+            Vector3 catPos = hasRealRoom ? new Vector3(0.50f, 0.00f, -0.09f) : new Vector3(0.46f, 0.00f, -0.08f);
             Vector3 mirPos = hasRealRoom ? new Vector3(-0.56f, 0.00f, -0.08f) : new Vector3(-0.46f, 0.00f, -0.06f);
 
             luckyCatAnchor = new GameObject("Prop_LuckyCat_Anchor").transform;
@@ -382,7 +402,8 @@ namespace DressSort
                 ?? Shader.Find("Sprites/Default");
             var mat = new Material(bubbleSh != null ? bubbleSh : toonShader) { name = "Mat_HeroWorldShadow" };
             mat.mainTexture = MakeSoftShadowTex(64);
-            mat.SetColor("_Color", new Color(0.19f, 0.09f, 0.25f, 0.56f));
+            // 阳光蜜桃精品屋暖焦糖柔光接触影（告别冷紫重影）
+            mat.SetColor("_Color", new Color(0.46f, 0.28f, 0.20f, 0.42f));
             mat.SetFloat("_Mode", 4.0f);
             mat.SetFloat("_Opacity", 1.0f);
             mat.SetFloat("_Cull", 0.0f);
@@ -513,18 +534,61 @@ namespace DressSort
             }
         }
 
+        public void SetGameStageHorizon(float cabinetTopVpY, float topLimitVpY)
+        {
+            gameStageHorizonVpY = Mathf.Clamp(cabinetTopVpY, 0.60f, 0.84f);
+            CameraDirector3D.Instance?.SetGameStageWindow(gameStageHorizonVpY, topLimitVpY);
+            if (activeScreen == ScreenId.Game)
+                SyncDisplayToPlinth();
+        }
+
+        public void PlayGameCheer()
+        {
+            catBounceTimer = 0.48f;
+            PlayTwirlAndSmile();
+        }
+
         public void SetScreen(ScreenId screen, bool instant = false)
         {
             BuildBoutiqueWorld();
             activeScreen = screen;
-            if (backdrop) backdrop.sprite = screen == ScreenId.Home ? dayRoom : showRoom;
-            bool showBoutique = screen == ScreenId.Home || screen == ScreenId.DressUp;
+            if (gameTopRoom == null) gameTopRoom = Ui3DKits.GetSprite("sunlit_game_top");
+            if (backdrop)
+            {
+                backdrop.sprite = screen == ScreenId.Game && gameTopRoom != null
+                    ? gameTopRoom
+                    : (screen == ScreenId.Home ? dayRoom : showRoom);
+                backdrop.color = Color.white;
+            }
+            if (podium != null)
+                podium.gameObject.SetActive(false);
+            if (heartMirrorAnchor != null)
+                heartMirrorAnchor.gameObject.SetActive(false);
+            if (luckyCatAnchor != null)
+            {
+                luckyCatAnchor.gameObject.SetActive(screen == ScreenId.Home || screen == ScreenId.Game || screen == ScreenId.DressUp);
+                luckyCatAnchor.localScale = Vector3.one * (screen == ScreenId.Game ? 1.42f : 1.0f);
+                catBaseLocalPos = screen == ScreenId.Game
+                    ? new Vector3(0.52f, 0.00f, -0.08f)
+                    : new Vector3(0.50f, 0.00f, -0.09f);
+            }
+
+            bool showBoutique = screen == ScreenId.Home || screen == ScreenId.DressUp || screen == ScreenId.Game;
             if (boutiqueRoot != null)
                 boutiqueRoot.SetActive(showBoutique);
 
             if (sharedStage != null)
             {
-                // 非 Home/DressUp 页面时暂停离屏 RT 相机省电省算力
+                // 切入 Game 页时 HomeScreen 会隐藏，将直渲模式下的 sharedStage 暂挂到单例自身保持 Update 100% 活跃！
+                if (screen == ScreenId.Game && UseDirectWorldMode)
+                {
+                    sharedStage.ReparentDisplay(null, transform);
+                    sharedStage.gameObject.SetActive(true);
+                }
+                else if (screen == ScreenId.Home && activeHostSlot != null && sharedStage.transform.parent != activeHostSlot)
+                {
+                    sharedStage.ReparentDisplay(activeHostSlot);
+                }
                 sharedStage.SetStudioActive(showBoutique);
             }
 
@@ -539,11 +603,11 @@ namespace DressSort
         void ApplyRoomLight()
         {
             if (sharedStage == null) return;
-            bool daylight = activeScreen == ScreenId.Home;
-            Color sky = daylight ? new Color(.66f, .88f, 1f) : new Color(.85f, .61f, 1f);
-            Color floor = daylight ? new Color(1f, .72f, .51f) : new Color(1f, .55f, .82f);
-            sharedStage.SetRoomLight(daylight, sky * RoomWallTints[currentRoomSkin],
-                floor * RoomRugTints[currentRoomSkin]);
+            bool daylight = activeScreen == ScreenId.Home || activeScreen == ScreenId.Game;
+            // 阳光蜜桃精品屋暖晨光：微暖晴空补光 + 奶油橡木地板反射
+            Color sky = daylight ? new Color(.94f, .96f, 1.00f) : new Color(.96f, .90f, .98f);
+            Color floor = daylight ? new Color(1.00f, .86f, .70f) : new Color(1.00f, .82f, .78f);
+            sharedStage.SetRoomLight(daylight, sky, floor);
         }
 
         public void SetRoomSkin(int bgIndex)
@@ -552,8 +616,8 @@ namespace DressSort
             ApplyRoomLight();
             if (backdrop)
             {
-                backdrop.color = currentRoomSkin == 4 ? Color.white : RoomWallTints[currentRoomSkin];
-                podium.color = currentRoomSkin == 4 ? Color.white : RoomRugTints[currentRoomSkin];
+                backdrop.color = Color.white;
+                if (podium != null) podium.color = Color.white;
             }
             if (roomMat != null && roomMat.mainTexture == null)
                 roomMat.SetColor("_Color", RoomWallTints[currentRoomSkin]);
@@ -598,18 +662,17 @@ namespace DressSort
         {
             if (sharedStage == null || !sharedStage.IsReady) return;
             bool direct = UseDirectWorldMode && syncToWorldPlinth;
-            sharedStage.SetDirectWorldMode(direct, worldHeroAnchor, outline: activeScreen != ScreenId.Home);
+            sharedStage.SetDirectWorldMode(direct, worldHeroAnchor, outline: false);
             if (worldContactShadow != null)
                 worldContactShadow.SetActive(direct && boutiqueRoot != null && boutiqueRoot.activeSelf);
         }
 
         /// <summary>
         /// Mode A 精准同步：将 3D 精品屋圆台顶 (0,0,0) 与头顶 (0,1.52,0) 投影到主透视相机视口，
-        /// 让 Option B 高清 1024² 离屏人偶鞋底 100% 紧贴 3D 大理石圆台中心，并在 Home↔DressUp 推镜期间丝滑跟随！
+        /// 并同步阳光精品屋背景图（Home 1:1 Cover 不拉伸，Game 精准铺满顶部 ~23% 小舞台窗口）。
         /// </summary>
         void SyncDisplayToPlinth()
         {
-            if (!syncToWorldPlinth || sharedStage == null || activeHostSlot == null) return;
             Camera cam = CameraDirector3D.Instance != null ? CameraDirector3D.Instance.Camera : Camera.main;
             if (cam == null) return;
 
@@ -617,13 +680,23 @@ namespace DressSort
             Vector3 headVp = cam.WorldToViewportPoint(CameraDirector3D.BoutiqueWorldOrigin + new Vector3(0f, 1.54f, 0f));
             if (feetVp.z <= 0.1f || headVp.z <= 0.1f) return;
 
-            if (backdrop && podium)
+            if (backdrop != null && backdrop.sprite != null)
             {
-                float h = 1.03f + Mathf.Max(0, feetVp.y - .33f) * 1.55f;
-                FitLayer(cam, backdrop, feetVp.z + 2, h * .5f - .01f, 1.01f, h);
-                float platformH = .19f * cam.aspect;
-                FitLayer(cam, podium, feetVp.z + 1, feetVp.y - platformH * .17f, .85f, platformH);
+                if (activeScreen == ScreenId.Game)
+                {
+                    // 顶部阳光小舞台：从衣柜顶沿下 1.5% 一直无缝覆盖至屏顶 1.01
+                    float botVp = Mathf.Clamp(gameStageHorizonVpY - 0.015f, 0.58f, 0.84f);
+                    float stripH = 1.01f - botVp;
+                    FitLayer(cam, backdrop, feetVp.z + 2.5f, botVp + stripH * 0.5f, 1.02f, stripH);
+                }
+                else
+                {
+                    // Home & DressUp：等比 Cover 满屏，确保针织圆毯与拱形窗在 9:16 和 19.5:9 下 0 拉伸变形
+                    FitCover(cam, backdrop, feetVp.z + 2.5f, 0.5f, 1.01f, 1.01f);
+                }
             }
+
+            if (!syncToWorldPlinth || sharedStage == null || activeHostSlot == null) return;
 
             // PaperDoll3DStage RT 中角色脚底位于 UV.y ≈ 0.128，头顶位于 UV.y ≈ 0.905（跨度 0.777）
             float dollVpH = Mathf.Clamp(headVp.y - feetVp.y, 0.22f, 0.75f);

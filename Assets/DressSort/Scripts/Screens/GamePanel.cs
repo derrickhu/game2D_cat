@@ -121,6 +121,8 @@ namespace DressSort
         public override void OnShow()
         {
             Board3DStage.Active?.SetStageVisible(false);
+            if (app != null && app.HeroStage != null && app.Wardrobe != null)
+                app.HeroStage.ShowOutfit(app.Wardrobe.EquippedDress, app.Wardrobe.EquippedWings, app.Wardrobe.EquippedHair);
             level = app.CurrentLevel;
             if (level == null || !level.IsValid)
             {
@@ -241,8 +243,14 @@ namespace DressSort
         {
             int serial = dealSerial;
             queuedColumn = -1;
+            int solvedBefore = logic != null ? logic.SolvedCount : 0;
             yield return board.PlayColumn(column);
             if (serial != dealSerial || clearing || leaving) yield break;
+            if (logic != null && logic.SolvedCount > solvedBefore)
+            {
+                app?.HeroStage?.PlayGameCheer();
+                hud?.PopHeroHeart();
+            }
             int next = queuedColumn;
             queuedColumn = -1;
             UpdateHud();

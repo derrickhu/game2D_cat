@@ -99,10 +99,10 @@ namespace DressSort
         static readonly Color AlarmFallback = new Color32(0xF0, 0x5A, 0x5E, 0xFF);
         static readonly Color AlarmUrgent = new Color32(0xE8, 0x2E, 0x3A, 0xFF);
 
-        static readonly Color LaneIdle = new Color(.65f, .78f, 1f, .052f);
-        static readonly Color LanePick = new Color(0.75f, 0.8f, 1f, 0.14f);
-        static readonly Color LanePress = new Color(.48f, .85f, 1f, .23f);
-        static readonly Color LaneDragHover = new Color(1f, .8f, .5f, .24f);
+        static readonly Color LaneIdle = new Color(0.54f, 0.80f, 0.78f, 0.25f);
+        static readonly Color LanePick = new Color(0.26f, 0.78f, 0.72f, 0.36f);
+        static readonly Color LanePress = new Color(1.00f, 0.94f, 0.72f, 0.46f);
+        static readonly Color LaneDragHover = new Color(1.00f, 0.84f, 0.50f, 0.44f);
         BoardFx fx;
         int moveCount;
         int lastClearMove = -99;
@@ -945,8 +945,8 @@ namespace DressSort
             image.preserveAspect = true;
             image.raycastTarget = false;
             var shadow = image.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color32(15, 18, 62, 105);
-            shadow.effectDistance = new Vector2(2f, -8f);
+            shadow.effectColor = new Color32(56, 114, 118, 86);
+            shadow.effectDistance = new Vector2(3f, -7f);
             if (sp == null && board != null && type != board.MysteryIndex
                 && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
             {

@@ -488,10 +488,9 @@ namespace DressSort
             Canvas.ForceUpdateCanvases();
         }
 
-        // Home & DressUp 保持真 3D 精品屋舞台（0 不透明 2D Backdrop）；
-        // Game 关卡页回归清爽明快的 2.5D 精品店绘本背景 + 20,000 面混元 3D 烘图挂裙与道具！
+        // Home / DressUp / Game 全部直通 3D 阳光精品屋舞台（Game 顶部 23% 实时露出 3D 主角+小猫互动舞台！）
         static bool Is3DScreen(ScreenId id) =>
-            id == ScreenId.Home || id == ScreenId.DressUp;
+            id == ScreenId.Home || id == ScreenId.DressUp || id == ScreenId.Game;
 
         void BuildPanels()
         {

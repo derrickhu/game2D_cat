@@ -119,6 +119,49 @@ namespace DressSort.EditorTools
         static void ApplyUi3DDefaultSliceBorder(TextureImporter importer, string path)
         {
             string file = Path.GetFileNameWithoutExtension(path);
+            // Scheme A (Sunlit Peach-Cream & Mint Atelier) pixel-exact 9-slice borders
+            if (file == "berry_well")
+            {
+                // 316x425 butter-oak wardrobe cabinet: left/right legs strictly inside corners (<=68px), mint cavity inside center
+                importer.spriteBorder = new Vector4(74f, 88f, 74f, 54f);
+                return;
+            }
+            if (file == "atelier_rail")
+            {
+                // 418x72 satin-gold brass rod with bulbous finials
+                importer.spriteBorder = new Vector4(68f, 0f, 68f, 0f);
+                return;
+            }
+            if (file == "sunlit_level_plaque")
+            {
+                importer.spriteBorder = new Vector4(82f, 54f, 82f, 54f);
+                return;
+            }
+            if (file == "soft_counter")
+            {
+                importer.spriteBorder = new Vector4(84f, 48f, 84f, 48f);
+                return;
+            }
+            if (file == "soft_bar_lime" || file == "lobby_lime" || file == "soft_bar_rose" || file == "lobby_pink")
+            {
+                importer.spriteBorder = new Vector4(88f, 52f, 88f, 48f);
+                return;
+            }
+            if (file == "lobby_ink")
+            {
+                importer.spriteBorder = new Vector4(80f, 44f, 80f, 44f);
+                return;
+            }
+            if (file == "sunlit_wing_pill")
+            {
+                importer.spriteBorder = new Vector4(48f, 24f, 48f, 24f);
+                return;
+            }
+            if (file == "sunlit_hook_card")
+            {
+                importer.spriteBorder = new Vector4(56f, 56f, 56f, 56f);
+                return;
+            }
             if (file == "lobby_panel" || file == "lobby_slot")
             {
                 importer.spriteBorder = new Vector4(52, 52, 52, 52);
