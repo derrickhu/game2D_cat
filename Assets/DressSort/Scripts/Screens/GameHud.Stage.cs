@@ -8,6 +8,29 @@ namespace DressSort
         Image stand, oakFloor, levelPlaque, heroHeartBubble;
         Coroutine heartPopRoutine;
         readonly Image[] progress = new Image[MaxHangers];
+        public int ActiveWardrobeTheme { get; private set; }
+
+        /// <summary>
+        /// 按 5 关一轮自动轮换高体积感 3D 橡木衣柜内景（0=经典法式正蓝，1=纯净浅紫蓝），
+        /// 1000 关长线游玩杜绝审美疲劳，同时保持 100% 相同 3D 柜体几何与 9-Slice 边界。
+        /// </summary>
+        public int ApplyWardrobeTheme(int levelIndex)
+        {
+            int theme = (Mathf.Max(0, levelIndex - 1) / 5) % 2;
+            ActiveWardrobeTheme = theme;
+            if (tray != null)
+            {
+                Sprite sp = Ui3DKits.GetSprite(theme == 1 ? "berry_well_lavender" : "berry_well", false)
+                    ?? Ui3DKits.GetSprite("berry_well");
+                if (sp != null)
+                {
+                    tray.sprite = sp;
+                    tray.type = Image.Type.Sliced;
+                    tray.pixelsPerUnitMultiplier = 1.72f;
+                }
+            }
+            return theme;
+        }
 
         public void SetProgress(int solved, int total)
         {
@@ -82,12 +105,12 @@ namespace DressSort
             oakFloor.preserveAspect = false;
             oakFloor.raycastTarget = false;
 
-            // 奶油橡木 3D 立体圆角衣柜（无 Mask 裁切，短木腿稳踩在暖橡木地板上！）
+            // 高体积感 3D 立体圆角橡木衣柜（默认经典法式正蓝，按章节轮换纯净浅紫蓝，短木腿稳踩在暖橡木地板上！）
             tray = UiKit.Backdrop(transform, Ui3DKits.GetSprite("berry_well"));
             tray.type = Image.Type.Sliced;
-            tray.pixelsPerUnitMultiplier = 1.65f;
+            tray.pixelsPerUnitMultiplier = 1.72f;
             tray.preserveAspect = false;
-            Ui3DKits.AddSoftShadow(tray, new Vector2(0f, -10f), new Color(0.32f, 0.22f, 0.14f, 0.26f));
+            Ui3DKits.AddSoftShadow(tray, new Vector2(0f, -12f), new Color(0.28f, 0.18f, 0.10f, 0.30f));
 
             // 哑光香槟金挂衣杆（9-Slice 水平拉伸，两端球头绝不压扁）
             rod = UiKit.Icon(transform, "Rail", Ui3DKits.GetSprite("atelier_rail"),
@@ -115,7 +138,7 @@ namespace DressSort
             stand = UiKit.Icon(boardRoot, "Stand", Ui3DKits.GetSprite("berry_stand"),
                 new Vector2(.5f, 0f), Vector2.zero, new Vector2(246f, 114f));
             stand.preserveAspect = true;
-            Ui3DKits.AddSoftShadow(stand, new Vector2(0f, -6f), new Color(0.24f, 0.45f, 0.46f, 0.28f));
+            Ui3DKits.AddSoftShadow(stand, new Vector2(0f, -6f), new Color(0.18f, 0.26f, 0.48f, 0.28f));
 
             holdSlot = UiKit.Rect(boardRoot, "Hold", new Vector2(.5f, 0f), Vector2.zero,
                 new Vector2(240f, 240f));
@@ -131,9 +154,9 @@ namespace DressSort
             boardRoot.offsetMin = new Vector2(0f, bottom);
             boardRoot.offsetMax = new Vector2(0f, -top);
 
-            // 衣柜顶沿与阳光小舞台分隔木条精准对齐
-            float cabinetTopFromTop = top + stage.RailY - 46f;
-            float cabinetBottomFromBottom = bottom + StageLayout.DockTop - 36f;
+            // 衣柜顶沿与阳光小舞台分隔木条精准对齐（为 55px 立体厚橡木上沿留出精准包边，挂衣杆稳贴内壁顶部！）
+            float cabinetTopFromTop = top + stage.RailY - 56f;
+            float cabinetBottomFromBottom = bottom + StageLayout.DockTop - 44f;
 
             // 薄荷墙从屏底铺至衣柜顶沿（顶部 ~22% 完全透明，实时露出真 3D 阳光精品屋人偶+小猫！）
             if (backdrop != null)
@@ -177,16 +200,16 @@ namespace DressSort
                 hangers[i].rectTransform.anchoredPosition = new Vector2(stage.X(i), -stage.RailY - 26f);
                 hangers[i].rectTransform.localScale = Vector3.one;
             }
-            // 将奶油绒面展台与免费挂钩整体稳稳落入木衣柜内部底板之上，绝不压出下沿木框！
-            holdSlot.anchoredPosition = new Vector2(0f, stage.HoldY + 26f);
-            stand.rectTransform.anchoredPosition = new Vector2(0f, stage.HoldY - stage.HeldSize * .32f + 16f);
-            hookSlot.anchoredPosition = new Vector2(316f, stage.HoldY + 18f);
+            // 将奶油绒面展台与免费挂钩整体稳稳落入高体积感 3D 木衣柜内壁底板之上，零压边！
+            holdSlot.anchoredPosition = new Vector2(0f, stage.HoldY + 38f);
+            stand.rectTransform.anchoredPosition = new Vector2(0f, stage.HoldY - stage.HeldSize * .32f + 28f);
+            hookSlot.anchoredPosition = new Vector2(316f, stage.HoldY + 30f);
             if (toastPill != null)
             {
                 RectTransform tr = toastPill.rectTransform;
                 tr.anchorMin = new Vector2(0.5f, 0f);
                 tr.anchorMax = new Vector2(0.5f, 0f);
-                tr.anchoredPosition = new Vector2(0f, stage.HoldY + stage.HeldSize * 0.5f + 64f);
+                tr.anchoredPosition = new Vector2(0f, stage.HoldY + stage.HeldSize * 0.5f + 72f);
             }
             ApplyResponsiveDockLayout();
         }
@@ -212,8 +235,8 @@ namespace DressSort
             Ui3DKits.ApplySprite(levelPlaque, "sunlit_level_plaque", new Vector2(304f, 88f), null, preserveAspect: false);
             Ui3DKits.AddSoftShadow(levelPlaque, new Vector2(0f, -5f), new Color(0.42f, 0.26f, 0.16f, 0.26f));
 
-            levelLabel = Ui3DKits.MakeText(plaqueRt, "Level", "", Vector2.one * .5f, new Vector2(0f, 3f),
-                new Vector2(264f, 64f), 42, Ui3DKits.Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+            levelLabel = Ui3DKits.MakeText(plaqueRt, "Level", "", Vector2.one * .5f, new Vector2(0f, 4f),
+                new Vector2(264f, 64f), 42, Ui3DKits.HudInk, TextAnchor.MiddleCenter, withOutline: false);
             levelLabel.resizeTextForBestFit = true;
             levelLabel.resizeTextMinSize = 28;
             levelLabel.resizeTextMaxSize = 42;
@@ -221,15 +244,15 @@ namespace DressSort
             for (int i = 0; i < progress.Length; i++)
                 progress[i] = UiKit.Icon(topBar, "Progress_" + i, Ui3DKits.GetSprite("berry_button"), anchor, Vector2.zero, Vector2.one * 18f);
 
-            // 右：薄荷青瓷奶油步数胶囊（避让微信右上角，与关卡牌视觉平衡）
+            // 右：纯正暖奶白步数胶囊（与关卡牌 100% 同源，避让微信右上角）
             RectTransform stepsRt = UiKit.Rect(topBar, "Steps", anchor, new Vector2(356f, -46f), new Vector2(270f, 88f));
             stepsPlate = stepsRt.gameObject.AddComponent<Image>();
             stepsPlate.raycastTarget = false;
             Ui3DKits.ApplySprite(stepsPlate, "soft_counter", new Vector2(270f, 88f), null, preserveAspect: false);
-            Ui3DKits.AddSoftShadow(stepsPlate, new Vector2(0f, -5f), new Color(0.32f, 0.36f, 0.34f, 0.24f));
+            Ui3DKits.AddSoftShadow(stepsPlate, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.24f));
 
             movesLabel = Ui3DKits.MakeText(stepsRt, "Moves", "", Vector2.one * .5f,
-                new Vector2(0f, 3f), new Vector2(232f, 62f), 36, Ui3DKits.Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, 4f), new Vector2(232f, 62f), 36, Ui3DKits.HudInk, TextAnchor.MiddleCenter, withOutline: false);
             movesLabel.resizeTextForBestFit = true;
             movesLabel.resizeTextMinSize = 26;
             movesLabel.resizeTextMaxSize = 36;

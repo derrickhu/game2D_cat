@@ -213,8 +213,8 @@ namespace DressSort
 
             Image starPill = Ui3DKits.MakeHudPill(topBar, "StarChip", new Vector2(0f, 1f),
                 new Vector2(314f, -58f), new Vector2(226f, 78f), "lobby_star",
-                "0", Ui3DKits.T2, out starLabel, out _, Color.white, "hud_currency_tray");
-            Ui3DKits.AddSoftShadow(starPill, new Vector2(0f, -5f), new Color(0.28f, 0.16f, 0.14f, 0.34f));
+                "0", Ui3DKits.T2, out starLabel, out _, Ui3DKits.HudInk, "hud_currency_tray");
+            Ui3DKits.AddSoftShadow(starPill, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.26f));
 
             EnsureTopExtras(db);
             ShowTab(ItemSlot.Dress);

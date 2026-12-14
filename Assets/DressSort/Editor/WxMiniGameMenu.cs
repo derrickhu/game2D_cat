@@ -271,7 +271,8 @@ namespace DressSort.EditorTools
             Set(so, "ProjectConf.disableHighPerformanceFallback", false);
             Set(so, "CompileOptions.autoAdaptScreen", true);
             Set(so, "CompileOptions.CleanBuild", true);
-            Set(so, "SDKOptions.PreloadWXFont", true);
+            // 已内置双字重思源圆体（UiFont / UiFontMedium），关闭 PreloadWXFont 避免微信开发者工具与 iOS 触发 "不支持获取系统字体" unhandledRejection。
+            Set(so, "SDKOptions.PreloadWXFont", false);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();

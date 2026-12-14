@@ -535,7 +535,15 @@ namespace DressSort
 #if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
             if (!Application.isEditor)
             {
-                WeChatWASM.WX.GetWXFont(null, f => FinishFont(f));
+                // WXGameKit.font.getCommonFont 仅真机 Android 支持无 fallbackUrl 拉取系统字体；
+                // DevTools 与 iOS 传 null 会触发 "不支持获取系统字体" / "invalid usage"，直接沿用内置双字重字体。
+                string plat = ReadPlatform();
+                if (!string.IsNullOrEmpty(plat) && plat.Equals("android", StringComparison.OrdinalIgnoreCase))
+                {
+                    WeChatWASM.WX.GetWXFont(null, f => FinishFont(f));
+                    return;
+                }
+                FinishFont(null);
                 return;
             }
 #endif

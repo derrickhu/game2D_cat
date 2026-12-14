@@ -194,6 +194,8 @@ namespace DressSort
             logic.SetTargets(level.targets);
             logic.Deal(level.scrambleMoves, seed, level.parcels, level.alarms);
 
+            int wardrobeTheme = hud != null ? hud.ApplyWardrobeTheme(level.index) : 0;
+            board.SetWardrobeTheme(wardrobeTheme);
             board.Bind(logic, level.palette, level.mystery, app.Database.iconCheck);
             UpdateHud(false);
             if (hud != null)

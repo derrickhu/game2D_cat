@@ -120,10 +120,16 @@ namespace DressSort.EditorTools
         {
             string file = Path.GetFileNameWithoutExtension(path);
             // Scheme A (Sunlit Peach-Cream & Mint Atelier) pixel-exact 9-slice borders
-            if (file == "berry_well")
+            if (file == "berry_well" || file == "berry_well_lavender")
             {
-                // 316x425 butter-oak wardrobe cabinet: left/right legs strictly inside corners (<=68px), mint cavity inside center
-                importer.spriteBorder = new Vector4(74f, 88f, 74f, 54f);
+                // 560x760 高体积感 3D 橡木圆角立体衣柜（法式正蓝 / 纯净浅紫蓝）：木框+斜切内壁+双木腿严锁四角
+                importer.spriteBorder = new Vector4(94f, 147f, 94f, 98f);
+                return;
+            }
+            if (file == "lane_groove")
+            {
+                // 160x320 3D 凹槽竖列底槽（9-Slice 全向等比拉伸）
+                importer.spriteBorder = new Vector4(44f, 44f, 44f, 44f);
                 return;
             }
             if (file == "atelier_rail")
@@ -132,20 +138,16 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(68f, 0f, 68f, 0f);
                 return;
             }
-            if (file == "sunlit_level_plaque")
+            if (file == "sunlit_level_plaque" || file == "soft_counter")
             {
-                importer.spriteBorder = new Vector4(82f, 54f, 82f, 54f);
-                return;
-            }
-            if (file == "soft_counter")
-            {
-                importer.spriteBorder = new Vector4(84f, 48f, 84f, 48f);
+                // 360x112 纯正暖奶白 3D 磨砂瓷顶栏胶囊（水平 3-Slice 完美等比）
+                importer.spriteBorder = new Vector4(62f, 0f, 62f, 0f);
                 return;
             }
             if (file == "hud_currency_tray")
             {
-                // 448x128 brushed champagne-gold & espresso-cocoa horizontal 3-slice currency tray
-                importer.spriteBorder = new Vector4(76f, 0f, 76f, 0f);
+                // 448x128 纯正暖奶白 3D 磨砂瓷货币栏（水平 3-Slice 完美等比）
+                importer.spriteBorder = new Vector4(72f, 0f, 72f, 0f);
                 return;
             }
             if (file == "soft_bar_lime" || file == "lobby_lime"
@@ -153,12 +155,12 @@ namespace DressSort.EditorTools
                 || file == "soft_bar_blue" || file == "lobby_blue"
                 || file == "soft_bar_mango" || file == "soft_bar_slate")
             {
-                // 448x148 boutique glazed gem buttons with brushed champagne-gold rim (seamless horizontal 3-slice)
+                // 448x148 纯正色相 3D 磨砂瓷糖果按钮（水平 3-Slice 完美等比）
                 importer.spriteBorder = new Vector4(86f, 0f, 86f, 0f);
                 return;
             }
             if (file == "hero_btn_emerald" || file == "hero_btn_rose"
-                || file == "btn_plus_emerald" || file == "btn_close_rose"
+                || file == "btn_plus_emerald" || file == "btn_close_rose" || file == "soft_blue"
                 || file == "modal_ribbon_rose" || file == "modal_ribbon_aqua" || file == "modal_ribbon_gold")
             {
                 // Bespoke Tier-1 sculpted art pieces — render simple without 9-slice distortion
@@ -172,7 +174,8 @@ namespace DressSort.EditorTools
             }
             if (file == "sunlit_wing_pill")
             {
-                importer.spriteBorder = new Vector4(48f, 24f, 48f, 24f);
+                // 256x84 纯正深海皇家蓝 3D 磨砂瓷标签（水平 3-Slice 完美等比）
+                importer.spriteBorder = new Vector4(46f, 0f, 46f, 0f);
                 return;
             }
             if (file == "sunlit_hook_card")

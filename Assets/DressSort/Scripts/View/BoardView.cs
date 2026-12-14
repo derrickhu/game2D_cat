@@ -99,10 +99,23 @@ namespace DressSort
         static readonly Color AlarmFallback = new Color32(0xF0, 0x5A, 0x5E, 0xFF);
         static readonly Color AlarmUrgent = new Color32(0xE8, 0x2E, 0x3A, 0xFF);
 
-        static readonly Color LaneIdle = new Color(1.00f, 1.00f, 1.00f, 0.42f);
-        static readonly Color LanePick = new Color(0.24f, 0.78f, 0.88f, 0.32f);
-        static readonly Color LanePress = new Color(1.00f, 0.94f, 0.66f, 0.52f);
-        static readonly Color LaneDragHover = new Color(1.00f, 0.86f, 0.48f, 0.48f);
+        static readonly Color LaneIdleBlue     = new Color(0.32f, 0.50f, 0.80f, 0.44f);
+        static readonly Color LaneIdleLavender = new Color(0.56f, 0.59f, 0.88f, 0.48f);
+        static readonly Color LanePick         = new Color(0.22f, 0.62f, 0.96f, 0.42f);
+        static readonly Color LanePress        = new Color(1.00f, 0.94f, 0.66f, 0.54f);
+        static readonly Color LaneDragHover    = new Color(1.00f, 0.86f, 0.48f, 0.52f);
+        int wardrobeTheme;
+        Color LaneIdle => wardrobeTheme == 1 ? LaneIdleLavender : LaneIdleBlue;
+
+        public void SetWardrobeTheme(int theme)
+        {
+            wardrobeTheme = theme == 1 ? 1 : 0;
+            for (int i = 0; i < laneBacks.Count; i++)
+            {
+                if (laneBacks[i] != null && !pickMode)
+                    laneBacks[i].color = LaneIdle;
+            }
+        }
         BoardFx fx;
         int moveCount;
         int lastClearMove = -99;
@@ -420,10 +433,11 @@ namespace DressSort
                 float washH = Mathf.Max(80f, washTop - washBottom);
                 float laneHeight = hangerH + LaneHeight;
 
-                Image back = UiKit.Slice(root, "LaneBack_" + c, UiKit.Rounded,
+                Sprite grooveSp = Ui3DKits.GetSprite("lane_groove", false) ?? UiKit.Rounded;
+                Image back = UiKit.Slice(root, "LaneBack_" + c, grooveSp,
                     new Vector2(0.5f, 1f), new Vector2(x, (washTop + washBottom) * 0.5f),
                     new Vector2(layout.LaneWidth, washH + 6f), pickMode ? LanePick : LaneIdle);
-                back.pixelsPerUnitMultiplier = 0.4f;
+                back.pixelsPerUnitMultiplier = grooveSp != UiKit.Rounded ? 1.0f : 0.4f;
                 back.raycastTarget = false;
                 back.transform.SetSiblingIndex(0);
                 laneBacks.Add(back);

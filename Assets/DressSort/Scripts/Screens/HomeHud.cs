@@ -115,28 +115,26 @@ namespace DressSort
             energyPlate = Ui3DKits.MakeHudPill(transform, "EnergyPill", new Vector2(0f, 1f),
                 new Vector2(188f, TopRowY), new Vector2(284f, 82f),
                 "lobby_energy", "5/5", 40,
-                out energyLabel, out energyIcon, Color.white,
+                out energyLabel, out energyIcon, Ui3DKits.HudInk,
                 "hud_currency_tray", legacyPill, legacyEnergyIcon);
             energyLabel.rectTransform.anchoredPosition = new Vector2(128f, 1f);
-            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -5f), new Color(0.28f, 0.16f, 0.14f, 0.34f));
+            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.26f));
 
             Sprite legacyPlus = db != null && db.adBtn != null ? db.adBtn : (db != null ? db.craftBtnMint : null);
-            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "btn_plus_emerald", "+",
+            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "btn_plus_emerald", "",
                 new Vector2(0f, 1f), new Vector2(314f, TopRowY), new Vector2(72f, 72f),
-                44, Color.white, outlineText: true, pressedScale: 0.92f, legacyFallback: legacyPlus);
+                44, Color.white, outlineText: false, pressedScale: 0.92f, legacyFallback: legacyPlus);
             if (energyPlus.targetGraphic is Image plusImg) plusImg.preserveAspect = true;
-            Text plusLbl = energyPlus.GetComponentInChildren<Text>();
-            if (plusLbl != null) plusLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
-            Ui3DKits.AddSoftShadow(energyPlus.targetGraphic, new Vector2(0f, -5f), new Color(0.22f, 0.18f, 0.12f, 0.34f));
+            Ui3DKits.AddSoftShadow(energyPlus.targetGraphic, new Vector2(0f, -5f), new Color(0.16f, 0.30f, 0.14f, 0.30f));
 
-            // 星数收集香槟金框货币栏（x ∈ [392, 654]，右侧留空 426px = 39.4% 给微信胶囊）
+            // 星数收集纯正暖奶白货币栏（x ∈ [392, 654]，右侧留空 426px = 39.4% 给微信胶囊）
             Sprite legacyStar = db != null ? db.iconStar : null;
             starRibbon = Ui3DKits.MakeHudPill(transform, "StarRibbon", new Vector2(0f, 1f),
                 new Vector2(522f, TopRowY), new Vector2(260f, 82f),
                 "lobby_star", "0", 40,
-                out starLabel, out starIcon, Color.white,
+                out starLabel, out starIcon, Ui3DKits.HudInk,
                 "hud_currency_tray", legacyPill, legacyStar);
-            Ui3DKits.AddSoftShadow(starRibbon, new Vector2(0f, -5f), new Color(0.28f, 0.16f, 0.14f, 0.34f));
+            Ui3DKits.AddSoftShadow(starRibbon, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.26f));
         }
 
         static void StripOutline(Graphic g)
@@ -243,8 +241,8 @@ namespace DressSort
             Ui3DKits.AddSoftShadow(progressPill, new Vector2(0f, -4f), new Color(0.28f, 0.15f, 0.12f, 0.30f));
 
             progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", Vector2.one * .5f,
-                new Vector2(0f, 1f), new Vector2(198f, 40f), 27, Color.white, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: Ui3DKits.StrokeCocoa);
+                new Vector2(0f, 2f), new Vector2(198f, 40f), 27, Ui3DKits.HudInk, TextAnchor.MiddleCenter,
+                withOutline: false);
             progressLabel.raycastTarget = false;
 
             // GM / 重置按钮仅开发态显示，绝不与进度胶囊重叠

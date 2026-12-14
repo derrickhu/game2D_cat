@@ -112,8 +112,8 @@ namespace DressSort
             Ui3DKits.ApplyCandyText(headerTitle, barStroke, 3.2f,
                 useGradient: true, topColor: Color.white, bottomColor: barGradBot,
                 bottomLip: 1.18f, shadowAlpha: 0.26f);
-            closeButton = Ui3DKits.MakeJellyButton(board, "Close", "btn_close_rose", "×", Vector2.one,
-                new Vector2(-34, -28), Vector2.one * 96, 56, Color.white);
+            closeButton = Ui3DKits.MakeJellyButton(board, "Close", "btn_close_rose", "", Vector2.one,
+                new Vector2(-34, -28), Vector2.one * 96, 56, Color.white, outlineText: false);
             if (closeButton.targetGraphic is Image cImg) cImg.preserveAspect = true;
             Text closeLbl = closeButton.GetComponentInChildren<Text>();
             if (closeLbl != null) closeLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);

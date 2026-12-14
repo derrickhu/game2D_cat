@@ -579,8 +579,8 @@ namespace DressSort
             Transform parent = boardRoot != null ? (Transform)boardRoot : transform;
             toastPill = Ui3DKits.MakeCreamCard(parent, "ToastPill", new Vector2(0.5f, 0f),
                 new Vector2(0f, 460f), new Vector2(640f, 52f), slotStyle: false);
-            Ui3DKits.ApplySprite(toastPill, "hud_currency_tray", toastPill.rectTransform.sizeDelta);
-            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f), new Color(0.32f, 0.18f, 0.14f, 0.22f));
+            Ui3DKits.ApplySprite(toastPill, "sunlit_wing_pill", toastPill.rectTransform.sizeDelta);
+            Ui3DKits.AddSoftShadow(toastPill, new Vector2(0f, -4f), new Color(0.12f, 0.18f, 0.36f, 0.28f));
             toastLabel = Ui3DKits.MakeBodyText(toastPill.transform, "Toast", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 1f), new Vector2(596f, 42f), 26, Color.white,
                 TextAnchor.MiddleCenter);
@@ -825,7 +825,7 @@ namespace DressSort
             if (movesLabel == null) return;
             movesLabel.text = "步数 " + left;
             bool low = left <= 5;
-            movesLabel.color = low ? StepsWarnInk : Cocoa;
+            movesLabel.color = low ? StepsWarnInk : Ui3DKits.HudInk;
             if (stepsPlate != null)
                 stepsPlate.color = low ? StepsWarnPlateTint : stepsPlateRestColor;
 

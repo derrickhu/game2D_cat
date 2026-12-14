@@ -141,12 +141,14 @@ SpriteAtlas:
     - 35744217a528d4b6e9a505c0ac2d7f5d: 21300000
     - 5cd68c17c8f85457cb1ebf5346881b5b: 21300000
     - b4d96d47ab96247bea97996df294f7c6: 21300000
+    - 0f597e478442e4606ad279a0b4424886: 21300000
     - 9ebd0457d04bd4583bd1eb989a253dc7: 21300000
     - 00582e67c10864802b20979ee4ee2c3f: 21300000
     - fd24bf67ee9af44e985c243af2077421: 21300000
     - 20fae177093904d278c4d1b64f00ef39: 21300000
     - adfe01c7aa71948e8b3447a58e4eb518: 21300000
     - 72ccb4d70e9494544955bfc3420f1fb6: 21300000
+    - 9f3cb018e10ba409b88c7e926ca6c438: 21300000
     - beda97185c064497aabada99cc881ddd: 21300000
     - 00929338681ef414e894f1394896abb7: 21300000
     - 72451f38c960b4de48e444c008c037ea: 21300000
@@ -300,12 +302,14 @@ SpriteAtlas:
   - {fileID: 21300000, guid: 35744217a528d4b6e9a505c0ac2d7f5d, type: 3}
   - {fileID: 21300000, guid: 5cd68c17c8f85457cb1ebf5346881b5b, type: 3}
   - {fileID: 21300000, guid: b4d96d47ab96247bea97996df294f7c6, type: 3}
+  - {fileID: 21300000, guid: 0f597e478442e4606ad279a0b4424886, type: 3}
   - {fileID: 21300000, guid: 9ebd0457d04bd4583bd1eb989a253dc7, type: 3}
   - {fileID: 21300000, guid: 00582e67c10864802b20979ee4ee2c3f, type: 3}
   - {fileID: 21300000, guid: fd24bf67ee9af44e985c243af2077421, type: 3}
   - {fileID: 21300000, guid: 20fae177093904d278c4d1b64f00ef39, type: 3}
   - {fileID: 21300000, guid: adfe01c7aa71948e8b3447a58e4eb518, type: 3}
   - {fileID: 21300000, guid: 72ccb4d70e9494544955bfc3420f1fb6, type: 3}
+  - {fileID: 21300000, guid: 9f3cb018e10ba409b88c7e926ca6c438, type: 3}
   - {fileID: 21300000, guid: beda97185c064497aabada99cc881ddd, type: 3}
   - {fileID: 21300000, guid: 00929338681ef414e894f1394896abb7, type: 3}
   - {fileID: 21300000, guid: 72451f38c960b4de48e444c008c037ea, type: 3}
@@ -458,12 +462,14 @@ SpriteAtlas:
   - lobby_quest
   - ico_ad_play
   - loom_hair
+  - berry_well_lavender
   - lobby_gold
   - loom_dye_yellow
   - btn_mint
   - lobby_day
   - hero_btn_rose
   - soft_pause_icon
+  - lane_groove
   - atelier_arrow
   - ico_undo
   - sunlit_game_top

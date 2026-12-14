@@ -401,10 +401,12 @@ namespace DressSort
 
         // ------------------------------------------------------------ 字体与可读性规范（12 向圆周描边 + 色彩协调）
 
+        public static readonly Color HudInk        = new Color32(0x26, 0x3B, 0x66, 0xFF);
         public static readonly Color StrokeEmerald = new Color32(0x14, 0x5B, 0x18, 0xFF);
-        public static readonly Color StrokeTeal    = new Color32(0x0C, 0x56, 0x68, 0xFF);
-        public static readonly Color StrokeBerry   = new Color32(0x8C, 0x1F, 0x38, 0xFF);
-        public static readonly Color StrokeAmber   = new Color32(0x8A, 0x3F, 0x06, 0xFF);
+        public static readonly Color StrokeTeal    = new Color32(0x10, 0x44, 0x8F, 0xFF);
+        public static readonly Color StrokeBerry   = new Color32(0x96, 0x1F, 0x3A, 0xFF);
+        public static readonly Color StrokeAmber   = new Color32(0x9A, 0x46, 0x05, 0xFF);
+        public static readonly Color StrokeSlate   = new Color32(0x36, 0x47, 0x62, 0xFF);
         public static readonly Color StrokeCocoa   = new Color32(0x3D, 0x20, 0x1A, 0xFF);
 
         /// <summary>将弹窗配色键统一映射到专属手绘香槟金丝绸折耳标题丝带（绝不再拿按钮胶囊冒充弹窗标题）。</summary>
@@ -441,6 +443,11 @@ namespace DressSort
             {
                 strokeColor = StrokeBerry;
                 gradBottom = new Color32(0xFF, 0xF1, 0xE2, 0xFF);
+            }
+            else if (k.Contains("slate") || k.Contains("grey") || k.Contains("gray"))
+            {
+                strokeColor = StrokeSlate;
+                gradBottom = new Color32(0xF0, 0xF4, 0xFA, 0xFF);
             }
             else
             {
@@ -802,8 +809,8 @@ namespace DressSort
         public static Button MakeCloseButton(Transform parent, Vector2 anchor, Vector2 offset,
             UnityEngine.Events.UnityAction onClose = null)
         {
-            Button btn = MakeJellyButton(parent, "Close", "btn_close_rose", "×", anchor, offset,
-                new Vector2(86f, 86f), 46, Color.white, outlineText: true, pressedScale: 0.90f);
+            Button btn = MakeJellyButton(parent, "Close", "btn_close_rose", "", anchor, offset,
+                new Vector2(86f, 86f), 46, Color.white, outlineText: false, pressedScale: 0.90f);
             if (btn.targetGraphic is Image img) img.preserveAspect = true;
             Text lbl = btn.GetComponentInChildren<Text>();
             if (lbl != null) lbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
@@ -881,9 +888,9 @@ namespace DressSort
                 useGradient: true, topColor: Color.white, bottomColor: ribGradBot,
                 bottomLip: 1.18f, shadowAlpha: 0.26f);
 
-            closeButton = MakeJellyButton(board, "Close", "btn_close_rose", "×", new Vector2(0.5f, 0.5f),
+            closeButton = MakeJellyButton(board, "Close", "btn_close_rose", "", new Vector2(0.5f, 0.5f),
                 new Vector2(boardSize.x * 0.5f - 14f, top - 16f), Vector2.one * 92f, 56, Color.white,
-                outlineText: true, pressedScale: 0.92f);
+                outlineText: false, pressedScale: 0.92f);
             if (closeButton.targetGraphic is Image cImg) cImg.preserveAspect = true;
             Text closeLbl = closeButton.GetComponentInChildren<Text>();
             if (closeLbl != null) closeLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
