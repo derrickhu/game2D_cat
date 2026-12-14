@@ -673,56 +673,59 @@ namespace DressSort
         {
             RectTransform root = UiKit.Stretch(parent, name);
             var dim = root.gameObject.AddComponent<Image>();
-            dim.color = ModalDim;
+            dim.color = new Color32(46, 28, 26, 158);
             dim.raycastTarget = true;
 
-            Image boardImg = MakeCreamCard(root, "Board", new Vector2(0.5f, 0.5f), Vector2.zero, boardSize, false);
-            boardImg.raycastTarget = true;
-            AddSoftShadow(boardImg, new Vector2(0f, -10f), new Color(0.24f, 0.11f, 0.15f, 0.48f));
-            RectTransform board = boardImg.rectTransform;
+            RectTransform board = UiKit.Rect(root, "Board", new Vector2(0.5f, 0.5f), Vector2.zero, boardSize);
+            var boardHit = board.gameObject.AddComponent<Image>();
+            boardHit.color = new Color(1f, 1f, 1f, 0f);
+            boardHit.raycastTarget = true;
 
-            // 内部淡暖奶油高光框，增强立体画框层次
-            Image innerWell = UiKit.Slice(board, "InnerTint", FallbackCard, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -14f), new Vector2(boardSize.x - 56f, boardSize.y - 84f),
-                new Color(1f, 0.96f, 0.91f, 0.45f));
-            innerWell.raycastTarget = false;
+            // 统一使用阳光蜜桃精品屋珍珠金边橡木画框（salon_frame），与签到/任务/排行/游戏圈 100% 同源！
+            Sprite salonSp = GetSprite("salon_frame", false);
+            Image frameImg;
+            if (salonSp != null)
+            {
+                frameImg = UiKit.Icon(board, "Frame", salonSp, new Vector2(0.5f, 0.5f), Vector2.zero,
+                    boardSize + new Vector2(68f, 76f));
+                frameImg.preserveAspect = false;
+                frameImg.raycastTarget = false;
+                AddSoftShadow(frameImg, new Vector2(0f, -12f), new Color(0.24f, 0.13f, 0.12f, 0.36f));
+            }
+            else
+            {
+                frameImg = MakeCreamCard(board, "Frame", new Vector2(0.5f, 0.5f), Vector2.zero, boardSize, false);
+                frameImg.raycastTarget = false;
+                AddSoftShadow(frameImg, new Vector2(0f, -10f), new Color(0.24f, 0.11f, 0.15f, 0.42f));
+            }
 
             float top = boardSize.y * 0.5f;
-            float ribbonW = Mathf.Min(boardSize.x * 0.72f, 560f);
-            float ribbonH = 104f;
-            // 丝带底层左右折耳装饰（暖金/玫瑰深调）
-            Image tailL = UiKit.Icon(board, "RibbonTailL", FallbackPill, new Vector2(0.5f, 0.5f),
-                new Vector2(-ribbonW * 0.48f, top - 16f), new Vector2(96f, 56f));
-            tailL.color = ribbonKey == Keys.BtnGold ? new Color32(0xD8, 0x86, 0x16, 0xFF)
-                : ribbonKey == Keys.BtnSky ? new Color32(0x28, 0x84, 0xD8, 0xFF)
-                : new Color32(0xC8, 0x2F, 0x62, 0xFF);
-            tailL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 10f);
-            tailL.raycastTarget = false;
-
-            Image tailR = UiKit.Icon(board, "RibbonTailR", FallbackPill, new Vector2(0.5f, 0.5f),
-                new Vector2(ribbonW * 0.48f, top - 16f), new Vector2(96f, 56f));
-            tailR.color = tailL.color;
-            tailR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -10f);
-            tailR.raycastTarget = false;
+            float ribbonW = Mathf.Min(boardSize.x * 0.72f, 540f);
+            float ribbonH = 114f;
+            string mappedRibbon = ribbonKey == Keys.BtnGold ? "soft_bar_mango"
+                : ribbonKey == Keys.BtnRose ? "soft_bar_rose"
+                : ribbonKey == Keys.BtnSky || ribbonKey == Keys.BtnMint ? "soft_bar_blue"
+                : (string.IsNullOrEmpty(ribbonKey) ? "soft_bar_mango" : ribbonKey);
 
             RectTransform ribRect = UiKit.Rect(board, "TitleRibbon", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 2f), new Vector2(ribbonW, ribbonH));
+                new Vector2(0f, top - 4f), new Vector2(ribbonW, ribbonH));
             headerRibbon = ribRect.gameObject.AddComponent<Image>();
             headerRibbon.raycastTarget = false;
-            ApplySprite(headerRibbon, string.IsNullOrEmpty(ribbonKey) ? Keys.BtnGold : ribbonKey,
-                new Vector2(ribbonW, ribbonH), null, preserveAspect: false);
+            ApplySprite(headerRibbon, mappedRibbon, new Vector2(ribbonW, ribbonH), null, preserveAspect: false);
             AddSoftShadow(headerRibbon, new Vector2(0f, -6f));
 
             titleLabel = MakeText(ribRect, "Title", title, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 6f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
+                new Vector2(0f, 1f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: CocoaOutline);
             AddSoftShadow(titleLabel, new Vector2(0f, -3f), CocoaShadow);
 
-            closeButton = MakeCloseButton(board, new Vector2(0.5f, 0.5f),
-                new Vector2(boardSize.x * 0.5f - 28f, top - 26f));
+            closeButton = MakeJellyButton(board, "Close", "lobby_pink", "×", new Vector2(0.5f, 0.5f),
+                new Vector2(boardSize.x * 0.5f - 18f, top - 20f), Vector2.one * 96f, 58, Color.white,
+                outlineText: true, pressedScale: 0.92f);
 
-            toastPlate = MakeCreamCard(root, "Toast", new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(720f, 88f), slotStyle: false);
+            toastPlate = UiKit.Icon(root, "Toast", GetSprite("soft_counter", true), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(720f, 92f));
+            toastPlate.preserveAspect = false;
             AddSoftShadow(toastPlate, new Vector2(0f, -6f));
             toastLabel = MakeText(toastPlate.transform, "Text", "", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(676f, 68f), T2, Cocoa,
@@ -732,7 +735,7 @@ namespace DressSort
             toastLabel.resizeTextMaxSize = T2;
             toastPlate.gameObject.SetActive(false);
 
-            FitBoardToSafeArea(board, boardSize, 76f);
+            FitBoardToSafeArea(board, boardSize + new Vector2(68f, 96f), 76f);
             return board;
         }
 

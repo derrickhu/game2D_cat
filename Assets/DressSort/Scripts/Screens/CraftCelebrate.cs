@@ -84,7 +84,7 @@ namespace DressSort
             shadeRect.offsetMin = Vector2.zero;
             shadeRect.offsetMax = Vector2.zero;
             shade.type = Image.Type.Sliced;
-            shade.color = new Color(.08f,.07f,.22f, 0f);
+            shade.color = new Color(0.20f, 0.11f, 0.10f, 0f);
             shade.raycastTarget = true;
             dim = shade;
 
@@ -187,7 +187,7 @@ namespace DressSort
             age += dt;
 
             float shade = Smooth(age / 0.22f);
-            dim.color = new Color(.08f,.07f,.22f, shade * .82f);
+            dim.color = new Color(0.20f, 0.11f, 0.10f, shade * 0.72f);
 
             float hoopK = OutBack(Mathf.Clamp01(age / 0.46f));
             hoop.localScale = Vector3.one * hoopK;

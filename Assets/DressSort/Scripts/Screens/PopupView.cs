@@ -89,13 +89,13 @@ namespace DressSort
             var mid = Vector2.one * .5f;
             var layer = UiKit.Stretch(transform, "Shell");
             var shade = layer.gameObject.AddComponent<Image>();
-            shade.color = new Color32(15, 17, 53, 197);
+            shade.color = new Color32(46, 28, 26, 158);
             shade.raycastTarget = true;
             board = UiKit.Rect(layer, "Board", mid, Vector2.zero, size);
             var frame = UiKit.Icon(board, "Frame", Ui3DKits.GetSprite("salon_frame"), mid,
                 new Vector2(0, -10), size + new Vector2(92, 144));
             frame.preserveAspect = false;
-            Ui3DKits.AddSoftShadow(frame, new Vector2(0, -14), new Color(0.07f,.04f,.26f,.42f));
+            Ui3DKits.AddSoftShadow(frame, new Vector2(0, -14), new Color(0.24f, 0.13f, 0.12f, 0.34f));
             var top = new Vector2(.5f, 1);
             var hero = UiKit.Icon(board, "Hero", Ui3DKits.GetSprite(art), top,
                 new Vector2(0, 121), Vector2.one * 250);
@@ -105,14 +105,15 @@ namespace DressSort
             headerRibbon.preserveAspect = false;
             headerTitle = Ui3DKits.MakeText(headerRibbon.transform, "Caption", title, mid,
                 new Vector2(0, 8), new Vector2(480, 86), 57, Color.white,
-                TextAnchor.MiddleCenter, withOutline:true, outlineColor:new Color32(52,36,95,245));
+                TextAnchor.MiddleCenter, withOutline:true, outlineColor:new Color32(78, 42, 34, 240));
             closeButton = Ui3DKits.MakeJellyButton(board, "Close", "lobby_pink", "×", Vector2.one,
                 new Vector2(-39, -33), Vector2.one * 105, 62, Color.white);
             toastPlate = UiKit.Icon(layer, "Toast", Ui3DKits.GetSprite("soft_counter"), mid,
                 Vector2.zero, new Vector2(740, 104));
             toastPlate.preserveAspect = false;
             toastLabel = Ui3DKits.MakeText(toastPlate.transform, "Text", "", mid,
-                new Vector2(0, 5), new Vector2(680, 80), 36, Color.white);
+                new Vector2(0, 2), new Vector2(680, 80), 36, Ink,
+                TextAnchor.MiddleCenter, withOutline: false);
             toastLabel.resizeTextForBestFit = true;
             toastLabel.resizeTextMinSize = 24;
             toastLabel.resizeTextMaxSize = 36;
@@ -121,7 +122,7 @@ namespace DressSort
             return board;
         }
 
-        protected static readonly Color Ink = new Color32(45, 46, 108, 255);
+        protected static readonly Color Ink = new Color32(78, 46, 43, 255);
 
         void PlayOpenPop()
         {

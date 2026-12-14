@@ -100,8 +100,8 @@ namespace DressSort
             Ui3DKits.ApplySprite(countPill, "soft_counter", new Vector2(168f, 64f), null, preserveAspect: false);
             countPill.raycastTarget = false;
             view.countLabel = Ui3DKits.MakeText(countPill.transform, "Count", "0 关", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(150f, 46f), Ui3DKits.T3, Ui3DKits.AmberWarn,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                new Vector2(0f, 2f), new Vector2(150f, 46f), Ui3DKits.T3, Ui3DKits.Cocoa,
+                TextAnchor.MiddleCenter, withOutline: false);
 
             // 「我」小印章
             Image meBadge = UiKit.Icon(r, "MeStamp", null, new Vector2(0f, .5f),
@@ -123,11 +123,11 @@ namespace DressSort
                 string key = "atelier_card";
                 Ui3DKits.ApplySprite(plate, key, plate.rectTransform.sizeDelta,
                     isMeRow ? minePlate : idlePlate, preserveAspect: false);
-                plate.color = pinned ? new Color32(199, 255, 227, 255)
-                    : isMeRow ? new Color32(255,210,232,255)
-                    : r.rank == 1 ? new Color32(255,232,145,255)
-                    : r.rank == 2 ? new Color32(216,236,255,255)
-                    : r.rank == 3 ? new Color32(255,222,190,255) : Color.white;
+                plate.color = pinned ? new Color32(216, 248, 234, 255)
+                    : isMeRow ? new Color32(255, 232, 236, 255)
+                    : r.rank == 1 ? new Color32(255, 240, 184, 255)
+                    : r.rank == 2 ? new Color32(226, 244, 248, 255)
+                    : r.rank == 3 ? new Color32(255, 232, 206, 255) : Color.white;
             }
 
             bool podium = r.rank >= 1 && r.rank <= 3;
@@ -141,7 +141,7 @@ namespace DressSort
                 numberPlate.color = r.rank == 1 ? GoldMedal
                     : r.rank == 2 ? SilverMedal
                     : r.rank == 3 ? BronzeMedal
-                    : new Color32(81,84,151,255);
+                    : new Color32(138, 96, 82, 255);
             }
             if (numberLabel != null)
             {

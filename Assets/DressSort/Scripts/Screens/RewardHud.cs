@@ -44,25 +44,30 @@ namespace DressSort
             }
             ribbonRoot = UiKit.Icon(content, "Ribbon", Ui3DKits.GetSprite("soft_ribbon"),
                 Center, Vector2.zero, new Vector2(834, 262)).rectTransform;
+            Text ribbonTitle = Ui3DKits.MakeText(ribbonRoot, "Caption", "整理完成", Center,
+                new Vector2(0f, 22f), new Vector2(560f, 92f), 58, Color.white,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+            Ui3DKits.AddSoftShadow(ribbonTitle, new Vector2(0f, -4f), Ui3DKits.CocoaShadow);
 
             plate = UiKit.Rect(content, "Plate", Center, Vector2.zero, new Vector2(960, 154));
-            nameLabel = Line("Name", 29, 62, Color.white);
-            hintLabel = Line("Hint", -42, 36, new Color32(227, 222, 255, 255));
+            nameLabel = Line("Name", 29, 60, Ui3DKits.Cocoa, Ui3DKits.CreamOutline);
+            hintLabel = Line("Hint", -42, 34, Ui3DKits.CocoaSoft, Ui3DKits.CreamOutline);
             takeButton = Action("TakeButton", "soft_bar_blue", "收下并试穿", out takeLabel);
             continueButton = Action("ContinueButton", "soft_bar_lime", "继续下一关", out continueLabel);
             ApplyChrome(false);
         }
 
-        Text Line(string key, float y, int size, Color color)
+        Text Line(string key, float y, int size, Color color, Color outlineColor)
         {
             var label = Ui3DKits.MakeText(plate, key, "", Center, Vector2.up * y,
-                new Vector2(940, size * 1.42f), size, color);
+                new Vector2(940, size * 1.42f), size, color,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: outlineColor);
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 26;
             label.resizeTextMaxSize = size;
-            Ui3DKits.AddSoftShadow(label, Vector2.down * 5, new Color32(22, 14, 43, 220));
+            Ui3DKits.AddSoftShadow(label, Vector2.down * 3, new Color32(78, 46, 43, 88));
             return label;
         }
 
@@ -70,9 +75,9 @@ namespace DressSort
         {
             var button = Ui3DKits.MakeJellyButton(content, name, key, caption, Center,
                 Vector2.zero, new Vector2(616, 151), 54, Color.white,
-                outlineText: false, pressedScale: .91f);
+                outlineText: true, pressedScale: .91f);
             text = button.GetComponentInChildren<Text>();
-            Ui3DKits.AddSoftShadow(text, Vector2.down * 5, new Color32(24, 30, 62, 140));
+            Ui3DKits.AddSoftShadow(text, Vector2.down * 4, Ui3DKits.CocoaShadow);
             return button;
         }
 
@@ -95,7 +100,7 @@ namespace DressSort
 
         public void SetBackdrop(bool overGame, float amount = 1f)
         {
-            backdrop.color = overGame ? new Color(.50f, .54f, .77f, .84f * amount) : Color.white;
+            backdrop.color = overGame ? new Color(1.00f, 0.94f, 0.87f, 0.95f * amount) : Color.white;
         }
 
         public void ApplyChrome(bool withDouble)

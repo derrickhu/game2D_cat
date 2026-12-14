@@ -24,9 +24,10 @@ namespace DressSort
             // 居中立体暖奶油徽章 + 3D 金色闪电图标
             Image halo = Ui3DKits.MakeCreamCard(b, "EnergyWell", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 108f), new Vector2(216f, 216f), slotStyle: true);
+            Ui3DKits.ApplySprite(halo, "lobby_slot", halo.rectTransform.sizeDelta);
             Ui3DKits.AddSoftShadow(halo, new Vector2(0f, -5f));
 
-            Sprite boltSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy,
+            Sprite boltSp = Ui3DKits.GetSpriteOr("lobby_energy",
                 app != null && app.Database != null ? app.Database.iconHomeEnergy : null, out _);
             Image bolt = UiKit.Icon(halo.transform, "EnergyIcon", boltSp, new Vector2(0.5f, 0.5f),
                 new Vector2(-12f, 4f), new Vector2(142f, 142f));
@@ -36,7 +37,7 @@ namespace DressSort
 
             Image plusPill = UiKit.Icon(halo.transform, "PlusBadge", null, new Vector2(1f, 0f),
                 new Vector2(-24f, 34f), new Vector2(96f, 52f));
-            Ui3DKits.ApplySprite(plusPill, Ui3DKits.Keys.BtnRose, new Vector2(96f, 52f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(plusPill, "soft_bar_rose", new Vector2(96f, 52f), null, preserveAspect: false);
             Ui3DKits.MakeText(plusPill.transform, "Text", "+" + WardrobeService.EnergyAdReward,
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(88f, 44f),
                 Ui3DKits.T2, Color.white, TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
@@ -46,9 +47,9 @@ namespace DressSort
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -68f), new Vector2(700f, 64f),
                 Ui3DKits.T2, Ui3DKits.Cocoa);
 
-            watchButton = Ui3DKits.MakeJellyButton(b, "WatchBtn", Ui3DKits.Keys.BtnEmerald, "看视频领体力",
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -214f), new Vector2(520f, 110f),
-                Ui3DKits.T1, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 54f,
+            watchButton = Ui3DKits.MakeJellyButton(b, "WatchBtn", "soft_bar_lime", "看视频领体力",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -214f), new Vector2(520f, 114f),
+                Ui3DKits.T1, Color.white, leadingIconKey: "soft_play_icon", iconSize: 48f,
                 outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(watchButton.targetGraphic, new Vector2(0f, -6f));
             watchButton.gameObject.AddComponent<Ui3DBreathe>();

@@ -33,7 +33,7 @@ namespace DressSort
             Ui3DKits.MakeHudPill(b, "ProgressPill", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, top - 130f), new Vector2(406f, 72f),
                 "soft_star_icon", "已通关 0 关", Ui3DKits.T2,
-                out progressLabel, out _, Ui3DKits.CreamLight, "soft_counter");
+                out progressLabel, out _, Ink, "soft_counter");
 
             // 中间滚动列表视口
             var vpGo = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
@@ -127,8 +127,8 @@ namespace DressSort
             Image plate = Ui3DKits.MakeCreamCard(content, "Row" + index, new Vector2(0.5f, 1f),
                 new Vector2(0f, y), new Vector2(RowW, RowH), slotStyle: !claimed);
             Ui3DKits.ApplySprite(plate, "atelier_card", new Vector2(RowW, RowH));
-            plate.color = ready ? new Color32(255,246,204,255)
-                : claimed ? new Color32(198,212,238,255) : Color.white;
+            plate.color = ready ? new Color32(255, 246, 204, 255)
+                : claimed ? new Color32(234, 244, 236, 255) : Color.white;
             Ui3DKits.AddSoftShadow(plate, new Vector2(0f, -4f));
             plate.raycastTarget = true;
             RectTransform row = plate.rectTransform;

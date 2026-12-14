@@ -22,12 +22,12 @@ namespace DressSort
         const float CarFloor = 300f;
         const int QueueShown = 3;
 
-        static readonly Color LaneIdle = new Color32(159, 174, 245, 162);
-        static readonly Color LaneSelected = new Color32(255, 213, 111, 255);
-        static readonly Color LaneReady = new Color32(84, 231, 183, 255);
-        static readonly Color LaneLocked = new Color32(66, 70, 131, 200);
-        static readonly Color LaneAd = new Color32(95, 117, 217, 240);
-        static readonly Color NodeIdle = new Color32(195, 203, 255, 255);
+        static readonly Color LaneIdle = new Color32(255, 250, 242, 215);
+        static readonly Color LaneSelected = new Color32(255, 226, 132, 255);
+        static readonly Color LaneReady = new Color32(142, 238, 198, 255);
+        static readonly Color LaneLocked = new Color32(174, 152, 138, 215);
+        static readonly Color LaneAd = new Color32(116, 218, 212, 240);
+        static readonly Color NodeIdle = new Color32(255, 246, 232, 255);
         RectTransform well;
         Text loadLabel;
 
@@ -145,12 +145,12 @@ namespace DressSort
         void BuildBackdrop()
         {
             UiKit.Backdrop(transform, Ui3DKits.GetSprite("berry_bg"));
-            var mask = UiKit.Backdrop(transform, UiKit.Rounded);
-            mask.type = Image.Type.Sliced;
-            mask.pixelsPerUnitMultiplier = .29f;
-            mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            well = mask.rectTransform;
-            UiKit.Backdrop(well, Ui3DKits.GetSprite("berry_well"));
+            var wellImg = UiKit.Backdrop(transform, Ui3DKits.GetSprite("atelier_niche"));
+            wellImg.type = Image.Type.Sliced;
+            wellImg.preserveAspect = false;
+            wellImg.pixelsPerUnitMultiplier = 0.72f;
+            wellImg.color = Color.white;
+            well = wellImg.rectTransform;
         }
 
         void BuildMachine()
@@ -165,7 +165,8 @@ namespace DressSort
             washer = UiKit.Icon(machine, "Van", Ui3DKits.GetSprite("lobby_event"), Vector2.one * .5f,
                 new Vector2(-316, 0), new Vector2(186, 150));
             loadLabel = Ui3DKits.MakeText(machine, "Load", "", Vector2.one * .5f, new Vector2(329, 0),
-                new Vector2(244, 90), 40, Color.white, TextAnchor.MiddleCenter, withOutline:true);
+                new Vector2(244, 90), 40, Ui3DKits.Cocoa, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
         }
 
         public Vector2 QueueSlot(int i) => new Vector2((i - 1) * 111, 70);
@@ -394,9 +395,9 @@ namespace DressSort
                 new Vector2(0f, TrackY), new Vector2(TrackW, 22f));
             line.type = Image.Type.Sliced;
             line.preserveAspect = false;
-            line.color = new Color32(65, 64, 151, 255);
+            line.color = new Color32(186, 138, 92, 255);
             var lineRim = line.gameObject.AddComponent<Outline>();
-            lineRim.effectColor = new Color(0.20f, 0.19f, 0.45f, 0.6f);
+            lineRim.effectColor = new Color(0.45f, 0.28f, 0.18f, 0.55f);
             lineRim.effectDistance = new Vector2(2f, -2f);
             track = line.rectTransform;
 
@@ -405,7 +406,7 @@ namespace DressSort
             trackFill.preserveAspect = false;
             trackFill.rectTransform.pivot = new Vector2(0f, 0.5f);
             trackFill.rectTransform.anchoredPosition = new Vector2(4f, 0f);
-            trackFill.color = new Color(0.55f, 0.85f, 0.95f, 1f);
+            trackFill.color = new Color32(64, 204, 194, 255);
 
             for (int i = 0; i < nodes.Length; i++)
             {
@@ -414,7 +415,7 @@ namespace DressSort
                 node.preserveAspect = false;
                 node.color = NodeIdle;
                 var rim = node.gameObject.AddComponent<Outline>();
-                rim.effectColor = new Color(0.20f, 0.19f, 0.45f, 0.7f);
+                rim.effectColor = new Color(0.54f, 0.36f, 0.24f, 0.55f);
                 rim.effectDistance = new Vector2(2f, -2f);
                 nodes[i] = node;
                 Sprite car = carSprites[i];
@@ -492,10 +493,16 @@ namespace DressSort
                 new Vector2(0,1), new Vector2(127,-70), new Vector2(206,96), 38, Color.white);
             restartButton = Ui3DKits.MakeJellyButton(topBar, "Restart", "soft_bar_slate", "重开",
                 Vector2.one, new Vector2(-127,-70), new Vector2(206,96), 38, Color.white);
-            Ui3DKits.MakeText(topBar, "Title", "衣橱专车", new Vector2(.5f,1), new Vector2(0,-42),
-                new Vector2(450,82), 56, Color.white, TextAnchor.MiddleCenter, withOutline:true);
-            playsLabel = Ui3DKits.MakeText(topBar, "Today", "", new Vector2(.5f,1), new Vector2(0,-109),
-                new Vector2(430,54), 32, Color.white, TextAnchor.MiddleCenter, withOutline:true);
+            Image plaque = UiKit.Icon(topBar, "TitlePlaque", Ui3DKits.GetSprite("sunlit_level_plaque"),
+                new Vector2(.5f, 1f), new Vector2(0f, -68f), new Vector2(408f, 114f));
+            plaque.preserveAspect = false;
+            plaque.raycastTarget = false;
+            Ui3DKits.AddSoftShadow(plaque, new Vector2(0f, -5f), new Color(0.38f, 0.22f, 0.18f, 0.22f));
+            Ui3DKits.MakeText(plaque.transform, "Title", "衣橱专车", new Vector2(.5f, .5f), new Vector2(0, 14),
+                new Vector2(360, 62), 46, Ui3DKits.Cocoa, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+            playsLabel = Ui3DKits.MakeText(plaque.transform, "Today", "", new Vector2(.5f, .5f), new Vector2(0, -28),
+                new Vector2(340, 38), 26, Ui3DKits.CocoaSoft, TextAnchor.MiddleCenter, withOutline: false);
         }
 
         public void SetPlays(int used, int total)
@@ -613,7 +620,7 @@ namespace DressSort
             RectTransform rect = toastPlate.rectTransform;
             float t = 0f;
             toastPlate.color = Color.white;
-            toastLabel.color = Color.white;
+            toastLabel.color = Ui3DKits.Cocoa;
             while (t < 0.2f)
             {
                 t += Time.deltaTime;

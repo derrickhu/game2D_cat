@@ -32,7 +32,7 @@ namespace DressSort
         };
 
         static readonly string[] TabNames = { "裙子", "发型", "翅膀" };
-        static readonly Color Cocoa = new Color32(0x32, 0x20, 0x68, 0xFF);
+        static readonly Color Cocoa = new Color32(0x4E, 0x2E, 0x2B, 0xFF);
 
         public Image backdrop;
         public RectTransform topBar;
@@ -125,10 +125,10 @@ namespace DressSort
             drawerInner = UiKit.Rect(panel.transform, "DrawerInner", new Vector2(0.5f, 0f),
                 new Vector2(0f, currentBottomPad + 18f + BasePanelH * 0.5f), new Vector2(1040f, BasePanelH));
 
-            // 顶部小装饰拉手条
+            // 顶部小装饰拉手条（暖橡木焦糖色）
             Image handle = UiKit.Slice(drawerInner, "Handle", Ui3DKits.FallbackPill,
                 new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(118f, 10f),
-                new Color32(0xBD, 0xB5, 0xFE, 0xFF));
+                new Color32(0xD8, 0xAD, 0x7A, 0xFF));
             handle.raycastTarget = false;
 
             // 1. 三枚3D 分类分段胶囊（裙子 / 发型 / 翅膀）
@@ -139,9 +139,9 @@ namespace DressSort
             for (int i = 0; i < 3; i++)
             {
                 float x = (i - 1) * 320f;
-                Button tabBtn = Ui3DKits.MakeJellyButton(drawerInner, "Tab_" + i, "lobby_ink",
+                Button tabBtn = Ui3DKits.MakeJellyButton(drawerInner, "Tab_" + i, "atelier_tab_track",
                     TabNames[i], new Vector2(0.5f, 0.5f), new Vector2(x, tabY),
-                    new Vector2(298f, 88f), 36, Color.white, outlineText: true, pressedScale: 0.94f);
+                    new Vector2(298f, 88f), 36, Cocoa, outlineText: false, pressedScale: 0.94f);
                 Ui3DKits.AddSoftShadow(tabBtn.targetGraphic, new Vector2(0f, -4f));
                 tabButtons[i] = tabBtn;
                 tabPills[i] = tabBtn.targetGraphic as Image;
@@ -213,7 +213,7 @@ namespace DressSort
 
             Image starPill = Ui3DKits.MakeHudPill(topBar, "StarChip", new Vector2(0f, 1f),
                 new Vector2(312f, -58f), new Vector2(218f, 74f), "lobby_star",
-                "0", Ui3DKits.T2, out starLabel, out _, Ui3DKits.CreamLight, "lobby_ink");
+                "0", Ui3DKits.T2, out starLabel, out _, Cocoa, "soft_counter");
             Ui3DKits.AddSoftShadow(starPill, new Vector2(0f, -5f));
 
             EnsureTopExtras(db);
@@ -415,8 +415,8 @@ namespace DressSort
                 new Vector2(0f, 12f), new Vector2(760f, 260f));
             Image card = Ui3DKits.MakeCreamCard(emptyHintRoot, "Box", new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(740f, 248f), slotStyle: false);
-            Ui3DKits.ApplySprite(card, "lobby_slot", card.rectTransform.sizeDelta);
-            card.color = new Color32(0xE8, 0xE2, 0xFF, 0xEC);
+            Ui3DKits.ApplySprite(card, "atelier_card", card.rectTransform.sizeDelta);
+            card.color = new Color32(0xFF, 0xF9, 0xF0, 0xF5);
             card.raycastTarget = false;
 
             Sprite giftSp = Ui3DKits.GetSprite("berry_gift", false);
@@ -491,9 +491,9 @@ namespace DressSort
             }
         }
 
-        static readonly Color LockedBeadFill = new Color32(0xA6, 0xA2, 0xB2, 0xFF);
-        static readonly Color LockedBeadRim = new Color32(0xD2, 0xCF, 0xDC, 0xFF);
-        static readonly Color LockedBeadLabel = new Color32(0x8A, 0x84, 0x9C, 0xFF);
+        static readonly Color LockedBeadFill = new Color32(0xB8, 0xAC, 0xA4, 0xFF);
+        static readonly Color LockedBeadRim = new Color32(0xDF, 0xD4, 0xCA, 0xFF);
+        static readonly Color LockedBeadLabel = new Color32(0x9A, 0x86, 0x7C, 0xFF);
 
         public void PaintHairBead(int beadIndex, bool unlocked, bool isSelected)
         {
@@ -687,12 +687,12 @@ namespace DressSort
                 bool on = TabOrder[i] == slot;
                 if (tabPills[i] != null)
                 {
-                    Ui3DKits.ApplySprite(tabPills[i], on ? "lobby_pink" : "lobby_ink",
+                    Ui3DKits.ApplySprite(tabPills[i], on ? "lobby_pink" : "atelier_tab_track",
                         new Vector2(298f, 88f), null, preserveAspect: false);
                 }
                 if (tabLabels[i] != null)
                 {
-                    tabLabels[i].color = Color.white;
+                    tabLabels[i].color = on ? Color.white : Cocoa;
                     Outline ol = tabLabels[i].GetComponent<Outline>();
                     if (on)
                     {
@@ -710,7 +710,7 @@ namespace DressSort
         }
 
         /// <summary>Phase 1 零白闪多源卡片绘制（自动兼容 Starter 与 Wave-2 ArtCdn 棚拍图）。</summary>
-        static readonly Color PreviewTint = new Color32(226, 218, 237, 228);
+        static readonly Color PreviewTint = new Color32(236, 226, 218, 228);
 
         public void PaintCardItem(int index, ItemDef item, bool unlocked, bool activeMark, bool empty)
         {

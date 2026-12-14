@@ -33,9 +33,9 @@ namespace DressSort
 
         public static readonly string[] TabNames = { "裙子", "发型", "翅膀" };
 
-        public static readonly Color CocoaInk = new Color32(0x28, 0x26, 0x59, 0xFF);
-        public static readonly Color PlumMuted = new Color32(0x49, 0x46, 0x82, 0xFF);
-        public static readonly Color PlumDim = new Color32(0xB4, 0xA2, 0xBA, 0xFF);
+        public static readonly Color CocoaInk = new Color32(0x4E, 0x2E, 0x2B, 0xFF);
+        public static readonly Color PlumMuted = new Color32(0x7A, 0x52, 0x4A, 0xFF);
+        public static readonly Color PlumDim = new Color32(0xB4, 0x9B, 0x90, 0xFF);
         public static readonly Color MintOk = new Color32(0x18, 0x86, 0x52, 0xFF);
         public static readonly Color CoralShort = new Color32(0xD6, 0x3E, 0x55, 0xFF);
 
@@ -99,14 +99,14 @@ namespace DressSort
                 32, Color.white, outlineText: true, pressedScale: 0.93f);
             Ui3DKits.AddSoftShadow(backButton.targetGraphic, new Vector2(0f, -4f));
 
-            Image titlePlaque = Art(transform, "Title", "soft_bar_blue", new Vector2(0.5f, 1f),
-                new Vector2(0f, TopBarY), new Vector2(450f, 110f));
-            Ui3DKits.AddSoftShadow(titlePlaque, new Vector2(0f, -5f), new Color(0.38f, 0.22f, 0.28f, 0.26f));
+            Image titlePlaque = Art(transform, "Title", "sunlit_level_plaque", new Vector2(0.5f, 1f),
+                new Vector2(0f, TopBarY), new Vector2(466f, 112f));
+            Ui3DKits.AddSoftShadow(titlePlaque, new Vector2(0f, -5f), new Color(0.38f, 0.22f, 0.18f, 0.24f));
             Art(titlePlaque.transform, "Machine", "lobby_workshop", Center,
-                new Vector2(-144f, 6f), new Vector2(118f, 118f), preserveAspect: true);
+                new Vector2(-146f, 4f), new Vector2(106f, 106f), preserveAspect: true);
             Ui3DKits.MakeText(titlePlaque.transform, "Title", "图纸工坊", Center,
-                new Vector2(34f, 4f), new Vector2(260f, 72f), 48, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: new Color32(0x6D, 0x38, 0x22, 0xF5));
+                new Vector2(36f, 2f), new Vector2(260f, 72f), 46, CocoaInk,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
 
             // 2. 主体一体化香槟奶油陈列柜（上下自适应伸缩，左右保留 34px 透出两侧法式布卷木架）
             var cabGo = new GameObject("AtelierCabinet", typeof(RectTransform), typeof(Image));
@@ -181,12 +181,8 @@ namespace DressSort
             wellRt.offsetMin = new Vector2(-WellW * 0.5f, WellBottomInset);
             wellRt.offsetMax = new Vector2(WellW * 0.5f, -WellTopInset);
             var wellImg = wellGo.GetComponent<Image>();
-            wellImg.sprite = UiKit.Rounded;
-            wellImg.type = Image.Type.Sliced;
-            wellImg.pixelsPerUnitMultiplier = .5f;
+            Ui3DKits.ApplySprite(wellImg, "atelier_niche", new Vector2(WellW, 920f));
             wellImg.raycastTarget = false;
-            wellGo.AddComponent<Mask>().showMaskGraphic = false;
-            UiKit.Backdrop(wellRt, Ui3DKits.GetSprite("berry_well")).raycastTarget = false;
 
             var vpGo = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
                 typeof(ScrollRect));
@@ -217,8 +213,8 @@ namespace DressSort
                 new Vector2(0f, 124f), new Vector2(716f, 476f), preserveAspect: true);
             Ui3DKits.AddSoftShadow(kitten, new Vector2(0f, -6f), new Color(0.32f, 0.18f, 0.26f, 0.18f));
             emptyLabel = Ui3DKits.MakeText(emptyState, "Empty", "", Center,
-                new Vector2(0f, -156f), new Vector2(780f, 118f), 37, Color.white,
-                TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, -156f), new Vector2(780f, 118f), 37, CocoaInk,
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
             playButton = Ui3DKits.MakeJellyButton(emptyState, "Play", "soft_bar_lime", "继续闯关",
                 Center, new Vector2(0f, -286f), new Vector2(512f, 130f), 44, Color.white,
                 outlineText: true, pressedScale: 0.93f);
@@ -227,8 +223,8 @@ namespace DressSort
             // 2d. 底部一体紧凑 1×8 交互式材料百宝带（仅占 176px 高度，点击任意材料可看名称与来源提示！）
             BuildStock(db);
 
-            // 3. 悬浮暖色提示胶囊（居中浮于材料带正上方）
-            toastPlate = Art(cabinet, "ToastPlate", "lobby_ink", new Vector2(0.5f, 0f),
+            // 3. 悬浮高对比暖梅子提示胶囊（居中浮于材料带正上方）
+            toastPlate = Art(cabinet, "ToastPlate", "sunlit_wing_pill", new Vector2(0.5f, 0f),
                 new Vector2(0f, WellBottomInset + 36f), new Vector2(740f, 74f));
             Ui3DKits.AddSoftShadow(toastPlate, new Vector2(0f, -5f));
             toastLabel = Ui3DKits.MakeText(toastPlate.transform, "Toast", "", Center,

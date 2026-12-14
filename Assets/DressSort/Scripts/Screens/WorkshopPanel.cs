@@ -210,7 +210,7 @@ namespace DressSort
                     Text hdr = Ui3DKits.MakeText(hud.content, "UpcomingHeader",
                         "即将解锁 · 更多" + WorkshopHud.TabNames[tab] + "图纸",
                         new Vector2(0.5f, 1f), new Vector2(0f, cursorY - headerH * 0.5f),
-                        new Vector2(880f, headerH), 26, new Color32(0xF0, 0xEC, 0xFF, 0xFF),
+                        new Vector2(880f, headerH), 28, WorkshopHud.CocoaInk,
                         TextAnchor.MiddleLeft, withOutline: false);
                     cards.Add(hdr.rectTransform);
                     cursorY -= headerH + 10f;
@@ -299,7 +299,7 @@ namespace DressSort
             // 精致香槟细分割线
             Image divider = UiKit.Icon(card, "Divider", UiKit.SoftRect, new Vector2(0.5f, 0.5f),
                 new Vector2(infoLeft + 244f, 88f), new Vector2(488f, 3f));
-            divider.color = new Color32(0xEC, 0xDC, 0xEA, 0xFF);
+            divider.color = new Color32(0xEA, 0xD8, 0xC4, 0xFF);
             divider.raycastTarget = false;
 
             Ui3DKits.MakeText(card, "MatCaption", "所需材料", new Vector2(0.5f, 0.5f),

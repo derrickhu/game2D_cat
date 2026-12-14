@@ -71,8 +71,11 @@ namespace DressSort
                     new Vector2(780, 146), font, Color.white, withOutline:true, outlineColor:outline);
                 text.GetComponent<Outline>().effectDistance = new Vector2(3, -4);
             }
-            Label("Title", "新玩法解锁", 399, 70, new Color32(123, 61, 23, 255));
-            Label("Name", title, 204, 54, new Color32(25, 22, 88, 255));
+            Label("Title", "新玩法解锁", 408, 62, new Color32(128, 68, 22, 255));
+            Text nameLbl = Ui3DKits.MakeText(card.transform, "Name", title, mid, Vector2.up * 238,
+                new Vector2(720, 90), 50, Ui3DKits.Cocoa, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+            nameLbl.GetComponent<Outline>().effectDistance = new Vector2(3, -3);
             var inset = UiKit.Rect(card.transform, "Demo", mid, Vector2.up * 49, new Vector2(696, 212));
             RectTransform Icon(string id, Sprite sprite, float x, float size) =>
                 UiKit.Icon(inset.transform, id, sprite, mid, new Vector2(x, 14), Vector2.one * size).rectTransform;
@@ -100,8 +103,10 @@ namespace DressSort
             }
             if (lesson == Lesson.Cover)
                 Ui3DKits.MakeText(left, "Count", "1", mid, Vector2.zero, Vector2.one * 120, 76, Color.white, withOutline:true);
-            Label("Tip", tip, -152, 43, new Color32(48, 45, 128, 255));
-            Label("Accept", "知道了", -336, 64, new Color32(43, 100, 10, 255));
+            Text tipLbl = Ui3DKits.MakeText(card.transform, "Tip", tip, mid, Vector2.up * -152,
+                new Vector2(740, 146), 40, Ui3DKits.Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+            tipLbl.lineSpacing = 1.18f;
+            Label("Accept", "知道了", -336, 58, new Color32(43, 100, 10, 255));
             UiKit.HitArea(card.transform, "GotIt", mid, Vector2.down * 347, new Vector2(604, 164), () =>
                 {
                     Sfx.Play(SfxId.Tap);
@@ -122,7 +127,7 @@ namespace DressSort
             Vector2 origin = left.anchoredPosition;
             for (float t = 0; ; t += Time.deltaTime)
             {
-                dim.color = new Color(.04f, .03f, .14f, Mathf.SmoothStep(0, .73f, t / .18f));
+                dim.color = new Color(0.18f, 0.10f, 0.09f, Mathf.SmoothStep(0, 0.65f, t / .18f));
                 card.localScale = Vector3.one * (scale * Ease.OutBack(Mathf.Clamp01(t / .28f), 1.2f));
                 float k = t % 2.1f;
                 float Pulse(float delay) => Mathf.Sin(Mathf.PI * Mathf.Clamp01((k - delay) / .42f));

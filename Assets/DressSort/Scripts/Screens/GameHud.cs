@@ -654,27 +654,27 @@ namespace DressSort
         {
             pauseLayer = UiKit.Stretch(transform, "Pause");
             var dim = pauseLayer.gameObject.AddComponent<Image>();
-            dim.color = new Color32(14, 17, 45, 177);
+            dim.color = new Color32(46, 28, 26, 158);
             dim.raycastTarget = true;
 
-            // 睡猫和面板是一整张透明图。标题与操作仍为独立文本和触控区。
+            // 睡猫和橡木奶油框是一整张透明图。标题与操作仍为独立文本和触控区。
             Image board = UiKit.Icon(pauseLayer, "Board", Ui3DKits.GetSprite("lobby_break"),
                 new Vector2(.5f, .5f), new Vector2(0, 42), new Vector2(790, 982));
             board.raycastTarget = true;
             var title = Ui3DKits.MakeText(board.transform, "Title", "暂停一下", new Vector2(.5f, .5f),
-                new Vector2(0, 163), new Vector2(500, 90), 60, Color.white,
-                withOutline: true, outlineColor: new Color32(61, 56, 149, 255));
-            title.GetComponent<Outline>().effectDistance = new Vector2(4, -4);
+                new Vector2(0, 163), new Vector2(500, 90), 58, Cocoa,
+                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+            title.GetComponent<Outline>().effectDistance = new Vector2(3, -3);
 
             resumeButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_继续", "lobby_lime", "继续",
-                new Vector2(.5f, .5f), new Vector2(0, 14), new Vector2(544, 150),
-                56, Color.white, outlineText: true, pressedScale: .94f);
+                new Vector2(.5f, .5f), new Vector2(0, 14), new Vector2(524, 142),
+                52, Color.white, outlineText: true, pressedScale: .94f);
             restartButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_重新开始", "lobby_blue", "重新开始",
-                new Vector2(.5f, .5f), new Vector2(0, -151), new Vector2(478, 127),
-                44, Color.white, outlineText: true, pressedScale: .94f);
-            mapButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_返回首页", "lobby_ink", "返回首页",
-                new Vector2(.5f, .5f), new Vector2(0, -298), new Vector2(478, 127),
-                42, Cocoa, outlineText: false, pressedScale: .94f);
+                new Vector2(.5f, .5f), new Vector2(0, -144), new Vector2(468, 122),
+                42, Color.white, outlineText: true, pressedScale: .94f);
+            mapButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_返回首页", "soft_bar_slate", "返回首页",
+                new Vector2(.5f, .5f), new Vector2(0, -284), new Vector2(468, 122),
+                42, Color.white, outlineText: true, pressedScale: .94f);
 
             pauseLayer.gameObject.SetActive(false);
             EnsureFail(db);
@@ -686,20 +686,20 @@ namespace DressSort
 
             failLayer = UiKit.Stretch(transform, "Fail");
             var dim = failLayer.gameObject.AddComponent<Image>();
-            dim.color = new Color32(14, 17, 45, 177);
+            dim.color = new Color32(46, 28, 26, 158);
             dim.raycastTarget = true;
 
             Image board = Ui3DKits.MakeCreamCard(failLayer, "Board", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 16f), new Vector2(740f, 840f), slotStyle: false,
+                new Vector2(0f, 16f), new Vector2(780f, 870f), slotStyle: false,
                 legacyFallback: db != null ? db.gamePauseBoard : null);
-            Ui3DKits.ApplySprite(board, "stage_key", board.rectTransform.sizeDelta);
+            Ui3DKits.ApplySprite(board, "salon_frame", board.rectTransform.sizeDelta, null, preserveAspect: false);
             board.raycastTarget = true;
 
             Image ribbon = UiKit.Icon(board.transform, "HeaderRibbon", null, new Vector2(0.5f, 1f),
-                new Vector2(0f, -12f), new Vector2(500f, 104f));
-            Ui3DKits.ApplySprite(ribbon, "soft_bar_rose", new Vector2(500f, 104f), null, preserveAspect: false);
+                new Vector2(0f, -12f), new Vector2(500f, 112f));
+            Ui3DKits.ApplySprite(ribbon, "soft_bar_rose", new Vector2(500f, 112f), null, preserveAspect: false);
             failTitle = Ui3DKits.MakeText(ribbon.transform, "Title", "步数用完了", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 6f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
+                new Vector2(0f, 2f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
                 TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
 
             failBody = Ui3DKits.MakeText(board.transform, "Body", "看视频，再加 5 步", new Vector2(0.5f, 0.5f),

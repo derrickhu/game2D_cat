@@ -483,13 +483,10 @@ namespace DressSort
             stageModal = b.parent.gameObject;
             stageModal.transform.SetAsLastSibling();
 
-            // 累计星级副标题胶囊
-            Image subPill = UiKit.Slice(b, "SubPill", Ui3DKits.FallbackPill, new Vector2(0.5f, 1f),
-                new Vector2(0f, -112f), new Vector2(740f, 54f), new Color32(0xF8, 0xE6, 0xD8, 0xFF));
-            subPill.raycastTarget = false;
-            stageSubLabel = Ui3DKits.MakeText(subPill.transform, "Sub",
+            // 累计星级副标题（直接裸排于奶油纸面，零程序椭圆框）
+            stageSubLabel = Ui3DKits.MakeText(b, "Sub",
                 "当前累计 ★ " + app.Wardrobe.Stars + " · 闯关集星免费解锁新舞台",
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(710f, 44f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(740f, 46f),
                 Ui3DKits.T4, Ui3DKits.Cocoa, TextAnchor.MiddleCenter, withOutline: false);
             stageSubLabel.resizeTextForBestFit = true;
             stageSubLabel.resizeTextMinSize = Ui3DKits.MinFontSize;

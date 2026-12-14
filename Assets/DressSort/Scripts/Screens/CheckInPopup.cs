@@ -173,7 +173,7 @@ namespace DressSort
                 {
                     string key = wide ? "atelier_card" : (isToday ? "soft_mango" : "lobby_tile");
                     Ui3DKits.ApplySprite(cards[i], key, cards[i].rectTransform.sizeDelta, null, preserveAspect: false);
-                    cards[i].color = claimed ? new Color32(184,196,222,255) : wide ? new Color32(255,230,250,255) : Color.white;
+                    cards[i].color = claimed ? new Color32(232, 224, 214, 255) : wide ? new Color32(255, 245, 216, 255) : Color.white;
                 }
                 if (dayHeaders[i] != null)
                 {
