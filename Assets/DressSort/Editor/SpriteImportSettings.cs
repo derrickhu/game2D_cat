@@ -142,9 +142,27 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(84f, 48f, 84f, 48f);
                 return;
             }
-            if (file == "soft_bar_lime" || file == "lobby_lime" || file == "soft_bar_rose" || file == "lobby_pink")
+            if (file == "hud_currency_tray")
             {
-                importer.spriteBorder = new Vector4(88f, 52f, 88f, 48f);
+                // 448x128 brushed champagne-gold & espresso-cocoa horizontal 3-slice currency tray
+                importer.spriteBorder = new Vector4(76f, 0f, 76f, 0f);
+                return;
+            }
+            if (file == "soft_bar_lime" || file == "lobby_lime"
+                || file == "soft_bar_rose" || file == "lobby_pink"
+                || file == "soft_bar_blue" || file == "lobby_blue"
+                || file == "soft_bar_mango" || file == "soft_bar_slate")
+            {
+                // 448x148 boutique glazed gem buttons with brushed champagne-gold rim (seamless horizontal 3-slice)
+                importer.spriteBorder = new Vector4(86f, 0f, 86f, 0f);
+                return;
+            }
+            if (file == "hero_btn_emerald" || file == "hero_btn_rose"
+                || file == "btn_plus_emerald" || file == "btn_close_rose"
+                || file == "modal_ribbon_rose" || file == "modal_ribbon_aqua" || file == "modal_ribbon_gold")
+            {
+                // Bespoke Tier-1 sculpted art pieces — render simple without 9-slice distortion
+                importer.spriteBorder = Vector4.zero;
                 return;
             }
             if (file == "lobby_ink")

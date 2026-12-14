@@ -107,34 +107,36 @@ namespace DressSort
 
         void BuildTopBar(GameDatabase db)
         {
-            // Scheme A 阳光极简顶栏：仅留「体力奶油胶囊 + 翡翠加号」与「星星奶油胶囊」，右侧留空 >38% 完美避让微信右上胶囊
+            // 商业精品香槟金框 × 暖可可丝绒内凹货币栏（在阳光窗景前具备 10:1 高级对比度，右侧留空 >38% 完美避让微信胶囊）
             profileButton = null;
 
             Sprite legacyEnergyIcon = db != null ? db.iconHomeEnergy : null;
             Sprite legacyPill = db != null ? db.btnGameSteps : null;
             energyPlate = Ui3DKits.MakeHudPill(transform, "EnergyPill", new Vector2(0f, 1f),
-                new Vector2(188f, TopRowY), new Vector2(276f, 84f),
+                new Vector2(188f, TopRowY), new Vector2(284f, 82f),
                 "lobby_energy", "5/5", 40,
-                out energyLabel, out energyIcon, Ui3DKits.Cocoa,
-                "lobby_ink", legacyPill, legacyEnergyIcon);
-            StripOutline(energyLabel);
-            energyLabel.rectTransform.anchoredPosition = new Vector2(126f, 3f);
-            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -4f), new Color(0.45f, 0.28f, 0.20f, 0.26f));
+                out energyLabel, out energyIcon, Color.white,
+                "hud_currency_tray", legacyPill, legacyEnergyIcon);
+            energyLabel.rectTransform.anchoredPosition = new Vector2(128f, 1f);
+            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -5f), new Color(0.28f, 0.16f, 0.14f, 0.34f));
 
             Sprite legacyPlus = db != null && db.adBtn != null ? db.adBtn : (db != null ? db.craftBtnMint : null);
-            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "lobby_lime", "+",
-                new Vector2(0f, 1f), new Vector2(302f, TopRowY), new Vector2(64f, 64f),
-                42, Color.white, outlineText: true, pressedScale: 0.92f, legacyFallback: legacyPlus);
+            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "btn_plus_emerald", "+",
+                new Vector2(0f, 1f), new Vector2(314f, TopRowY), new Vector2(72f, 72f),
+                44, Color.white, outlineText: true, pressedScale: 0.92f, legacyFallback: legacyPlus);
+            if (energyPlus.targetGraphic is Image plusImg) plusImg.preserveAspect = true;
+            Text plusLbl = energyPlus.GetComponentInChildren<Text>();
+            if (plusLbl != null) plusLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            Ui3DKits.AddSoftShadow(energyPlus.targetGraphic, new Vector2(0f, -5f), new Color(0.22f, 0.18f, 0.12f, 0.34f));
 
-            // 星数收集奶油胶囊（x ∈ [384, 652]，右侧留空 428px = 39.6% 给微信胶囊）
+            // 星数收集香槟金框货币栏（x ∈ [392, 654]，右侧留空 426px = 39.4% 给微信胶囊）
             Sprite legacyStar = db != null ? db.iconStar : null;
             starRibbon = Ui3DKits.MakeHudPill(transform, "StarRibbon", new Vector2(0f, 1f),
-                new Vector2(518f, TopRowY), new Vector2(268f, 84f),
+                new Vector2(522f, TopRowY), new Vector2(260f, 82f),
                 "lobby_star", "0", 40,
-                out starLabel, out starIcon, Ui3DKits.Cocoa,
-                "lobby_ink", legacyPill, legacyStar);
-            StripOutline(starLabel);
-            Ui3DKits.AddSoftShadow(starRibbon, new Vector2(0f, -4f), new Color(0.45f, 0.28f, 0.20f, 0.26f));
+                out starLabel, out starIcon, Color.white,
+                "hud_currency_tray", legacyPill, legacyStar);
+            Ui3DKits.AddSoftShadow(starRibbon, new Vector2(0f, -5f), new Color(0.28f, 0.16f, 0.14f, 0.34f));
         }
 
         static void StripOutline(Graphic g)
@@ -202,44 +204,47 @@ namespace DressSort
 
         void BuildBottomThumbZone(GameDatabase db)
         {
-            // Scheme A 黄金拇指区：立体翡翠绿主 CTA + 立体蜜桃珊瑚粉装扮 CTA + 紧贴下沿奶油收藏进度徽章
+            // Tier-1 手绘奶霜 Q 弹 3D 玩具主按钮：厚实奶白陶瓷软壳 × 翡翠/珊瑚果冻芯 + 同源奶白可可收藏徽章
             Sprite legacyStart = db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal);
-            startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "soft_bar_lime", "开始第 1 关",
-                new Vector2(0.5f, 0f), new Vector2(0f, 330f), new Vector2(640f, 156f),
+            startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "hero_btn_emerald", "开始第 1 关",
+                new Vector2(0.5f, 0f), new Vector2(0f, 334f), new Vector2(548f, 168f),
                 56, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
-            Ui3DKits.AddSoftShadow(startButton.targetGraphic, new Vector2(0f, -10f), new Color(0.26f, 0.20f, 0.14f, 0.30f));
+            if (startButton.targetGraphic is Image startImg) startImg.preserveAspect = true;
+            Ui3DKits.AddSoftShadow(startButton.targetGraphic, new Vector2(0f, -10f), new Color(0.24f, 0.16f, 0.12f, 0.34f));
             var startLbl = startButton.GetComponentInChildren<Text>();
             if (startLbl != null)
-                startLbl.rectTransform.anchoredPosition = new Vector2(0f, 9f);
+                startLbl.rectTransform.anchoredPosition = new Vector2(0f, 4f);
             if (startButton.GetComponent<Ui3DBreathe>() == null)
                 startButton.gameObject.AddComponent<Ui3DBreathe>();
 
             Sprite legacyDress = db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink);
-            dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "soft_bar_rose", "装扮",
-                new Vector2(.5f, 0f), new Vector2(0f, 152f), new Vector2(510f, 122f),
+            dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "hero_btn_rose", "装扮",
+                new Vector2(.5f, 0f), new Vector2(0f, 152f), new Vector2(432f, 142f),
                 46, Color.white, outlineText: true, pressedScale: .94f, legacyFallback: legacyDress);
-            Ui3DKits.AddSoftShadow(dressButton.targetGraphic, new Vector2(0f, -8f), new Color(0.32f, 0.16f, 0.18f, 0.28f));
+            if (dressButton.targetGraphic is Image dressImg) dressImg.preserveAspect = true;
+            Ui3DKits.AddSoftShadow(dressButton.targetGraphic, new Vector2(0f, -8f), new Color(0.30f, 0.14f, 0.16f, 0.32f));
             var dressLbl = dressButton.GetComponentInChildren<Text>();
             if (dressLbl != null)
             {
                 dressLbl.rectTransform.sizeDelta = new Vector2(200f, 70f);
-                dressLbl.rectTransform.anchoredPosition = new Vector2(44f, 8f);
+                dressLbl.rectTransform.anchoredPosition = new Vector2(44f, 4f);
             }
             var hanger = UiKit.Icon(dressButton.transform, "Hanger", Ui3DKits.GetSprite("berry_hanger"),
-                Vector2.one * .5f, new Vector2(-62f, 10f), Vector2.one * 76f);
+                Vector2.one * .5f, new Vector2(-62f, 5f), Vector2.one * 74f);
             hanger.preserveAspect = true;
             hanger.raycastTarget = false;
 
-            // 精致奶油收藏进度胶囊徽章（紧贴装扮按钮底部正中，还原商业级层次感）
+            // 精致香槟金边可可丝绒收藏进度徽章（紧贴装扮按钮底部正中，与顶栏货币栏 100% 同源材质！）
             RectTransform progRt = UiKit.Rect(dressButton.transform, "ProgressPill", Vector2.one * .5f,
-                new Vector2(0f, -58f), new Vector2(220f, 48f));
+                new Vector2(0f, -62f), new Vector2(216f, 52f));
             progressPill = progRt.gameObject.AddComponent<Image>();
-            Ui3DKits.ApplySprite(progressPill, "lobby_ink", new Vector2(220f, 48f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(progressPill, "hud_currency_tray", new Vector2(216f, 52f), null, preserveAspect: false);
             progressPill.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(progressPill, new Vector2(0f, -4f), new Color(0.40f, 0.24f, 0.18f, 0.25f));
+            Ui3DKits.AddSoftShadow(progressPill, new Vector2(0f, -4f), new Color(0.28f, 0.15f, 0.12f, 0.30f));
 
             progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", Vector2.one * .5f,
-                new Vector2(0f, 2f), new Vector2(204f, 40f), 26, Ui3DKits.Cocoa, TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, 1f), new Vector2(198f, 40f), 27, Color.white, TextAnchor.MiddleCenter,
+                withOutline: true, outlineColor: Ui3DKits.StrokeCocoa);
             progressLabel.raycastTarget = false;
 
             // GM / 重置按钮仅开发态显示，绝不与进度胶囊重叠
@@ -467,7 +472,7 @@ namespace DressSort
         public void SetDressBadge(bool showDot)
         {
             if (dressButton == null) return;
-            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(240f, 47f));
+            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(190f, 52f));
         }
 
         public void ShowToast(string message)

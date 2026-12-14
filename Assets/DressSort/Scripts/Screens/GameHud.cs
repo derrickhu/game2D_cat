@@ -708,10 +708,11 @@ namespace DressSort
             board.raycastTarget = true;
 
             Image ribbon = UiKit.Icon(board.transform, "HeaderRibbon", null, new Vector2(0.5f, 1f),
-                new Vector2(0f, -12f), new Vector2(500f, 112f));
-            Ui3DKits.ApplySprite(ribbon, "soft_bar_rose", new Vector2(500f, 112f), null, preserveAspect: false);
+                new Vector2(0f, -6f), new Vector2(580f, 179f));
+            Ui3DKits.ApplySprite(ribbon, "modal_ribbon_rose", new Vector2(580f, 179f), null, preserveAspect: true);
+            Ui3DKits.AddSoftShadow(ribbon, new Vector2(0f, -8f), new Color(0.28f, 0.14f, 0.12f, 0.30f));
             failTitle = Ui3DKits.MakeText(ribbon.transform, "Title", "步数用完了", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 3f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
+                new Vector2(0f, 16f), new Vector2(400f, 76f), Ui3DKits.T0, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
             Ui3DKits.ApplyCandyText(failTitle, Ui3DKits.StrokeBerry, 3.1f,
                 useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xE2, 0xFF),

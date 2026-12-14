@@ -371,14 +371,25 @@ namespace DressSort
                 float scale = 100f / Mathf.Max(1f, sprite.pixelsPerUnit);
                 float bx = (sprite.border.x + sprite.border.z) * scale;
                 float by = (sprite.border.y + sprite.border.w) * scale;
-                float mul = 1f;
-                if (size.x > 1f && bx > size.x * 0.88f)
-                    mul = Mathf.Max(mul, bx / (size.x * 0.88f));
-                if (size.y > 1f && by > size.y * 0.88f)
-                    mul = Mathf.Max(mul, by / (size.y * 0.88f));
                 Rect sr = sprite.rect;
-                if (size.y > 1f && sr.width > sr.height * 1.25f)
-                    mul = Mathf.Max(mul, (sr.height * scale) / size.y);
+                float mul;
+                if (by <= 0.01f && bx > 0.01f && size.y > 1f)
+                {
+                    // 纯水平三宫胶囊（border.y == border.w == 0）：按目标高度精确等比缩放端帽（支持放大与缩小），保证 1:1 完美半圆弧
+                    mul = (sr.height * scale) / size.y;
+                    if (size.x > 1f && bx / mul > size.x * 0.92f)
+                        mul = bx / (size.x * 0.92f);
+                }
+                else
+                {
+                    mul = 1f;
+                    if (size.x > 1f && bx > size.x * 0.88f)
+                        mul = Mathf.Max(mul, bx / (size.x * 0.88f));
+                    if (size.y > 1f && by > size.y * 0.88f)
+                        mul = Mathf.Max(mul, by / (size.y * 0.88f));
+                    if (size.y > 1f && sr.width > sr.height * 1.25f)
+                        mul = Mathf.Max(mul, (sr.height * scale) / size.y);
+                }
                 image.pixelsPerUnitMultiplier = mul;
             }
             else
@@ -396,6 +407,17 @@ namespace DressSort
         public static readonly Color StrokeAmber   = new Color32(0x8A, 0x3F, 0x06, 0xFF);
         public static readonly Color StrokeCocoa   = new Color32(0x3D, 0x20, 0x1A, 0xFF);
 
+        /// <summary>将弹窗配色键统一映射到专属手绘香槟金丝绸折耳标题丝带（绝不再拿按钮胶囊冒充弹窗标题）。</summary>
+        public static string ResolveModalRibbonKey(string barOrRibbonKey)
+        {
+            string k = barOrRibbonKey ?? "";
+            if (k.Contains("blue") || k.Contains("sky") || k.Contains("mint") || k.Contains("aqua"))
+                return "modal_ribbon_aqua";
+            if (k.Contains("mango") || k.Contains("gold") || k.Contains("amber"))
+                return "modal_ribbon_gold";
+            return "modal_ribbon_rose";
+        }
+
         /// <summary>按按钮/丝带皮肤色相自动匹配商业级同色系深描边与柔光底色（Royal Match 质感核心）。</summary>
         public static void ResolveCandyTextStyle(string skinKey, out Color strokeColor, out Color gradBottom)
         {
@@ -405,20 +427,20 @@ namespace DressSort
                 strokeColor = StrokeEmerald;
                 gradBottom = new Color32(0xF2, 0xFF, 0xD8, 0xFF);
             }
-            else if (k.Contains("blue") || k.Contains("sky") || k.Contains("mint"))
+            else if (k.Contains("blue") || k.Contains("sky") || k.Contains("mint") || k.Contains("aqua"))
             {
                 strokeColor = StrokeTeal;
                 gradBottom = new Color32(0xE8, 0xFC, 0xFF, 0xFF);
-            }
-            else if (k.Contains("rose") || k.Contains("pink") || k.Contains("ribbon"))
-            {
-                strokeColor = StrokeBerry;
-                gradBottom = new Color32(0xFF, 0xF1, 0xE2, 0xFF);
             }
             else if (k.Contains("mango") || k.Contains("gold") || k.Contains("amber"))
             {
                 strokeColor = StrokeAmber;
                 gradBottom = new Color32(0xFF, 0xF3, 0xC6, 0xFF);
+            }
+            else if (k.Contains("rose") || k.Contains("pink") || k.Contains("ribbon"))
+            {
+                strokeColor = StrokeBerry;
+                gradBottom = new Color32(0xFF, 0xF1, 0xE2, 0xFF);
             }
             else
             {
@@ -670,21 +692,23 @@ namespace DressSort
             plate.raycastTarget = false;
             ApplySprite(plate, pillKey, size, legacyPillFallback, preserveAspect: false);
 
-            float icoSz = Mathf.Clamp(size.y * 0.88f, 44f, 70f);
+            float icoSz = Mathf.Clamp(size.y * 0.96f, 48f, 82f);
             Sprite icoSp = GetSpriteOr(iconKey, legacyIconFallback, out bool proc);
             iconImage = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0f, 0.5f),
-                new Vector2(icoSz * 0.42f + 4f, 1f), new Vector2(icoSz, icoSz));
+                new Vector2(icoSz * 0.34f, 1f), new Vector2(icoSz, icoSz));
             iconImage.color = proc ? Gold : Color.white;
             iconImage.preserveAspect = true;
             iconImage.raycastTarget = false;
             iconImage.gameObject.SetActive(icoSp != null);
+            if (icoSp != null)
+                AddSoftShadow(iconImage, new Vector2(0f, -4f), new Color(0.24f, 0.12f, 0.10f, 0.32f));
 
             Color ink = textColor ?? CreamLight;
-            float leftPad = icoSp != null ? icoSz * 0.78f : 12f;
+            float leftPad = icoSp != null ? icoSz * 0.72f : 12f;
             float availW = Mathf.Max(64f, size.x - leftPad - 18f);
             bool lightInk = IsLightColor(ink);
             valueLabel = MakeText(rect, "Text", initialText, new Vector2(0f, 0.5f),
-                new Vector2(leftPad + availW * 0.5f, 2f), new Vector2(availW, size.y * 0.82f),
+                new Vector2(leftPad + availW * 0.5f, 1f), new Vector2(availW, size.y * 0.82f),
                 Mathf.Max(MinFontSize, fontSize), ink, TextAnchor.MiddleCenter,
                 withOutline: lightInk, outlineColor: StrokeCocoa);
             return plate;
@@ -774,13 +798,16 @@ namespace DressSort
             board.anchoredPosition = new Vector2(0f, yBias);
         }
 
-        /// <summary>统一高光泽 3D 宝石红关闭按钮（×，78x78 热区 >=56px，带果冻按压回弹）。</summary>
+        /// <summary>统一高光泽 3D 宝石红香槟金边关闭按钮（×，专属圆角宝石件，零胶囊挤压）。</summary>
         public static Button MakeCloseButton(Transform parent, Vector2 anchor, Vector2 offset,
             UnityEngine.Events.UnityAction onClose = null)
         {
-            Button btn = MakeJellyButton(parent, "Close", Keys.BtnRose, "×", anchor, offset,
-                new Vector2(78f, 78f), 42, Color.white, outlineText: true, pressedScale: 0.90f);
-            AddSoftShadow(btn.targetGraphic, new Vector2(0f, -4f));
+            Button btn = MakeJellyButton(parent, "Close", "btn_close_rose", "×", anchor, offset,
+                new Vector2(86f, 86f), 46, Color.white, outlineText: true, pressedScale: 0.90f);
+            if (btn.targetGraphic is Image img) img.preserveAspect = true;
+            Text lbl = btn.GetComponentInChildren<Text>();
+            if (lbl != null) lbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            AddSoftShadow(btn.targetGraphic, new Vector2(0f, -5f));
             if (onClose != null)
                 Sfx.BindClick(btn, onClose);
             return btn;
@@ -835,31 +862,32 @@ namespace DressSort
             }
 
             float top = boardSize.y * 0.5f;
-            float ribbonW = Mathf.Min(boardSize.x * 0.72f, 540f);
-            float ribbonH = 114f;
-            string mappedRibbon = ribbonKey == Keys.BtnGold ? "soft_bar_mango"
-                : ribbonKey == Keys.BtnRose ? "soft_bar_rose"
-                : ribbonKey == Keys.BtnSky || ribbonKey == Keys.BtnMint ? "soft_bar_blue"
-                : (string.IsNullOrEmpty(ribbonKey) ? "soft_bar_mango" : ribbonKey);
+            float ribbonW = Mathf.Min(boardSize.x * 0.82f, 600f);
+            float ribbonH = ribbonW * (210f / 680f);
+            string mappedRibbon = ResolveModalRibbonKey(ribbonKey);
 
             RectTransform ribRect = UiKit.Rect(board, "TitleRibbon", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, top - 4f), new Vector2(ribbonW, ribbonH));
+                new Vector2(0f, top + 6f), new Vector2(ribbonW, ribbonH));
             headerRibbon = ribRect.gameObject.AddComponent<Image>();
             headerRibbon.raycastTarget = false;
-            ApplySprite(headerRibbon, mappedRibbon, new Vector2(ribbonW, ribbonH), null, preserveAspect: false);
-            AddSoftShadow(headerRibbon, new Vector2(0f, -6f));
+            ApplySprite(headerRibbon, mappedRibbon, new Vector2(ribbonW, ribbonH), null, preserveAspect: true);
+            AddSoftShadow(headerRibbon, new Vector2(0f, -8f), new Color(0.28f, 0.14f, 0.12f, 0.30f));
 
             ResolveCandyTextStyle(mappedRibbon, out Color ribStroke, out Color ribGradBot);
             titleLabel = MakeText(ribRect, "Title", title, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
+                new Vector2(0f, 16f), new Vector2(ribbonW * 0.68f, 76f), T0, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
             ApplyCandyText(titleLabel, ribStroke, 3.2f,
                 useGradient: true, topColor: Color.white, bottomColor: ribGradBot,
                 bottomLip: 1.18f, shadowAlpha: 0.26f);
 
-            closeButton = MakeJellyButton(board, "Close", "lobby_pink", "×", new Vector2(0.5f, 0.5f),
-                new Vector2(boardSize.x * 0.5f - 18f, top - 20f), Vector2.one * 96f, 58, Color.white,
+            closeButton = MakeJellyButton(board, "Close", "btn_close_rose", "×", new Vector2(0.5f, 0.5f),
+                new Vector2(boardSize.x * 0.5f - 14f, top - 16f), Vector2.one * 92f, 56, Color.white,
                 outlineText: true, pressedScale: 0.92f);
+            if (closeButton.targetGraphic is Image cImg) cImg.preserveAspect = true;
+            Text closeLbl = closeButton.GetComponentInChildren<Text>();
+            if (closeLbl != null) closeLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            AddSoftShadow(closeButton.targetGraphic, new Vector2(0f, -5f), new Color(0.32f, 0.14f, 0.14f, 0.30f));
 
             toastPlate = UiKit.Icon(root, "Toast", GetSprite("soft_counter", true), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(720f, 92f));

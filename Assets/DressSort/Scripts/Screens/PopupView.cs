@@ -98,20 +98,26 @@ namespace DressSort
             Ui3DKits.AddSoftShadow(frame, new Vector2(0, -14), new Color(0.24f, 0.13f, 0.12f, 0.34f));
             var top = new Vector2(.5f, 1);
             var hero = UiKit.Icon(board, "Hero", Ui3DKits.GetSprite(art), top,
-                new Vector2(0, 121), Vector2.one * 250);
+                new Vector2(0, 146), Vector2.one * 236);
             hero.raycastTarget = false;
-            headerRibbon = UiKit.Icon(board, "Title", Ui3DKits.GetSprite(bar), top,
-                new Vector2(0, -13), new Vector2(540, 142));
-            headerRibbon.preserveAspect = false;
-            Ui3DKits.ResolveCandyTextStyle(bar, out Color barStroke, out Color barGradBot);
+            string ribbonKey = Ui3DKits.ResolveModalRibbonKey(bar);
+            headerRibbon = UiKit.Icon(board, "Title", Ui3DKits.GetSprite(ribbonKey), top,
+                new Vector2(0, -10), new Vector2(620, 192));
+            headerRibbon.preserveAspect = true;
+            Ui3DKits.AddSoftShadow(headerRibbon, new Vector2(0, -8), new Color(0.28f, 0.14f, 0.12f, 0.30f));
+            Ui3DKits.ResolveCandyTextStyle(ribbonKey, out Color barStroke, out Color barGradBot);
             headerTitle = Ui3DKits.MakeText(headerRibbon.transform, "Caption", title, mid,
-                new Vector2(0, 8), new Vector2(480, 86), 54, Color.white,
+                new Vector2(0, 18), new Vector2(420, 86), 54, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
             Ui3DKits.ApplyCandyText(headerTitle, barStroke, 3.2f,
                 useGradient: true, topColor: Color.white, bottomColor: barGradBot,
                 bottomLip: 1.18f, shadowAlpha: 0.26f);
-            closeButton = Ui3DKits.MakeJellyButton(board, "Close", "lobby_pink", "×", Vector2.one,
-                new Vector2(-39, -33), Vector2.one * 105, 62, Color.white);
+            closeButton = Ui3DKits.MakeJellyButton(board, "Close", "btn_close_rose", "×", Vector2.one,
+                new Vector2(-34, -28), Vector2.one * 96, 56, Color.white);
+            if (closeButton.targetGraphic is Image cImg) cImg.preserveAspect = true;
+            Text closeLbl = closeButton.GetComponentInChildren<Text>();
+            if (closeLbl != null) closeLbl.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            Ui3DKits.AddSoftShadow(closeButton.targetGraphic, new Vector2(0, -5), new Color(0.32f, 0.14f, 0.14f, 0.30f));
             toastPlate = UiKit.Icon(layer, "Toast", Ui3DKits.GetSprite("soft_counter"), mid,
                 Vector2.zero, new Vector2(740, 104));
             toastPlate.preserveAspect = false;
