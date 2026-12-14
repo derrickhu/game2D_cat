@@ -143,18 +143,25 @@ namespace DressSort
             caption = words.GetComponent<CanvasGroup>();
             caption.alpha = 0f;
             Text title = Ui3DKits.MakeText(wordRect, "Title", "做好啦", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 496f), new Vector2(640f, 88f), 60, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-            Ui3DKits.AddSoftShadow(title, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
+                new Vector2(0f, 496f), new Vector2(640f, 88f), 62, Color.white,
+                TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(title, Ui3DKits.StrokeBerry, 3.4f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xEC, 0xB8, 0xFF),
+                bottomLip: 1.18f, shadowAlpha: 0.30f);
 
             Text kind = Ui3DKits.MakeText(wordRect, "Kind", KindOf(item), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 418f), new Vector2(640f, 48f), Ui3DKits.T2, Ui3DKits.Gold,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(kind, Ui3DKits.StrokeAmber, 2.3f,
+                useGradient: true, topColor: new Color32(0xFF, 0xFA, 0xD6, 0xFF), bottomColor: new Color32(0xFF, 0xB8, 0x30, 0xFF),
+                bottomLip: 1.05f, shadowAlpha: 0.24f);
 
             Text name = Ui3DKits.MakeText(stage, "Name", "已放入衣柜", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -438f), new Vector2(760f, 64f), 44, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-            Ui3DKits.AddSoftShadow(name, new Vector2(0f, -3f), Ui3DKits.CocoaShadow);
+                TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(name, Ui3DKits.StrokeCocoa, 2.8f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xDC, 0xFF),
+                bottomLip: 1.12f, shadowAlpha: 0.26f);
             nameGroup = name.gameObject.AddComponent<CanvasGroup>();
             nameGroup.alpha = 0f;
 

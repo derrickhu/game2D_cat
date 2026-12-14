@@ -73,7 +73,7 @@ namespace DressSort
 
                 amounts[i] = Ui3DKits.MakeText(c, "Amount", "×2", new Vector2(0.5f, 0f),
                     new Vector2(0f, 41f), new Vector2(210f, 44f), Ui3DKits.T2, Ink,
-                    TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+                    TextAnchor.MiddleCenter, withOutline: false);
 
                 stamps[i] = BuildClaimedStamp(c, new Vector2(84f, -65f));
                 cards[i] = card;
@@ -105,7 +105,7 @@ namespace DressSort
 
             amounts[6] = Ui3DKits.MakeText(wRect, "Amount", "×2", new Vector2(0.5f, 0.5f),
                 new Vector2(172f, 2f), new Vector2(300f, 64f), 36, Ink,
-                TextAnchor.MiddleLeft, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+                TextAnchor.MiddleLeft, withOutline: false);
             amounts[6].resizeTextForBestFit = true;
             amounts[6].resizeTextMinSize = Ui3DKits.T4;
             amounts[6].resizeTextMaxSize = 36;
@@ -123,7 +123,7 @@ namespace DressSort
 
             doubleButton = Ui3DKits.MakeJellyButton(b, "DoubleBtn", "soft_bar_mango", "双倍签到",
                 new Vector2(0.5f, 0.5f), new Vector2(190f, btnY), new Vector2(380f, 106f),
-                34, Color.white, leadingIconKey: "soft_play_icon", iconSize: 48f,
+                34, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 52f,
                 outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -5f));
             doubleLabel = doubleButton.GetComponentInChildren<Text>();
@@ -139,7 +139,7 @@ namespace DressSort
             Ui3DKits.ApplySprite(stamp, "soft_bar_lime", new Vector2(76f, 50f), null, preserveAspect: false);
             Ui3DKits.MakeText(stamp.transform, "Tick", "已领", new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 2f), new Vector2(64f, 36f), Ui3DKits.T4, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.StrokeEmerald);
             stamp.raycastTarget = false;
             stamp.gameObject.SetActive(false);
             return stamp;
@@ -179,6 +179,13 @@ namespace DressSort
                 {
                     string hk = isToday ? "soft_bar_rose" : (wide ? "soft_bar_mango" : "soft_bar_slate");
                     Ui3DKits.ApplySprite(dayHeaders[i], hk, dayHeaders[i].rectTransform.sizeDelta, null, preserveAspect: false);
+                    if (dayLabels[i] != null)
+                    {
+                        dayLabels[i].color = Color.white;
+                        Ui3DKits.ResolveCandyTextStyle(hk, out Color strokeCol, out Color gradBot);
+                        Ui3DKits.ApplyCandyText(dayLabels[i], strokeCol, 2.2f,
+                            useGradient: false, bottomLip: 1.08f, shadowAlpha: 0.22f);
+                    }
                 }
 
                 PaintReward(i, w.PreviewCheckIn(day));

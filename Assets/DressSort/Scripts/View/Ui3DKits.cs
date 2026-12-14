@@ -388,16 +388,84 @@ namespace DressSort
             }
         }
 
-        // ------------------------------------------------------------ 字体与可读性规范
+        // ------------------------------------------------------------ 字体与可读性规范（12 向圆周描边 + 色彩协调）
 
-        /// <summary>创建符合 T0-T4（>=26px 硬底线、FontStyle.Normal 防粗体发虚）与可可描边的文字。</summary>
+        public static readonly Color StrokeEmerald = new Color32(0x14, 0x5B, 0x18, 0xFF);
+        public static readonly Color StrokeTeal    = new Color32(0x0C, 0x56, 0x68, 0xFF);
+        public static readonly Color StrokeBerry   = new Color32(0x8C, 0x1F, 0x38, 0xFF);
+        public static readonly Color StrokeAmber   = new Color32(0x8A, 0x3F, 0x06, 0xFF);
+        public static readonly Color StrokeCocoa   = new Color32(0x3D, 0x20, 0x1A, 0xFF);
+
+        /// <summary>按按钮/丝带皮肤色相自动匹配商业级同色系深描边与柔光底色（Royal Match 质感核心）。</summary>
+        public static void ResolveCandyTextStyle(string skinKey, out Color strokeColor, out Color gradBottom)
+        {
+            string k = skinKey ?? "";
+            if (k.Contains("lime") || k.Contains("emerald"))
+            {
+                strokeColor = StrokeEmerald;
+                gradBottom = new Color32(0xF2, 0xFF, 0xD8, 0xFF);
+            }
+            else if (k.Contains("blue") || k.Contains("sky") || k.Contains("mint"))
+            {
+                strokeColor = StrokeTeal;
+                gradBottom = new Color32(0xE8, 0xFC, 0xFF, 0xFF);
+            }
+            else if (k.Contains("rose") || k.Contains("pink") || k.Contains("ribbon"))
+            {
+                strokeColor = StrokeBerry;
+                gradBottom = new Color32(0xFF, 0xF1, 0xE2, 0xFF);
+            }
+            else if (k.Contains("mango") || k.Contains("gold") || k.Contains("amber"))
+            {
+                strokeColor = StrokeAmber;
+                gradBottom = new Color32(0xFF, 0xF3, 0xC6, 0xFF);
+            }
+            else
+            {
+                strokeColor = StrokeCocoa;
+                gradBottom = new Color32(0xF8, 0xEC, 0xDC, 0xFF);
+            }
+        }
+
+        /// <summary>为 Text 挂载 12 向圆周描边 + 3D 底沿（自动清理旧版四角 Outline 与重影 Shadow）。</summary>
+        public static CrispCandyText ApplyCandyText(Text txt, Color strokeColor, float radius = 2.6f,
+            bool useGradient = false, Color? topColor = null, Color? bottomColor = null,
+            float bottomLip = 1.12f, float shadowAlpha = 0.24f)
+        {
+            if (txt == null) return null;
+            StripLegacyTextEffects(txt);
+            var fx = txt.GetComponent<CrispCandyText>();
+            if (fx == null) fx = txt.gameObject.AddComponent<CrispCandyText>();
+            fx.enabled = true;
+            fx.StrokeColor = strokeColor;
+            fx.Radius = radius;
+            fx.BottomLip = bottomLip;
+            fx.ShadowOffsetY = 2.6f;
+            fx.ShadowAlpha = shadowAlpha;
+            fx.UseGradient = useGradient;
+            if (topColor.HasValue) fx.TopColor = topColor.Value;
+            if (bottomColor.HasValue) fx.BottomColor = bottomColor.Value;
+            return fx;
+        }
+
+        /// <summary>彻底清除会造成四角分叉或 10 倍重影糊团的旧版 Outline/Shadow 文本特效。</summary>
+        public static void StripLegacyTextEffects(Text txt)
+        {
+            if (txt == null) return;
+            var shadows = txt.GetComponents<Shadow>();
+            for (int i = 0; i < shadows.Length; i++)
+            {
+                if (shadows[i] != null) shadows[i].enabled = false;
+            }
+        }
+
+        /// <summary>创建符合 T0-T4（>=26px 硬底线、ResourceHanRoundedCN-Heavy 粗圆体、12 向圆周描边）的展示文字。</summary>
         public static Text MakeText(Transform parent, string name, string content, Vector2 anchor,
             Vector2 offset, Vector2 size, int fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleCenter, bool withOutline = false, Color? outlineColor = null)
         {
             int safeSize = Mathf.Max(MinFontSize, fontSize);
             Text txt = UiKit.Label(parent, name, content, anchor, offset, size, safeSize, color, align);
-            // 工程圆体本身已是高字重，绝不叠 FontStyle.Bold！
             txt.fontStyle = FontStyle.Normal;
             txt.raycastTarget = false;
             txt.resizeTextForBestFit = false;
@@ -406,16 +474,50 @@ namespace DressSort
 
             if (withOutline)
             {
-                var ol = txt.gameObject.AddComponent<Outline>();
-                ol.effectColor = outlineColor ?? CocoaOutline;
-                ol.effectDistance = new Vector2(2.4f, -2.4f);
+                Color oc = outlineColor ?? (IsLightColor(color) ? StrokeCocoa : CreamOutline);
+                bool lightFace = IsLightColor(color);
+                float r = lightFace
+                    ? Mathf.Clamp(safeSize * 0.068f, 2.0f, 3.6f)
+                    : Mathf.Clamp(safeSize * 0.048f, 1.4f, 2.2f);
+                ApplyCandyText(txt, oc, r,
+                    useGradient: false,
+                    bottomLip: lightFace ? 1.10f : 0f,
+                    shadowAlpha: lightFace ? 0.24f : 0f);
             }
+            return txt;
+        }
+
+        /// <summary>创建正文/副标题/引导文案（ResourceHanRoundedCN-Medium 柔圆体，零模糊描边，干净高级）。</summary>
+        public static Text MakeBodyText(Transform parent, string name, string content, Vector2 anchor,
+            Vector2 offset, Vector2 size, int fontSize, Color color,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            int safeSize = Mathf.Max(MinFontSize, fontSize);
+            Text txt = UiKit.Label(parent, name, content, anchor, offset, size, safeSize, color, align);
+            txt.font = UiKit.BodyFont;
+            txt.fontStyle = FontStyle.Normal;
+            txt.raycastTarget = false;
+            txt.resizeTextForBestFit = false;
+            txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
             return txt;
         }
 
         public static void AddSoftShadow(Graphic graphic, Vector2? dist = null, Color? color = null)
         {
             if (graphic == null) return;
+            // 对已经挂载 12 向 CrispCandyText 的文本严禁叠挂 Unity Shadow，彻底杜绝 10 倍重影发糊！
+            if (graphic is Text textComp)
+            {
+                var candy = textComp.GetComponent<CrispCandyText>();
+                if (candy != null && candy.enabled)
+                {
+                    Vector2 d = dist ?? new Vector2(0f, -3f);
+                    candy.ShadowOffsetY = Mathf.Clamp(Mathf.Abs(d.y), 1.5f, 4.5f);
+                    candy.ShadowAlpha = Mathf.Max(candy.ShadowAlpha, color.HasValue ? Mathf.Min(0.32f, color.Value.a) : 0.26f);
+                    return;
+                }
+            }
             var sh = graphic.GetComponent<Shadow>();
             if (sh == null) sh = graphic.gameObject.AddComponent<Shadow>();
             sh.effectColor = color ?? CocoaShadow;
@@ -425,7 +527,7 @@ namespace DressSort
 
         // ------------------------------------------------------------ 高光泽 3D 控件构建器
 
-        /// <summary>构建高光泽 3D 糖果果冻按钮（支持可选左侧 3D 图标、保证 >=56px 热区、附 0.94x 按压弹性与点击回调）。</summary>
+        /// <summary>构建高光泽 3D 糖果果冻按钮（支持可选左侧 3D 图标、同色系 12 向圆周描边 + 光泽渐变、0.94x 按压回弹）。</summary>
         public static Button MakeJellyButton(Transform parent, string name, string buttonKey, string caption,
             Vector2 anchor, Vector2 offset, Vector2 size, int fontSize, Color textColor,
             string leadingIconKey = null, float iconSize = 0f, bool outlineText = true,
@@ -438,29 +540,61 @@ namespace DressSort
             face.raycastTarget = true;
             ApplySprite(face, buttonKey, safeSize, legacyFallback, preserveAspect: false);
 
-            float textShiftX = 0f;
+            float yOffset = safeSize.y * 0.055f;
+            bool lightFace = IsLightColor(textColor);
+            bool glossyColorfulButton = buttonKey != null
+                && (buttonKey.Contains("lime") || buttonKey.Contains("blue") || buttonKey.Contains("rose")
+                    || buttonKey.Contains("pink") || buttonKey.Contains("mango") || buttonKey.Contains("gold")
+                    || buttonKey.Contains("emerald") || buttonKey.Contains("sky") || buttonKey.Contains("mint")
+                    || buttonKey.Contains("slate"));
+            bool wantCandyStroke = (outlineText || (lightFace && glossyColorfulButton)) && lightFace;
+
+            // 先建文本以精确量取 preferredWidth，再把 [图标 + 间距 + 文字] 作为整体光学居中
+            Text label = MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, yOffset),
+                new Vector2(Mathf.Max(60f, safeSize.x - 36f), safeSize.y * 0.72f),
+                fontSize, textColor, TextAnchor.MiddleCenter, withOutline: false);
+
             if (!string.IsNullOrEmpty(leadingIconKey))
             {
                 float icoSz = iconSize > 1f ? iconSize : Mathf.Clamp(safeSize.y * 0.56f, 36f, 68f);
                 Sprite icoSp = GetSprite(leadingIconKey, false);
-                Image ico = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0f, 0.5f),
-                    new Vector2(22f + icoSz * 0.5f, safeSize.y * 0.04f), new Vector2(icoSz, icoSz));
-                ico.preserveAspect = true;
-                ico.raycastTarget = false;
-                ico.gameObject.SetActive(icoSp != null);
                 if (icoSp != null)
-                    textShiftX = icoSz * 0.34f;
+                {
+                    float gap = Mathf.Clamp(fontSize * 0.34f, 10f, 18f);
+                    float maxTextW = Mathf.Max(60f, safeSize.x - icoSz - gap - 56f);
+                    float measuredW = label.preferredWidth;
+                    if (measuredW <= 1f && !string.IsNullOrEmpty(caption))
+                        measuredW = caption.Length * fontSize * 0.85f;
+                    float textW = Mathf.Min(measuredW, maxTextW);
+                    float pairW = icoSz + gap + textW;
+                    float minIcoX = -safeSize.x * 0.5f + 26f + icoSz * 0.5f;
+                    float icoX = Mathf.Max(minIcoX, -pairW * 0.5f + icoSz * 0.5f);
+                    float lblX = icoX + icoSz * 0.5f + gap + textW * 0.5f;
+
+                    Image ico = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
+                        new Vector2(icoX, yOffset - 1f), new Vector2(icoSz, icoSz));
+                    ico.preserveAspect = true;
+                    ico.raycastTarget = false;
+
+                    label.rectTransform.anchoredPosition = new Vector2(lblX, yOffset);
+                    label.rectTransform.sizeDelta = new Vector2(maxTextW, safeSize.y * 0.72f);
+                }
             }
 
-            // 略上移 5% 高度，让文字居中于果冻主面、完美避开底部厚 3D 底沿
-            Text label = MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(textShiftX, safeSize.y * 0.055f),
-                new Vector2(Mathf.Max(60f, safeSize.x - 28f - textShiftX * 1.4f), safeSize.y * 0.72f),
-                fontSize, textColor, TextAnchor.MiddleCenter, outlineText,
-                IsLightColor(textColor) ? CocoaOutline : CreamOutline);
-
-            if (IsLightColor(textColor))
-                AddSoftShadow(label, new Vector2(0f, -3f), CocoaShadow);
+            if (wantCandyStroke)
+            {
+                ResolveCandyTextStyle(buttonKey, out Color strokeCol, out Color gradBot);
+                float r = Mathf.Clamp(fontSize * 0.068f, 2.1f, 3.6f);
+                ApplyCandyText(label, strokeCol, r,
+                    useGradient: true, topColor: Color.white, bottomColor: gradBot,
+                    bottomLip: 1.15f, shadowAlpha: 0.24f);
+            }
+            else if (outlineText && !lightFace)
+            {
+                // 浅底深字按钮保持利落清晰，不堆厚重糊边
+                label.color = textColor;
+            }
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
@@ -548,10 +682,11 @@ namespace DressSort
             Color ink = textColor ?? CreamLight;
             float leftPad = icoSp != null ? icoSz * 0.78f : 12f;
             float availW = Mathf.Max(64f, size.x - leftPad - 18f);
+            bool lightInk = IsLightColor(ink);
             valueLabel = MakeText(rect, "Text", initialText, new Vector2(0f, 0.5f),
                 new Vector2(leftPad + availW * 0.5f, 2f), new Vector2(availW, size.y * 0.82f),
                 Mathf.Max(MinFontSize, fontSize), ink, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: IsLightColor(ink) ? CocoaOutline : CreamOutline);
+                withOutline: lightInk, outlineColor: StrokeCocoa);
             return plate;
         }
 
@@ -714,10 +849,13 @@ namespace DressSort
             ApplySprite(headerRibbon, mappedRibbon, new Vector2(ribbonW, ribbonH), null, preserveAspect: false);
             AddSoftShadow(headerRibbon, new Vector2(0f, -6f));
 
+            ResolveCandyTextStyle(mappedRibbon, out Color ribStroke, out Color ribGradBot);
             titleLabel = MakeText(ribRect, "Title", title, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 1f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: CocoaOutline);
-            AddSoftShadow(titleLabel, new Vector2(0f, -3f), CocoaShadow);
+                new Vector2(0f, 2f), new Vector2(ribbonW - 44f, 76f), T0, Color.white,
+                TextAnchor.MiddleCenter, withOutline: false);
+            ApplyCandyText(titleLabel, ribStroke, 3.2f,
+                useGradient: true, topColor: Color.white, bottomColor: ribGradBot,
+                bottomLip: 1.18f, shadowAlpha: 0.26f);
 
             closeButton = MakeJellyButton(board, "Close", "lobby_pink", "×", new Vector2(0.5f, 0.5f),
                 new Vector2(boardSize.x * 0.5f - 18f, top - 20f), Vector2.one * 96f, 58, Color.white,

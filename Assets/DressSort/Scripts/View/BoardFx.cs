@@ -348,16 +348,13 @@ namespace DressSort
         {
             Text label = UiKit.Label(layer, "Word", text, new Vector2(0.5f, 0.5f), at,
                 new Vector2(900f, fontSize * 1.6f), fontSize, fill);
-            label.fontStyle = FontStyle.Bold;
-            var outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = rim;
-            outline.effectDistance = new Vector2(stroke, -stroke);
-            var outline2 = label.gameObject.AddComponent<Outline>();
-            outline2.effectColor = rim;
-            outline2.effectDistance = new Vector2(-stroke * 0.8f, stroke * 0.8f);
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.29f, 0.08f, 0.14f, 0.55f);
-            shadow.effectDistance = new Vector2(0f, -stroke * 2f);
+            label.fontStyle = FontStyle.Normal;
+            float r = Mathf.Clamp(stroke * 0.72f, 2.2f, 5.2f);
+            Ui3DKits.ApplyCandyText(label, rim, r,
+                useGradient: true,
+                topColor: Color.Lerp(fill, Color.white, 0.25f),
+                bottomColor: fill,
+                bottomLip: 1.18f, shadowAlpha: 0.34f);
             return label;
         }
 
@@ -469,9 +466,9 @@ namespace DressSort
             big.rectTransform.anchoredPosition = new Vector2(0f, 140f);
             Text small = UiKit.Label(root, "Sub", sub, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f),
                 new Vector2(900f, 70f), 44, Color.white);
-            var rim = small.gameObject.AddComponent<Outline>();
-            rim.effectColor = new Color(0.29f, 0.08f, 0.14f, 0.8f);
-            rim.effectDistance = new Vector2(2f, -2f);
+            Ui3DKits.ApplyCandyText(small, Ui3DKits.StrokeCocoa, 2.6f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF2, 0xD6, 0xFF),
+                bottomLip: 1.10f, shadowAlpha: 0.28f);
 
             float t = 0f;
             const float total = 1.5f;

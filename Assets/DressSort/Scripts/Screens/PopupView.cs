@@ -103,9 +103,13 @@ namespace DressSort
             headerRibbon = UiKit.Icon(board, "Title", Ui3DKits.GetSprite(bar), top,
                 new Vector2(0, -13), new Vector2(540, 142));
             headerRibbon.preserveAspect = false;
+            Ui3DKits.ResolveCandyTextStyle(bar, out Color barStroke, out Color barGradBot);
             headerTitle = Ui3DKits.MakeText(headerRibbon.transform, "Caption", title, mid,
-                new Vector2(0, 8), new Vector2(480, 86), 57, Color.white,
-                TextAnchor.MiddleCenter, withOutline:true, outlineColor:new Color32(78, 42, 34, 240));
+                new Vector2(0, 8), new Vector2(480, 86), 54, Color.white,
+                TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(headerTitle, barStroke, 3.2f,
+                useGradient: true, topColor: Color.white, bottomColor: barGradBot,
+                bottomLip: 1.18f, shadowAlpha: 0.26f);
             closeButton = Ui3DKits.MakeJellyButton(board, "Close", "lobby_pink", "×", Vector2.one,
                 new Vector2(-39, -33), Vector2.one * 105, 62, Color.white);
             toastPlate = UiKit.Icon(layer, "Toast", Ui3DKits.GetSprite("soft_counter"), mid,
@@ -199,15 +203,20 @@ namespace DressSort
             label.text = text;
             label.fontStyle = FontStyle.Normal;
             label.color = lightText ? Color.white : (interactable ? Ui3DKits.Cocoa : Ui3DKits.CocoaSoft);
-            var ol = label.GetComponent<Outline>();
-            if (ol != null)
+            Ui3DKits.StripLegacyTextEffects(label);
+            var fx = label.GetComponent<CrispCandyText>();
+            if (lightText)
             {
-                ol.enabled = lightText;
-                ol.effectColor = Ui3DKits.CocoaOutline;
+                Ui3DKits.ResolveCandyTextStyle(key, out Color st, out Color gb);
+                float r = Mathf.Clamp(label.fontSize * 0.068f, 2.0f, 3.4f);
+                Ui3DKits.ApplyCandyText(label, st, r,
+                    useGradient: true, topColor: Color.white, bottomColor: gb,
+                    bottomLip: 1.12f, shadowAlpha: 0.24f);
             }
-            var sh = label.GetComponent<Shadow>();
-            if (sh != null)
-                sh.enabled = lightText;
+            else if (fx != null)
+            {
+                fx.enabled = false;
+            }
         }
 
         /// <summary>保留旧签名，确保任何外部/旧调用零报错。</summary>

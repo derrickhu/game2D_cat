@@ -45,19 +45,35 @@ namespace DressSort
         static Sprite circleSprite;
         static Sprite octagonSprite;
         static Font font;
+        static Font bodyFont;
 
+        /// <summary>主视觉粗圆体（ResourceHanRoundedCN-Heavy）：大标题、按钮 CTA、顶栏数字、角标。</summary>
         public static Font Font
         {
             get
             {
                 if (font != null) return font;
-                // 优先用工程里自带的中文字体，没有就退回内置字体
-                Font[] all = Resources.LoadAll<Font>("Fonts");
-                if (all != null && all.Length > 0)
-                    font = all[0];
+                font = Resources.Load<Font>("Fonts/UiFont");
+                if (font == null)
+                {
+                    Font[] all = Resources.LoadAll<Font>("Fonts");
+                    if (all != null && all.Length > 0)
+                        font = all[0];
+                }
                 if (font == null)
                     font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return font;
+            }
+        }
+
+        /// <summary>正文柔圆体（ResourceHanRoundedCN-Medium）：副标题、引导说明、任务描述与次级文案。</summary>
+        public static Font BodyFont
+        {
+            get
+            {
+                if (bodyFont != null) return bodyFont;
+                bodyFont = Resources.Load<Font>("Fonts/UiFontMedium") ?? Font;
+                return bodyFont;
             }
         }
 

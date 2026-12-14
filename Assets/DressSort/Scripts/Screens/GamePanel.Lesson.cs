@@ -68,14 +68,15 @@ namespace DressSort
             void Label(string id, string value, float y, int font, Color outline)
             {
                 var text = Ui3DKits.MakeText(card.transform, id, value, mid, Vector2.up * y,
-                    new Vector2(780, 146), font, Color.white, withOutline:true, outlineColor:outline);
-                text.GetComponent<Outline>().effectDistance = new Vector2(3, -4);
+                    new Vector2(780, 146), font, Color.white, withOutline: false);
+                Ui3DKits.ApplyCandyText(text, outline, 3.4f,
+                    useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF3, 0xC8, 0xFF),
+                    bottomLip: 1.18f, shadowAlpha: 0.28f);
             }
-            Label("Title", "新玩法解锁", 408, 62, new Color32(128, 68, 22, 255));
+            Label("Title", "新玩法解锁", 408, 60, Ui3DKits.StrokeAmber);
             Text nameLbl = Ui3DKits.MakeText(card.transform, "Name", title, mid, Vector2.up * 238,
-                new Vector2(720, 90), 50, Ui3DKits.Cocoa, TextAnchor.MiddleCenter,
-                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
-            nameLbl.GetComponent<Outline>().effectDistance = new Vector2(3, -3);
+                new Vector2(720, 90), 48, Ui3DKits.Cocoa, TextAnchor.MiddleCenter,
+                withOutline: false);
             var inset = UiKit.Rect(card.transform, "Demo", mid, Vector2.up * 49, new Vector2(696, 212));
             RectTransform Icon(string id, Sprite sprite, float x, float size) =>
                 UiKit.Icon(inset.transform, id, sprite, mid, new Vector2(x, 14), Vector2.one * size).rectTransform;

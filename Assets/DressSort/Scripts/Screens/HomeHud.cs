@@ -124,8 +124,7 @@ namespace DressSort
             Sprite legacyPlus = db != null && db.adBtn != null ? db.adBtn : (db != null ? db.craftBtnMint : null);
             energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "lobby_lime", "+",
                 new Vector2(0f, 1f), new Vector2(302f, TopRowY), new Vector2(64f, 64f),
-                42, Color.white, outlineText: false, pressedScale: 0.92f, legacyFallback: legacyPlus);
-            Ui3DKits.AddSoftShadow(energyPlus.GetComponentInChildren<Text>(), new Vector2(0f, -3f), new Color32(28, 108, 36, 220));
+                42, Color.white, outlineText: true, pressedScale: 0.92f, legacyFallback: legacyPlus);
 
             // 星数收集奶油胶囊（x ∈ [384, 652]，右侧留空 428px = 39.6% 给微信胶囊）
             Sprite legacyStar = db != null ? db.iconStar : null;
@@ -207,31 +206,27 @@ namespace DressSort
             Sprite legacyStart = db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal);
             startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "soft_bar_lime", "开始第 1 关",
                 new Vector2(0.5f, 0f), new Vector2(0f, 330f), new Vector2(640f, 156f),
-                56, Color.white, outlineText: false, pressedScale: 0.94f, legacyFallback: legacyStart);
+                56, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
             Ui3DKits.AddSoftShadow(startButton.targetGraphic, new Vector2(0f, -10f), new Color(0.26f, 0.20f, 0.14f, 0.30f));
             var startLbl = startButton.GetComponentInChildren<Text>();
             if (startLbl != null)
-            {
                 startLbl.rectTransform.anchoredPosition = new Vector2(0f, 9f);
-                Ui3DKits.AddSoftShadow(startLbl, new Vector2(0f, -4f), new Color32(28, 108, 36, 235));
-            }
             if (startButton.GetComponent<Ui3DBreathe>() == null)
                 startButton.gameObject.AddComponent<Ui3DBreathe>();
 
             Sprite legacyDress = db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink);
             dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "soft_bar_rose", "装扮",
                 new Vector2(.5f, 0f), new Vector2(0f, 152f), new Vector2(510f, 122f),
-                46, Color.white, outlineText: false, pressedScale: .94f, legacyFallback: legacyDress);
+                46, Color.white, outlineText: true, pressedScale: .94f, legacyFallback: legacyDress);
             Ui3DKits.AddSoftShadow(dressButton.targetGraphic, new Vector2(0f, -8f), new Color(0.32f, 0.16f, 0.18f, 0.28f));
             var dressLbl = dressButton.GetComponentInChildren<Text>();
             if (dressLbl != null)
             {
-                dressLbl.rectTransform.sizeDelta = new Vector2(260f, 70f);
-                dressLbl.rectTransform.anchoredPosition = new Vector2(36f, 8f);
-                Ui3DKits.AddSoftShadow(dressLbl, new Vector2(0f, -3.5f), new Color32(168, 42, 72, 230));
+                dressLbl.rectTransform.sizeDelta = new Vector2(200f, 70f);
+                dressLbl.rectTransform.anchoredPosition = new Vector2(44f, 8f);
             }
             var hanger = UiKit.Icon(dressButton.transform, "Hanger", Ui3DKits.GetSprite("berry_hanger"),
-                Vector2.one * .5f, new Vector2(-118f, 10f), Vector2.one * 78f);
+                Vector2.one * .5f, new Vector2(-62f, 10f), Vector2.one * 76f);
             hanger.preserveAspect = true;
             hanger.raycastTarget = false;
 

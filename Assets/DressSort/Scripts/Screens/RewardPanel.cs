@@ -50,6 +50,7 @@ namespace DressSort
             public RectTransform[] sparks;
             public Image[] sparkImages;
             public Text times;
+            public RectTransform timesBadge;
         }
 
         readonly List<Prize> prizes = new List<Prize>();
@@ -486,11 +487,26 @@ namespace DressSort
 
         void SpawnMaterial(Sprite sprite, int quantity)
         {
-            Image image = UiKit.Icon(gift, "Prize", sprite, new Vector2(.5f, .5f),
-                Vector2.zero, Vector2.one * 200);
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            prizes.Add(new Prize { rect = image.rectTransform, quantity = quantity });
+            // 精品陈列卡座（香槟金细边暖奶油底托 + 内嵌柔影材料图标），告别空悬散落感
+            RectTransform cardRt = UiKit.Rect(gift, "Prize", new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(216f, 216f));
+            Image pedestal = cardRt.gameObject.AddComponent<Image>();
+            pedestal.raycastTarget = false;
+            Ui3DKits.ApplySprite(pedestal, "atelier_mat_slot", new Vector2(216f, 216f), null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(pedestal, new Vector2(0f, -8f), new Color(0.42f, 0.22f, 0.14f, 0.26f));
+
+            Image icon = UiKit.Icon(cardRt, "MatIcon", sprite, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.one * 100f);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            RectTransform iconRt = icon.rectTransform;
+            iconRt.anchorMin = new Vector2(0.14f, 0.17f);
+            iconRt.anchorMax = new Vector2(0.86f, 0.89f);
+            iconRt.offsetMin = Vector2.zero;
+            iconRt.offsetMax = Vector2.zero;
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -5f), new Color(0.36f, 0.18f, 0.12f, 0.24f));
+
+            prizes.Add(new Prize { rect = cardRt, quantity = quantity });
         }
 
         void LayoutPrizes()
@@ -506,7 +522,7 @@ namespace DressSort
                 widths[i] = prizes[i].card ? paperH * PaperAspect : mat;
                 width += widths[i];
             }
-            float gap = n <= 1 ? 0f : 18f;
+            float gap = n <= 1 ? 0f : (n <= 3 ? 28f : 18f);
             width += gap * (n - 1);
             const float limit = 980f;
             if (n > 1 && width > limit)
@@ -537,7 +553,11 @@ namespace DressSort
                         prizes[i].sparks[s].sizeDelta = new Vector2(spark, spark);
                 }
                 if (prizes[i].quantity > 0)
-                    EnsureTimes(prizes[i]).rectTransform.localScale = Vector3.one;
+                {
+                    EnsureTimes(prizes[i]);
+                    if (prizes[i].timesBadge != null)
+                        prizes[i].timesBadge.localScale = Vector3.one;
+                }
                 float arc = n <= 1 ? 0f : Mathf.Sin((i + 0.5f) / n * Mathf.PI) * 28f;
                 prizes[i].rest = new Vector2(x + widths[i] * 0.5f, lift + arc);
                 x += widths[i] + gap;
@@ -572,28 +592,18 @@ namespace DressSort
             {
                 doubleButton = Ui3DKits.MakeJellyButton(hud.content, "DoubleMatsButton",
                     "soft_bar_mango", "看视频 材料翻倍", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, y), new Vector2(616f, 146f), 46, Color.white,
-                    outlineText: false, pressedScale: 0.91f, onClick: OnDoubleMaterials);
-                Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -6f));
+                    new Vector2(0f, y), new Vector2(616f, 138f), 44, Color.white,
+                    leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 60f,
+                    outlineText: true, pressedScale: 0.91f, onClick: OnDoubleMaterials);
+                Ui3DKits.AddSoftShadow(doubleButton.targetGraphic, new Vector2(0f, -7f), new Color(0.45f, 0.24f, 0.10f, 0.28f));
 
-                Sprite adSp = Ui3DKits.GetSprite("soft_play_icon", false);
-                if (adSp != null)
-                {
-                    Image adIcon = UiKit.Icon(doubleButton.transform, "AdIcon", adSp, new Vector2(0f, 0.5f),
-                        new Vector2(101f, 8f), new Vector2(69f, 69f));
-                    adIcon.preserveAspect = true;
-                    adIcon.raycastTarget = false;
-                }
                 Text label = doubleButton.GetComponentInChildren<Text>();
                 if (label != null)
                 {
-                    label.rectTransform.anchoredPosition = new Vector2(30f, 8f);
-                    label.rectTransform.sizeDelta = new Vector2(436f, 74f);
                     label.alignment = TextAnchor.MiddleCenter;
                     label.resizeTextForBestFit = true;
                     label.resizeTextMinSize = Ui3DKits.T3;
-                    label.resizeTextMaxSize = 46;
-                    Ui3DKits.AddSoftShadow(label, new Vector2(0f, -2.5f), Ui3DKits.CocoaShadow);
+                    label.resizeTextMaxSize = 44;
                 }
             }
             else
@@ -679,21 +689,21 @@ namespace DressSort
                 float k = Mathf.Clamp01(t / duration);
                 float punch = 1f + Mathf.Sin(k * Mathf.PI) * 0.24f;
                 prize.rect.localScale = new Vector3(punch, punch, 1f);
-                if (label != null)
+                if (prize.timesBadge != null)
                 {
                     float pop = EaseOutBack(Mathf.Clamp01((k - 0.08f) / 0.7f));
-                    label.rectTransform.localScale = new Vector3(pop, pop, 1f);
-                    label.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(-18f, 8f, pop));
+                    prize.timesBadge.localScale = new Vector3(pop, pop, 1f);
+                    prize.timesBadge.anchoredPosition = new Vector2(0f, Mathf.Lerp(-24f, -6f, pop));
                 }
                 if (face != null)
                     face.color = Color.Lerp(Color.white, ink, Mathf.Clamp01((k - 0.12f) / 0.45f));
                 yield return null;
             }
             prize.rect.localScale = Vector3.one;
-            if (label != null)
+            if (prize.timesBadge != null)
             {
-                label.rectTransform.localScale = Vector3.one;
-                label.rectTransform.anchoredPosition = new Vector2(0f, 8f);
+                prize.timesBadge.localScale = Vector3.one;
+                prize.timesBadge.anchoredPosition = new Vector2(0f, -6f);
             }
             if (face != null)
                 face.color = ink;
@@ -702,23 +712,27 @@ namespace DressSort
         Text EnsureTimes(Prize prize)
         {
             if (prize.times != null) return prize.times;
-            float h = Mathf.Max(64f, prize.rect.sizeDelta.y);
-            int size = Mathf.Clamp(Mathf.RoundToInt(h * 0.42f), 30, 52);
-            Text label = UiKit.Label(prize.rect, "Times", "×" + prize.quantity, new Vector2(0.5f, 0f),
-                new Vector2(0f, 8f), new Vector2(Mathf.Max(88f, h * 1.1f), size + 18f), size,
-                new Color(1f, 0.84f, 0.22f, 1f));
-            RectTransform rect = label.rectTransform;
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, 8f);
-            rect.localScale = Vector3.zero;
-            label.fontStyle = FontStyle.Normal;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.raycastTarget = false;
-            Outline outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ui3DKits.CocoaOutline;
-            outline.effectDistance = new Vector2(2.5f, -2.5f);
+            float h = Mathf.Max(120f, prize.rect.sizeDelta.y);
+            int size = Mathf.Clamp(Mathf.RoundToInt(h * 0.17f), 28, 36);
+            float badgeW = Mathf.Clamp(h * 0.48f, 92f, 120f);
+            float badgeH = Mathf.Clamp(size + 20f, 48f, 58f);
+
+            RectTransform badgeRt = UiKit.Rect(prize.rect, "TimesBadge", new Vector2(0.5f, 0f),
+                new Vector2(0f, -6f), new Vector2(badgeW, badgeH));
+            badgeRt.localScale = Vector3.zero;
+            Image badgeImg = badgeRt.gameObject.AddComponent<Image>();
+            badgeImg.raycastTarget = false;
+            Ui3DKits.ApplySprite(badgeImg, "soft_bar_rose", new Vector2(badgeW, badgeH), null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(badgeImg, new Vector2(0f, -4f), new Color(0.42f, 0.14f, 0.20f, 0.30f));
+
+            Text label = Ui3DKits.MakeText(badgeRt, "Times", "×" + prize.quantity, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 3f), new Vector2(badgeW - 14f, badgeH - 6f), size, Color.white,
+                TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(label, Ui3DKits.StrokeBerry, 2.2f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xE2, 0xFF),
+                bottomLip: 1.08f, shadowAlpha: 0.22f);
+
+            prize.timesBadge = badgeRt;
             prize.times = label;
             return label;
         }

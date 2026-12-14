@@ -40,16 +40,16 @@ namespace DressSort
             Ui3DKits.ApplySprite(plusPill, "soft_bar_rose", new Vector2(96f, 52f), null, preserveAspect: false);
             Ui3DKits.MakeText(plusPill.transform, "Text", "+" + WardrobeService.EnergyAdReward,
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(88f, 44f),
-                Ui3DKits.T2, Color.white, TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                Ui3DKits.T2, Color.white, TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.StrokeBerry);
 
-            bodyLabel = Ui3DKits.MakeText(b, "Body",
+            bodyLabel = Ui3DKits.MakeBodyText(b, "Body",
                 "看完一条视频，恢复 " + WardrobeService.EnergyAdReward + " 点体力",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -68f), new Vector2(700f, 64f),
                 Ui3DKits.T2, Ui3DKits.Cocoa);
 
             watchButton = Ui3DKits.MakeJellyButton(b, "WatchBtn", "soft_bar_lime", "看视频领体力",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -214f), new Vector2(520f, 114f),
-                Ui3DKits.T1, Color.white, leadingIconKey: "soft_play_icon", iconSize: 48f,
+                Ui3DKits.T1, Color.white, leadingIconKey: Ui3DKits.Keys.IcoAdPlay, iconSize: 54f,
                 outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(watchButton.targetGraphic, new Vector2(0f, -6f));
             watchButton.gameObject.AddComponent<Ui3DBreathe>();

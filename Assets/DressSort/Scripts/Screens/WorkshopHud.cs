@@ -106,7 +106,7 @@ namespace DressSort
                 new Vector2(-146f, 4f), new Vector2(106f, 106f), preserveAspect: true);
             Ui3DKits.MakeText(titlePlaque.transform, "Title", "图纸工坊", Center,
                 new Vector2(36f, 2f), new Vector2(260f, 72f), 46, CocoaInk,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+                TextAnchor.MiddleCenter, withOutline: false);
 
             // 2. 主体一体化香槟奶油陈列柜（上下自适应伸缩，左右保留 34px 透出两侧法式布卷木架）
             var cabGo = new GameObject("AtelierCabinet", typeof(RectTransform), typeof(Image));
@@ -212,9 +212,9 @@ namespace DressSort
             Image kitten = Art(emptyState, "Sewing", "loom_kitten", Center,
                 new Vector2(0f, 124f), new Vector2(716f, 476f), preserveAspect: true);
             Ui3DKits.AddSoftShadow(kitten, new Vector2(0f, -6f), new Color(0.32f, 0.18f, 0.26f, 0.18f));
-            emptyLabel = Ui3DKits.MakeText(emptyState, "Empty", "", Center,
-                new Vector2(0f, -156f), new Vector2(780f, 118f), 37, CocoaInk,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CreamOutline);
+            emptyLabel = Ui3DKits.MakeBodyText(emptyState, "Empty", "", Center,
+                new Vector2(0f, -156f), new Vector2(780f, 118f), 34, CocoaInk,
+                TextAnchor.MiddleCenter);
             playButton = Ui3DKits.MakeJellyButton(emptyState, "Play", "soft_bar_lime", "继续闯关",
                 Center, new Vector2(0f, -286f), new Vector2(512f, 130f), 44, Color.white,
                 outlineText: true, pressedScale: 0.93f);
@@ -397,17 +397,17 @@ namespace DressSort
                 {
                     Text lbl = tabLabels[i];
                     lbl.color = on ? Color.white : PlumMuted;
-                    Outline ol = lbl.GetComponent<Outline>();
+                    Ui3DKits.StripLegacyTextEffects(lbl);
+                    var fx = lbl.GetComponent<CrispCandyText>();
                     if (on)
                     {
-                        if (ol == null) ol = lbl.gameObject.AddComponent<Outline>();
-                        ol.effectColor = Ui3DKits.CocoaOutline;
-                        ol.effectDistance = new Vector2(2f, -2f);
-                        ol.enabled = true;
+                        Ui3DKits.ApplyCandyText(lbl, Ui3DKits.StrokeBerry, 2.3f,
+                            useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xE2, 0xFF),
+                            bottomLip: 1.08f, shadowAlpha: 0.22f);
                     }
-                    else if (ol != null)
+                    else if (fx != null)
                     {
-                        ol.enabled = false;
+                        fx.enabled = false;
                     }
                 }
             }

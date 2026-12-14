@@ -345,7 +345,8 @@ namespace DressSort
                 countLbl = Ui3DKits.MakeText(badgeRect, "Count", "2", new Vector2(0.5f, 0.5f),
                     new Vector2(0f, 2f), new Vector2(52f, 44f), 30, Color.white,
                     TextAnchor.MiddleCenter, withOutline: false);
-                Ui3DKits.AddSoftShadow(countLbl, new Vector2(0f, -2f), new Color32(142, 22, 46, 220));
+                Ui3DKits.ApplyCandyText(countLbl, Ui3DKits.StrokeBerry, 2.0f,
+                    useGradient: false, bottomLip: 1.05f, shadowAlpha: 0.22f);
 
                 Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                 adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
@@ -492,7 +493,9 @@ namespace DressSort
                     hookCaption = Ui3DKits.MakeText(pr, "Text", "免费解锁", new Vector2(0.5f, 0.5f),
                         new Vector2(-14f, 4f), new Vector2(158f, 48f), 28, Color.white,
                         TextAnchor.MiddleCenter, withOutline: false);
-                    Ui3DKits.AddSoftShadow(hookCaption, new Vector2(0f, -2.5f), new Color32(28, 108, 36, 220));
+                    Ui3DKits.ApplyCandyText(hookCaption, Ui3DKits.StrokeEmerald, 2.0f,
+                        useGradient: true, topColor: Color.white, bottomColor: new Color32(0xF2, 0xFF, 0xD8, 0xFF),
+                        bottomLip: 1.05f, shadowAlpha: 0.22f);
                 }
             }
 
@@ -546,8 +549,18 @@ namespace DressSort
                 hookCaption.rectTransform.anchoredPosition = new Vector2(shiftX, 4f);
                 bool lightBg = !showAd && !hasHookItem;
                 hookCaption.color = lightBg ? Cocoa : Color.white;
-                var sh = hookCaption.GetComponent<Shadow>();
-                if (sh != null) sh.enabled = !lightBg;
+                var fx = hookCaption.GetComponent<CrispCandyText>();
+                if (lightBg)
+                {
+                    if (fx != null) fx.enabled = false;
+                }
+                else
+                {
+                    Ui3DKits.ResolveCandyTextStyle(pillKey, out Color st, out Color gb);
+                    Ui3DKits.ApplyCandyText(hookCaption, st, 2.0f,
+                        useGradient: true, topColor: Color.white, bottomColor: gb,
+                        bottomLip: 1.05f, shadowAlpha: 0.22f);
+                }
                 hookCaption.text = !unlocked
                     ? "免费解锁"
                     : !hasHookItem
@@ -662,9 +675,8 @@ namespace DressSort
                 new Vector2(.5f, .5f), new Vector2(0, 42), new Vector2(790, 982));
             board.raycastTarget = true;
             var title = Ui3DKits.MakeText(board.transform, "Title", "暂停一下", new Vector2(.5f, .5f),
-                new Vector2(0, 163), new Vector2(500, 90), 58, Cocoa,
-                withOutline: true, outlineColor: Ui3DKits.CreamOutline);
-            title.GetComponent<Outline>().effectDistance = new Vector2(3, -3);
+                new Vector2(0, 163), new Vector2(500, 90), 56, Cocoa,
+                withOutline: false);
 
             resumeButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_继续", "lobby_lime", "继续",
                 new Vector2(.5f, .5f), new Vector2(0, 14), new Vector2(524, 142),
@@ -699,12 +711,15 @@ namespace DressSort
                 new Vector2(0f, -12f), new Vector2(500f, 112f));
             Ui3DKits.ApplySprite(ribbon, "soft_bar_rose", new Vector2(500f, 112f), null, preserveAspect: false);
             failTitle = Ui3DKits.MakeText(ribbon.transform, "Title", "步数用完了", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
-                TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
-
-            failBody = Ui3DKits.MakeText(board.transform, "Body", "看视频，再加 5 步", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 224f), new Vector2(620f, 68f), Ui3DKits.T2, Cocoa,
+                new Vector2(0f, 3f), new Vector2(460f, 76f), Ui3DKits.T0, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
+            Ui3DKits.ApplyCandyText(failTitle, Ui3DKits.StrokeBerry, 3.1f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xE2, 0xFF),
+                bottomLip: 1.16f, shadowAlpha: 0.26f);
+
+            failBody = Ui3DKits.MakeBodyText(board.transform, "Body", "看视频，再加 5 步", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 224f), new Vector2(620f, 68f), Ui3DKits.T2, Cocoa,
+                TextAnchor.MiddleCenter);
 
             failAdButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_FailAd", "soft_bar_lime", "看视频 +5步",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 92f), new Vector2(480f, 110f),
@@ -715,7 +730,7 @@ namespace DressSort
                 38, Color.white, outlineText: true, pressedScale: 0.94f);
             failHomeButton = Ui3DKits.MakeJellyButton(board.transform, "Btn_回到首页", "soft_bar_slate", "回到首页",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -192f), new Vector2(480f, 102f),
-                36, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
+                36, Color.white, outlineText: true, pressedScale: 0.94f);
 
             failLayer.gameObject.SetActive(false);
         }

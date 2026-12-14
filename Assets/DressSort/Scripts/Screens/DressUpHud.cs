@@ -600,10 +600,20 @@ namespace DressSort
                 saveLabel.fontSize = Mathf.Max(Ui3DKits.MinFontSize, fontSize);
                 saveLabel.fontStyle = FontStyle.Normal;
                 saveLabel.color = darkInk ? Cocoa : Color.white;
-                Outline ol = saveLabel.GetComponent<Outline>();
-                if (ol != null) ol.enabled = !darkInk;
-                Shadow sh = saveLabel.GetComponent<Shadow>();
-                if (sh != null) sh.enabled = !darkInk;
+                Ui3DKits.StripLegacyTextEffects(saveLabel);
+                var fx = saveLabel.GetComponent<CrispCandyText>();
+                if (!darkInk)
+                {
+                    Ui3DKits.ResolveCandyTextStyle(spriteKey, out Color st, out Color gb);
+                    float r = Mathf.Clamp(saveLabel.fontSize * 0.068f, 2.1f, 3.5f);
+                    Ui3DKits.ApplyCandyText(saveLabel, st, r,
+                        useGradient: true, topColor: Color.white, bottomColor: gb,
+                        bottomLip: 1.14f, shadowAlpha: 0.24f);
+                }
+                else if (fx != null)
+                {
+                    fx.enabled = false;
+                }
                 saveLabel.rectTransform.sizeDelta = new Vector2(width - 42f, 74f);
                 saveLabel.resizeTextForBestFit = true;
                 saveLabel.resizeTextMinSize = Ui3DKits.MinFontSize;
@@ -693,17 +703,17 @@ namespace DressSort
                 if (tabLabels[i] != null)
                 {
                     tabLabels[i].color = on ? Color.white : Cocoa;
-                    Outline ol = tabLabels[i].GetComponent<Outline>();
+                    Ui3DKits.StripLegacyTextEffects(tabLabels[i]);
+                    var fx = tabLabels[i].GetComponent<CrispCandyText>();
                     if (on)
                     {
-                        if (ol == null) ol = tabLabels[i].gameObject.AddComponent<Outline>();
-                        ol.effectColor = Ui3DKits.CocoaOutline;
-                        ol.effectDistance = new Vector2(2f, -2f);
-                        ol.enabled = true;
+                        Ui3DKits.ApplyCandyText(tabLabels[i], Ui3DKits.StrokeBerry, 2.3f,
+                            useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xE2, 0xFF),
+                            bottomLip: 1.08f, shadowAlpha: 0.22f);
                     }
-                    else if (ol != null)
+                    else if (fx != null)
                     {
-                        ol.enabled = false;
+                        fx.enabled = false;
                     }
                 }
             }

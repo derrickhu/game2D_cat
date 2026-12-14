@@ -141,9 +141,10 @@ namespace DressSort
             Ui3DKits.ApplySprite(badge, badgeKey, new Vector2(126f, 88f), null, preserveAspect: false);
             badge.raycastTarget = false;
 
+            Ui3DKits.ResolveCandyTextStyle(badgeKey, out Color badgeStroke, out _);
             Text level = Ui3DKits.MakeText(badge.rectTransform, "Level", "第" + reward.level + "关",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(96f, 56f),
-                Ui3DKits.T4, Color.white, TextAnchor.MiddleCenter, withOutline: true, outlineColor: Ui3DKits.CocoaOutline);
+                Ui3DKits.T4, Color.white, TextAnchor.MiddleCenter, withOutline: true, outlineColor: badgeStroke);
             level.resizeTextForBestFit = true;
             level.resizeTextMinSize = Ui3DKits.MinFontSize;
             level.resizeTextMaxSize = 30;
