@@ -30,6 +30,8 @@ namespace DressSort
         Transform heartMirrorAnchor;
         Transform worldHeroAnchor;
         GameObject worldContactShadow;
+        GameObject worldCastShadow;
+        GameObject catContactShadow;
 
         Material roomMat;
         Material propCatMat;
@@ -298,7 +300,11 @@ namespace DressSort
             catBaseLocalPos = catPos;
 
             propCatMat = MakeBoutiqueMat("Mat_PropLuckyCat", PropsRes + "prop_lucky_cat",
-                Color.white, 0.22f, 20f, 0.22f);
+                new Color(0.99f, 0.96f, 0.92f, 1f), 0.24f, 28f, 0.12f);
+            propCatMat.SetFloat("_IsFace", 0.14f);
+            propCatMat.SetFloat("_BounceStrength", 0.24f);
+            propCatMat.SetVector("_SurfaceWeights", new Vector4(0f, 0f, 0.55f, 0f));
+            propCatMat.SetVector("_RoomFill", new Vector4(1f, 0.94f, 0.84f, 0.65f));
             GameObject catPrefab = Resources.Load<GameObject>(PropsRes + "prop_lucky_cat");
             if (catPrefab != null)
             {
@@ -369,10 +375,38 @@ namespace DressSort
 
         void BuildWorldContactShadow()
         {
+            Shader bubbleSh = Resources.Load<Shader>("Dress3D/Shaders/DressBubble3D")
+                ?? Shader.Find("DressSort/Bubble3D")
+                ?? Shader.Find("Sprites/Default");
+            Texture2D shoeTex = MakeSoftShadowTex(64, twoLobes: true);
+            Texture2D ovalTex = MakeSoftShadowTex(64, twoLobes: false);
+
+            // 1. 人物脚底紧贴接触影 (AO Contact Shadow)：深暖焦糖棕，牢牢把两只小皮鞋“钉”在针织圆毯上！
+            worldContactShadow = MakeShadowQuad("WorldHeroContactShadow", boutiqueRoot.transform,
+                new Vector3(0f, 0.008f, -0.055f), new Vector3(0.82f, 0.54f, 1f),
+                bubbleSh, shoeTex, new Color(0.22f, 0.13f, 0.11f, 0.86f), 2993);
+
+            // 2. 人物左侧阳光斜射地面投影 (Directional Cast Shadow)：向右后方轻柔拖出，赋予实打实的重量与空间纵深！
+            worldCastShadow = MakeShadowQuad("WorldHeroCastShadow", boutiqueRoot.transform,
+                new Vector3(0.18f, 0.004f, 0.11f), new Vector3(1.22f, 0.74f, 1f),
+                bubbleSh, ovalTex, new Color(0.30f, 0.18f, 0.15f, 0.50f), 2991);
+
+            // 3. 3D 小猫爪底接触与地面投影（贴合 luckyCatAnchor，彻底告别小猫悬空感！）
+            if (luckyCatAnchor != null)
+            {
+                catContactShadow = MakeShadowQuad("WorldCatContactShadow", luckyCatAnchor,
+                    new Vector3(0.03f, 0.005f, 0.02f), new Vector3(0.52f, 0.42f, 1f),
+                    bubbleSh, ovalTex, new Color(0.23f, 0.13f, 0.11f, 0.82f), 2992);
+            }
+        }
+
+        GameObject MakeShadowQuad(string name, Transform parent, Vector3 localPos, Vector3 localScale,
+            Shader sh, Texture2D tex, Color color, int queue)
+        {
             // 不用 CreatePrimitive(Quad)，避免 WebGL 裁掉 3D Physics 后报 MeshCollider 不存在
-            worldContactShadow = new GameObject("WorldHeroContactShadow", typeof(MeshFilter), typeof(MeshRenderer));
-            var mf = worldContactShadow.GetComponent<MeshFilter>();
-            var quad = new Mesh { name = "HeroContactShadowQuad" };
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            var mf = go.GetComponent<MeshFilter>();
+            var quad = new Mesh { name = name + "Mesh" };
             quad.vertices = new[]
             {
                 new Vector3(-0.5f, -0.5f, 0f),
@@ -391,25 +425,22 @@ namespace DressSort
             quad.RecalculateNormals();
             quad.RecalculateBounds();
             mf.sharedMesh = quad;
-            worldContactShadow.transform.SetParent(boutiqueRoot.transform, false);
-            worldContactShadow.transform.localPosition = new Vector3(0f, 0.006f, -.115f);
-            worldContactShadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            worldContactShadow.transform.localScale = new Vector3(0.82f, 0.67f, 1f);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = localScale;
 
-            var mr = worldContactShadow.GetComponent<MeshRenderer>();
-            Shader bubbleSh = Resources.Load<Shader>("Dress3D/Shaders/DressBubble3D")
-                ?? Shader.Find("DressSort/Bubble3D")
-                ?? Shader.Find("Sprites/Default");
-            var mat = new Material(bubbleSh != null ? bubbleSh : toonShader) { name = "Mat_HeroWorldShadow" };
-            mat.mainTexture = MakeSoftShadowTex(64);
-            // 阳光蜜桃精品屋暖焦糖柔光接触影（告别冷紫重影）
-            mat.SetColor("_Color", new Color(0.46f, 0.28f, 0.20f, 0.42f));
+            var mr = go.GetComponent<MeshRenderer>();
+            var mat = new Material(sh != null ? sh : toonShader) { name = "Mat_" + name };
+            mat.mainTexture = tex;
+            mat.SetColor("_Color", color);
             mat.SetFloat("_Mode", 4.0f);
             mat.SetFloat("_Opacity", 1.0f);
             mat.SetFloat("_Cull", 0.0f);
-            mat.renderQueue = 2992;
+            mat.renderQueue = queue;
             mr.sharedMaterial = mat;
-            worldContactShadow.SetActive(false);
+            go.SetActive(false);
+            return go;
         }
 
         void ApplyPropMaterial(GameObject go, Material mat, string texResPath)
@@ -466,7 +497,7 @@ namespace DressSort
             else DestroyImmediate(col);
         }
 
-        static Texture2D MakeSoftShadowTex(int size)
+        static Texture2D MakeSoftShadowTex(int size, bool twoLobes = true)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -483,10 +514,17 @@ namespace DressSort
                     float dy = (y - half) / half;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
                     float a = Mathf.Clamp01(1f - d);
-                    // Two close contact lobes under the shoes, in the same quad as the penumbra.
-                    float foot = (Mathf.Abs(dx) - .29f) * 2.65f;
-                    float core = Mathf.Clamp01(1f - foot * foot - dy * dy * 2.6f);
-                    a = .63f * a * a * (3f - 2f * a) + .55f * core * core;
+                    float penumbra = a * a * (3f - 2f * a);
+                    if (twoLobes)
+                    {
+                        float foot = (Mathf.Abs(dx) - .26f) * 2.55f;
+                        float core = Mathf.Clamp01(1f - foot * foot - dy * dy * 2.35f);
+                        a = Mathf.Clamp01(.56f * penumbra + .72f * core * core);
+                    }
+                    else
+                    {
+                        a = Mathf.Clamp01(penumbra * 0.92f);
+                    }
                     px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                 }
             }
@@ -604,9 +642,9 @@ namespace DressSort
         {
             if (sharedStage == null) return;
             bool daylight = activeScreen == ScreenId.Home || activeScreen == ScreenId.Game;
-            // 阳光蜜桃精品屋暖晨光：微暖晴空补光 + 奶油橡木地板反射
-            Color sky = daylight ? new Color(.94f, .96f, 1.00f) : new Color(.96f, .90f, .98f);
-            Color floor = daylight ? new Color(1.00f, .86f, .70f) : new Color(1.00f, .82f, .78f);
+            // 阳光蜜桃精品屋暖晨光（仅点亮左侧拱形窗边缘，绝不泛白！）
+            Color sky = daylight ? new Color(1.00f, .94f, .82f) : new Color(.98f, .90f, .94f);
+            Color floor = daylight ? new Color(.96f, .80f, .64f) : new Color(.96f, .80f, .76f);
             sharedStage.SetRoomLight(daylight, sky, floor);
         }
 
@@ -663,8 +701,13 @@ namespace DressSort
             if (sharedStage == null || !sharedStage.IsReady) return;
             bool direct = UseDirectWorldMode && syncToWorldPlinth;
             sharedStage.SetDirectWorldMode(direct, worldHeroAnchor, outline: false);
+            bool shadowOn = direct && boutiqueRoot != null && boutiqueRoot.activeSelf;
             if (worldContactShadow != null)
-                worldContactShadow.SetActive(direct && boutiqueRoot != null && boutiqueRoot.activeSelf);
+                worldContactShadow.SetActive(shadowOn);
+            if (worldCastShadow != null)
+                worldCastShadow.SetActive(shadowOn);
+            if (catContactShadow != null)
+                catContactShadow.SetActive(shadowOn && luckyCatAnchor != null && luckyCatAnchor.gameObject.activeSelf);
         }
 
         /// <summary>
@@ -777,6 +820,11 @@ namespace DressSort
                 float sway = Mathf.Sin(idleClock * 2.2f) * 3.5f;
                 luckyCatAnchor.localPosition = new Vector3(catBaseLocalPos.x, catBaseLocalPos.y + bounce, catBaseLocalPos.z);
                 luckyCatAnchor.localRotation = Quaternion.Euler(0f, -24f, sway);
+                if (catContactShadow != null)
+                {
+                    catContactShadow.transform.localPosition = new Vector3(0.03f, 0.005f - bounce, 0.02f);
+                    catContactShadow.transform.localRotation = Quaternion.Euler(90f, 0f, -sway);
+                }
             }
 
             // 心形镜柔和呼吸缩放

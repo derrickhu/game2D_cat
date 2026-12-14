@@ -409,17 +409,17 @@ namespace DressSort
 
             CacheSkeleton(heroInstance.transform);
 
-            // 创建 5 套盲盒手办哑光 PVC 材质（完整保留原版混元 3D 高颜值头模质感 + 烘焙 3D AO + 舞台底面暖反光）
-            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.90f, 0.22f, 0.12f, 22f, 0.14f);
+            // 创建 5 套盲盒手办哑光 PVC 材质（强化立体层次与饱和度，降低 bodyMat faceSoft 让手臂双腿饱满立体！）
+            faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.78f, 0.22f, 0.14f, 24f, 0.12f);
             faceMat.mainTextureScale = Vector2.one;
             faceMat.mainTextureOffset = Vector2.zero;
 
-            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.72f, 0.42f, 0.16f, 20f, 0.20f);
-            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.14f, 0.62f, 0.14f, 21f, 0.19f);
+            bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.34f, 0.42f, 0.18f, 24f, 0.15f);
+            dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.08f, 0.62f, 0.20f, 22f, 0.16f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
 
-            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.76f, 0.22f, 0.19f, 24f, 0.18f);
-            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.48f, 1.00f, 0.26f, 14f, 0.28f);
+            hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.72f, 0.22f, 0.22f, 26f, 0.16f);
+            wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.36f, 1.00f, 0.26f, 16f, 0.22f);
 
             foreach (var smr in heroInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -611,8 +611,8 @@ namespace DressSort
             mat.SetFloat("_SoftWrap", 1.0f);
             mat.SetFloat("_SpecStrength", specStrength);
             mat.SetFloat("_SpecPower", specPower);
-            mat.SetFloat("_BounceStrength", 0.78f);
-            mat.SetVector("_LightDir", new Vector4(-0.36f, 0.68f, -0.64f, 0f));
+            mat.SetFloat("_BounceStrength", 0.45f);
+            mat.SetVector("_LightDir", new Vector4(-0.46f, 0.66f, -0.59f, 0f));
             return mat;
         }
 

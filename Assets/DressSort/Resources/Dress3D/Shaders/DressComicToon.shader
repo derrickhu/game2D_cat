@@ -179,93 +179,139 @@ Shader "DressSort/ComicToon3D"
 
                 if (_SoftWrap > 0.01)
                 {
-                    // === 盲盒黏土人哑光 PVC 手办 PBR-Toon 渲染 ===
+                    // === Scheme A 商业级盲盒手办 (PopMart / Pixar) 立体哑光 PVC + 织物 PBR-Toon 着色 ===
+                    // 核心色彩科学（彻底去发白 + 去黄裙暗部发灰绿 + 去颈臂皮肤发冷灰）：
+                    // 1. 按 _SurfaceWeights + tex.a 精准分离「头发 / 瓷肌(含颈臂) / 亮漆皮鞋 / 织物裙身 / 洁白领口」五大材质；
+                    // 2. 头发与布料采用自色相深影 pow(baseCol, 1.42)（黄裙暗部→暖蜜金、青裙→宝石青、红裙→红丝绒，0 发灰发绿）；
+                    // 3. 面部与颈臂皮肤独立走暖桃瓷肌次表面阴影 (0.90, 0.77, 0.75)，彻底根治冷灰暗部；
+                    // 4. 浅色高明度裙子（如柠檬黄）自动触发 paleBoost 防漂白提纯，洁白领口/蕾丝严格豁免。
+                    float isHairPx = _SurfaceWeights.x * saturate(tex.a);
+                    float isFacePx = saturate(_SurfaceWeights.x * (1.0 - saturate(tex.a)) + _SurfaceWeights.w);
+                    float isBodyPx = _SurfaceWeights.y * (1.0 - _SurfaceWeights.w);
+                    float isClothPx = _SurfaceWeights.z;
+
+                    // 1) 防发白质感提纯（仅作用于头发与有色布料，洁白领口/瓷肌保持清透不发脏）
+                    float preLuma = dot(baseCol, float3(0.299, 0.587, 0.114));
+                    float preSat = max(baseCol.r, max(baseCol.g, baseCol.b)) - min(baseCol.r, min(baseCol.g, baseCol.b));
+                    float isPureWhiteTrim = smoothstep(0.84, 0.94, preLuma) * (1.0 - smoothstep(0.04, 0.11, preSat));
+                    float isGlossShoe = isBodyPx * step(preLuma, 0.48) * step(baseCol.b * 1.12, baseCol.r);
+                    float isSkinPx = saturate(isFacePx + isBodyPx * (1.0 - isGlossShoe));
+
+                    // 头发：去粉白雾气，加深温润焦糖栗棕层次与丝绸感（色相平衡不偏荧光橘）
+                    if (isHairPx > 0.01)
+                    {
+                        float3 richHair = pow(max(baseCol, float3(0.001, 0.001, 0.001)), float3(1.18, 1.20, 1.21));
+                        float hL = dot(richHair, float3(0.299, 0.587, 0.114));
+                        richHair = saturate(hL + (richHair - hL) * 1.18);
+                        baseCol = lerp(baseCol, richHair, isHairPx);
+                    }
+
+                    // 服装：去浅色漂白感（浅黄/浅粉触发 paleBoost 变浓郁奶糖色；深色裙保持丝绒稳重；白领/蕾丝豁免）
+                    if (isClothPx > 0.01)
+                    {
+                        float dyeWeight = isClothPx * (1.0 - isPureWhiteTrim);
+                        float paleBoost = smoothstep(0.64, 0.90, preLuma) * smoothstep(0.08, 0.25, preSat);
+                        float gPow = 1.12 + 0.15 * paleBoost;
+                        float3 richCloth = pow(max(baseCol, float3(0.001, 0.001, 0.001)),
+                            float3(gPow, gPow + 0.01 * paleBoost, gPow + 0.04 * paleBoost));
+                        float cL = dot(richCloth, float3(0.299, 0.587, 0.114));
+                        richCloth = saturate(cL + (richCloth - cL) * (1.28 + 0.20 * paleBoost));
+                        baseCol = lerp(baseCol, richCloth, dyeWeight);
+                    }
+
+                    // 2) 立体雕塑感球体明暗分布 + 分材质自色相高级阴影
+                    float effFace = lerp(_IsFace, 0.08, isHairPx);
                     float hl = ndl * 0.5 + 0.5;
                     float litFactor = lerp(
-                        smoothstep(0.16, 0.74, hl),
-                        smoothstep(0.08, 0.66, hl),
-                        _IsFace
+                        smoothstep(0.18, 0.78, hl),
+                        smoothstep(0.10, 0.70, hl),
+                        effFace
                     );
-                    float occLit = litFactor * lerp(0.52, 1.0, ao);
+                    float occLit = litFactor * lerp(0.46, 1.0, ao);
 
-                    float3 clothShadow = float3(0.75, 0.69, 0.84);
-                    float3 faceShadow  = float3(0.92, 0.80, 0.82);
-                    float3 shadowTint  = lerp(clothShadow, faceShadow, _IsFace);
+                    // 服装自色相浓影：每色暗部向高饱和深同色相沉淀（黄→蜜金、青→宝石青、红→红丝绒），白领保持清透珍珠暖影
+                    float3 clothShaded = pow(max(baseCol, float3(0.015, 0.015, 0.015)), float3(1.42, 1.42, 1.42)) * float3(0.76, 0.72, 0.76);
+                    clothShaded = lerp(clothShaded, baseCol * float3(0.79, 0.77, 0.83), isPureWhiteTrim);
 
-                    float3 clothLit = float3(1.05, 1.04, 1.02);
-                    float3 faceLit  = float3(1.10, 1.05, 1.02);
-                    float3 litTint  = lerp(clothLit, faceLit, _IsFace);
+                    // 头发自色相暖栗丝绸影（适配所有深浅/彩色发色）
+                    float3 hairShaded = pow(max(baseCol, float3(0.015, 0.015, 0.015)), float3(1.38, 1.42, 1.44)) * float3(0.70, 0.60, 0.58);
 
-                    float3 lit = baseCol * lerp(shadowTint, litTint, occLit);
+                    // 瓷肌 & 肢体暖桃次表面阴影（彻底告别冷灰脖子与手臂）+ 漆皮鞋深焦糖影
+                    float3 skinShaded = baseCol * lerp(float3(0.89, 0.76, 0.74), float3(0.91, 0.78, 0.76), isFacePx);
+                    skinShaded = lerp(skinShaded, baseCol * float3(0.50, 0.38, 0.40), isGlossShoe);
 
-                    // 暖蜜桃次表面散射 (SSS) 终结带（严禁 pow(负数, 2.0)，避免 Metal/WebGL2 产生 NaN 亮斑！）
-                    float sd = (ndl + 0.06) * 2.8;
+                    float3 shadedCol = clothShaded;
+                    shadedCol = lerp(shadedCol, skinShaded, saturate(isSkinPx + isGlossShoe));
+                    shadedCol = lerp(shadedCol, hairShaded, isHairPx);
+
+                    float3 litTint = lerp(float3(1.01, 1.00, 0.98), float3(1.03, 0.995, 0.975), isSkinPx);
+                    float3 lit = lerp(shadedCol, baseCol * litTint, occLit);
+
+                    // 强化接缝/刘海下/领口下/裙摆内侧的烘焙 AO 实体重量感（瓷肌柔和防下巴发脏，头发与布料扎实沉稳）
+                    float aoFloor = lerp(0.74, 0.87, isSkinPx);
+                    lit *= lerp(aoFloor, 1.0, ao);
+
+                    // 暖蜜桃次表面散射 (SSS) 终结带（给皮肤和柔软布料带来温润透光呼吸感）
+                    float sd = (ndl + 0.04) * 3.0;
                     float sss = exp(-(sd * sd)) * ao;
-                    lit += baseCol * float3(0.11, 0.045, 0.032) * (sss * (0.45 + 0.55 * _IsFace));
+                    lit += baseCol * float3(0.11, 0.044, 0.028) * (sss * (0.40 + 0.52 * isSkinPx));
 
-                    // 哑光 PVC 柔光箱高光
+                    // 3) 材质区分高光（皮鞋亮漆高光 / 头发弧面缎光带 / 织物柔光 / 瓷肌哑光）
                     float3 H = normalize(L + V);
                     float ndh = max(1e-4, dot(N, H));
                     float luma = dot(baseCol, float3(0.299, 0.587, 0.114));
                     float sat = max(baseCol.r, max(baseCol.g, baseCol.b)) - min(baseCol.r, min(baseCol.g, baseCol.b));
-                    float isGlossShoe = step(0.5, _IsFace) * step(luma, 0.42) * step(baseCol.b * 1.20, baseCol.r) * (1.0 - hairMask);
-                    float isMatteSkin = step(0.5, _IsFace) * smoothstep(0.70, 0.82, luma) * (1.0 - smoothstep(0.16, 0.28, sat)) * (1.0 - hairMask);
-                    float specPow = lerp(_SpecPower, 44.0, isGlossShoe);
-                    float specMul = lerp(_SpecStrength, max(_SpecStrength * 2.5, 0.42), isGlossShoe);
-                    specMul *= lerp(1.0, 0.14, isMatteSkin);
-                    float specMask = smoothstep(-0.05, 0.40, ndl) * ao;
-                    // 饱和低亮度布料（深红/藏青/墨绿）：纯白高光与轮廓光会变成发灰油光条纹 → 按布料色相染色并降强度，保丝绒哑光 PVC 质感（清透水手蓝等中高亮度色 k≈0 不受影响）
-                    float clothK = smoothstep(0.18, 0.40, sat * (1.0 - luma)) * (1.0 - step(0.5, _IsFace)) * (1.0 - hairMask);
+                    float isMatteSkin = isSkinPx * smoothstep(0.68, 0.80, luma) * (1.0 - smoothstep(0.16, 0.28, sat));
+                    float specPow = lerp(_SpecPower, 48.0, isGlossShoe);
+                    float specMul = lerp(_SpecStrength, max(_SpecStrength * 2.8, 0.50), isGlossShoe);
+                    specMul *= lerp(1.0, 0.08, isMatteSkin);
+                    float specMask = smoothstep(0.00, 0.46, ndl) * ao;
+                    float clothK = smoothstep(0.16, 0.38, sat * (1.0 - luma)) * (1.0 - effFace) * (1.0 - isHairPx);
                     specMul *= lerp(1.0, 0.55, clothK);
-                    float3 specCol = lerp(float3(1.0, 0.985, 0.965), saturate(baseCol * 0.55 + 0.45), clothK);
+                    float3 specCol = lerp(float3(1.0, 0.975, 0.94), saturate(baseCol * 0.55 + 0.45), clothK);
                     float spec = pow(ndh, specPow) * specMask * specMul;
-                    spec *= 1.0h - dot(_SurfaceWeights.xyz, half3(.50h, .0h, .38h)) - .85h * _SurfaceWeights.w;
+                    spec *= 1.0h - dot(_SurfaceWeights.xyz, half3(.35h, .0h, .28h)) - .82h * _SurfaceWeights.w;
                     lit += specCol * spec;
 
-                    // 暖粉秀台底面反光 + 柔和舞台暖金轮廓光
-                    float floorBounce = saturate(-N.y * 0.75 + 0.15) * _BounceStrength * ao;
-                    lit += baseCol * float3(0.14, 0.10, 0.08) * floorBounce;
+                    // 4) 克制暖木地板反射 + 方向性左窗晨光轮廓（只照向光侧，绝不给暗部蒙白雾！）
+                    float floorBounce = saturate(-N.y * 0.72 + 0.10) * _BounceStrength * ao;
+                    lit += baseCol * float3(0.08, 0.055, 0.040) * floorBounce;
 
-                    float rim = pow(max(1e-4, saturate(1.0 - ndv)), 2.8) * saturate(N.y * 0.45 + 0.65) * ao;
-                    float3 rimCol = lerp(float3(1.0, 0.94, 0.89), saturate(baseCol * 0.50 + 0.50), clothK);
-                    lit += rimCol * (rim * _RimStrength * lerp(1.0, 0.48, _IsFace) * lerp(1.0, 0.70, clothK));
+                    float sunFacing = smoothstep(-0.15, 0.65, ndl);
+                    float rim = pow(max(1e-4, saturate(1.0 - ndv)), 3.0) * saturate(N.y * 0.45 + 0.55) * sunFacing * ao;
+                    float3 rimCol = lerp(float3(1.0, 0.94, 0.85), saturate(baseCol * 0.55 + 0.45), clothK);
+                    lit += rimCol * (rim * _RimStrength * lerp(0.85, 0.28, isSkinPx));
 
-                    // Hero only. Soft grazing light from the open side of the set.
-                    // Compensate for the broad baked key, preserving dark dyed cloth.
+                    // 5) 实体手办重量感微调（暗部边缘微压深 + 头发缎光天使环 + 褶皱立体强化）
                     if (_RoomFill.a > 0.0)
                     {
                         half facing = saturate(ndv);
                         half edge = 1.0h - facing;
-                        half side = saturate(0.52h + 0.46h * N.x + 0.24h * N.y);
-                        half occlusion = lerp(0.68h, 1.0h, ao);
-                        half fill = (1.0h - smoothstep(-0.42h, 0.80h, ndl)) * occlusion;
-                        half fabric = _FloorFill.a;
-                        half3 reflectance = lerp(0.38h + 0.62h * baseCol, 0.14h + 0.86h * baseCol, clothK);
-                        half edgeLight = edge * (0.55h + side) * smoothstep(-0.8h, 0.38h, N.y);
-                        half3 ambient = _RoomFill.rgb * (edgeLight * (0.26h + 0.12h * fabric) + 0.08h * fill);
-                        ambient += _FloorFill.rgb * (0.115h * floorBounce);
-                        half form = (1.0h - 0.17h * fill - 0.10h * (1.0h - ao)) * (1.0h - 0.035h * fabric);
-                        lit = lerp(lit, lit * form + ambient * reflectance * occlusion, _RoomFill.a);
-
-                        // Follow the curved hair mass with a wide satin lobe and soft shoulder.
-                        half band = N.y - .48h + .17h * N.x;
-                        half shine = saturate(1.0h - band * band * 11.0h);
-                        half softKey = smoothstep(-.25h, .95h, ndl);
+                        half softKey = smoothstep(-0.22h, 0.90h, ndl);
                         half shade = 1.0h - softKey;
-                        lit *= 1.0h - _SurfaceWeights.x * (.012h + .095h * shade);
-                        lit += _SurfaceWeights.x * shine * shine * facing * ao *
-                               (.025h + .065h * softKey) * half3(1, .86h, .72h);
 
-                        // Warm the skin terminator without lifting eyes or leather shoes.
-                        half skin = _SurfaceWeights.y * smoothstep(.48h, .78h, luma);
-                        half3 peach = baseCol * half3(1.075h,1.02h,1.00h);
-                        lit = lerp(lit, peach, skin * .58h);
-                        lit += skin * half3(.027h,.003h,.005h) * (.5h + shade);
+                        // 背光边缘天鹅绒实体收边（头发/布料厚实立出，瓷肌柔和不发灰）
+                        half edgeWeight = lerp(0.22h, 0.10h, isSkinPx);
+                        half shadowEdgeDark = edge * edge * (0.45h + 0.55h * shade);
+                        lit *= 1.0h - shadowEdgeDark * edgeWeight;
 
-                        // Emphasize the actual pleat normals and occlusion in the cloth.
-                        half fold = saturate(.54h - .78h * ndl + .38h * (1.0h - ao));
-                        lit *= 1.0h - _SurfaceWeights.z * (.032h + fold * half3(.30h,.245h,.16h));
-                        lit += _SurfaceWeights.z * reflectance * (.056h * softKey * softKey * ao);
+                        // 仅来自左侧拱形窗的温柔晨光侧缘补光（强度严格克制，绝不发白！）
+                        half leftWindow = saturate(-N.x * 0.85h + 0.25h) * smoothstep(-0.4h, 0.5h, N.y);
+                        lit += _RoomFill.rgb * (edge * edge * leftWindow * 0.10h * ao) * (0.45h + 0.55h * baseCol);
+
+                        // 头发饱满弧面天使环光泽（仅作用于 isHairPx，面部绝不油亮！）
+                        half band = N.y - 0.44h + 0.16h * N.x;
+                        half shine = saturate(1.0h - band * band * 13.0h);
+                        lit += isHairPx * shine * shine * facing * ao * (0.04h + 0.11h * softKey) * half3(1.0h, 0.90h, 0.78h);
+
+                        // 肌肤暖桃立体过渡（保留瓷肌温柔红晕，暗侧微微暖桃红不发灰）
+                        half skinW = isSkinPx * smoothstep(0.45h, 0.76h, luma);
+                        lit += skinW * half3(0.026h, 0.002h, -0.004h) * (0.35h + 0.65h * shade);
+
+                        // 裙子立体褶皱等色相压深（等比例压暗绝不把黄裙压偏灰绿，同时叠加向光丝绸柔光）
+                        half fold = saturate(0.54h - 0.80h * ndl + 0.44h * (1.0h - ao));
+                        lit *= 1.0h - isClothPx * (0.025h + fold * 0.19h);
+                        lit += isClothPx * (0.35h + 0.65h * baseCol) * (0.055h * softKey * softKey * ao);
                     }
 
                     // 3D 拖拽磁吸高亮 / 归类流光加成（默认 0 零开销）
