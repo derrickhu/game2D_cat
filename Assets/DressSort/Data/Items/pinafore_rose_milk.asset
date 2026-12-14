@@ -19,6 +19,6 @@ MonoBehaviour:
   worn: {fileID: 0}
   wornBack: {fileID: 0}
   boardEligible: 1
-  accent: {r: 0.956863, g: 0.643137, b: 0.729412, a: 1}
+  accent: {r: 0.980392, g: 0.345098, b: 0.549020, a: 1}
   unlockedFromStart: 0
   layeredWithHair: 1

@@ -740,21 +740,24 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 3 区语义染色配色（Starter tpl_* 与 6 套 Wave-2 重建廓形共用，且与 Blender Board25D/Icons 渲染公式严格一致）：
-        /// R=主面料 / G=白领·蕾丝·绒边 / B=蝴蝶结·腰带。
+        /// 3 区语义染色配色（Starter tpl_* 与 6 套 Wave-2 重建廓形共用，且与 Blender Sunlit Board25D/Icons 渲染公式严格一致）：
+        /// R=主面料（取消旧版 10% 混白漂白，保持高饱和阳光糖果色） / G=暖象牙白领·蕾丝·绒边 / B=蝴蝶结·腰带。
         /// </summary>
         public static void ComputeZoneTints(ItemDef dress, out Color fabricCol, out Color trimCol, out Color accentCol)
         {
-            Color acc = dress != null ? dress.accent : new Color(0.95f, 0.65f, 0.74f, 1f);
+            Color acc = dress != null ? dress.accent : new Color(0.95f, 0.48f, 0.66f, 1f);
             float lum = acc.r * 0.299f + acc.g * 0.587f + acc.b * 0.114f;
-            fabricCol = lum < 0.30f
-                ? Color.Lerp(acc, new Color(0.24f, 0.22f, 0.30f, 1f), 0.18f)
-                : Color.Lerp(acc, Color.white, 0.10f);
+            fabricCol = lum < 0.26f
+                ? Color.Lerp(acc, new Color(0.20f, 0.18f, 0.28f, 1f), 0.10f)
+                : acc;
             fabricCol.a = 1f;
             trimCol = new Color(1.0f, 0.992f, 0.976f, 1f);
-            accentCol = lum < 0.35f
-                ? new Color(1.0f, 0.92f, 0.72f, 1f)
-                : Color.Lerp(acc, new Color(0.94f, 0.42f, 0.56f, 1f), 0.42f);
+            if (lum < 0.34f)
+                accentCol = new Color(1.0f, 0.89f, 0.60f, 1f);
+            else if (lum > 0.85f)
+                accentCol = new Color(0.98f, 0.56f, 0.36f, 1f);
+            else
+                accentCol = Color.Lerp(acc, new Color(0.96f, 0.34f, 0.52f, 1f), 0.36f);
             accentCol.a = 1f;
         }
 

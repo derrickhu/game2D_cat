@@ -18,7 +18,7 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: fbd4ab5c6d1414881b5f18d2f6f3895d, type: 3}
   worn: {fileID: 21300000, guid: 5b5bd7c49cb9e4d519b12fcc6f227c72, type: 3}
   wornBack: {fileID: 0}
-  boardEligible: 1
+  boardEligible: 0
   accent: {r: 0.76862746, g: 0.627451, b: 0.47058824, a: 1}
   unlockedFromStart: 0
   layeredWithHair: 1
