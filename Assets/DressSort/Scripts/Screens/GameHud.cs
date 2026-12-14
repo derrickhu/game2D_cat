@@ -10,9 +10,9 @@ namespace DressSort
     public partial class GameHud : MonoBehaviour
     {
         public const int MaxHangers = 8;
-        const float BaseDockY = 96f;
-        const float ToolSize = 156f;
-        const float ToolSpreadX = 278f;
+        const float BaseDockY = 104f;
+        const float ToolSize = 160f;
+        const float ToolSpreadX = 286f;
         const float HookPillOffsetY = -70f;
         const float HookPillHalfH = 34f;
 
@@ -301,26 +301,33 @@ namespace DressSort
         Button BuildBooster(string caption, string iconKey, float x, bool hasStock, GameDatabase db,
             out Image faceImg, out Text captionLbl, out Image badgeBg, out Text countLbl, out Image adMark)
         {
-            // Scheme A 裸 3D 玩具道具：彻底取消旧米色大方块底托，让高光 3D 道具直接悬浮在阳光橡木地板上！
+            // Scheme A 高对比度 3D 青瓷奶油圆台底座（与暖橡木地板形成鲜明冷暖与明暗反差）+ 突出立体道具 + 深梅子高可读白字胶囊！
             RectTransform rect = UiKit.Rect(transform, "Btn_" + caption, new Vector2(0.5f, 0f),
                 new Vector2(x, currentDockY), new Vector2(ToolSize, ToolSize));
 
             faceImg = rect.gameObject.AddComponent<Image>();
-            faceImg.color = new Color(1f, 1f, 1f, 0f);
             faceImg.raycastTarget = true;
+            Skin(faceImg, "sunlit_booster_pad");
+            faceImg.preserveAspect = true;
 
             Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
             Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 8f), new Vector2(138f, 138f));
+                new Vector2(0f, 16f), new Vector2(126f, 126f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.gameObject.SetActive(icoSp != null);
-            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -10f), new Color(0.38f, 0.22f, 0.12f, 0.36f));
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -6f), new Color(0.22f, 0.36f, 0.36f, 0.32f));
 
-            // 精致低调的可可小字标签（无底框不抢戏，清晰传达功能）
-            captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -68f), new Vector2(140f, 36f),
-                26, new Color32(106, 62, 42, 235), TextAnchor.MiddleCenter,
+            // 精致深梅子圆角文字胶囊（与首页双翼标签视觉统一，白字对比度 >9:1，在橡木地板上清晰醒目！）
+            RectTransform pillRt = UiKit.Rect(rect, "LabelPill", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -64f), new Vector2(124f, 40f));
+            var pillImg = pillRt.gameObject.AddComponent<Image>();
+            pillImg.raycastTarget = false;
+            Ui3DKits.ApplySprite(pillImg, "sunlit_wing_pill", new Vector2(124f, 40f), null, preserveAspect: false);
+
+            captionLbl = Ui3DKits.MakeText(pillRt, "Label", caption, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 2f), new Vector2(116f, 36f),
+                26, Color.white, TextAnchor.MiddleCenter,
                 withOutline: false);
 
             badgeBg = null;
@@ -329,7 +336,7 @@ namespace DressSort
             if (hasStock)
             {
                 RectTransform badgeRect = UiKit.Rect(rect, "Badge", new Vector2(0.5f, 0.5f),
-                    new Vector2(46f, -32f), new Vector2(58f, 58f));
+                    new Vector2(54f, 52f), new Vector2(58f, 58f));
                 badgeBg = badgeRect.gameObject.AddComponent<Image>();
                 Skin(badgeBg, "soft_badge");
                 badgeBg.preserveAspect = true;
@@ -342,14 +349,14 @@ namespace DressSort
 
                 Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                 adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
-                    new Vector2(46f, -32f), new Vector2(48f, 48f));
+                    new Vector2(54f, 52f), new Vector2(48f, 48f));
                 adMark.preserveAspect = true;
                 adMark.raycastTarget = false;
                 adMark.gameObject.SetActive(false);
             }
 
             Button btn = MakeHit(faceImg);
-            Ui3DPressSquish.Attach(btn, 0.90f);
+            Ui3DPressSquish.Attach(btn, 0.91f);
             return btn;
         }
 
@@ -367,15 +374,9 @@ namespace DressSort
             bool hasStock = count > 0;
             if (face != null)
             {
-                face.sprite = null;
-                face.color = new Color(1f, 1f, 1f, 0f);
-                Transform ico = face.transform.Find("Icon");
-                if (ico != null)
-                {
-                    var icoImg = ico.GetComponent<Image>();
-                    if (icoImg != null)
-                        icoImg.color = armed ? new Color(1f, 0.96f, 0.78f, 1f) : Color.white;
-                }
+                Skin(face, armed ? "sunlit_booster_pad_armed" : "sunlit_booster_pad");
+                face.preserveAspect = true;
+                face.color = hasStock || armed ? Color.white : new Color(0.92f, 0.94f, 0.95f, 0.92f);
             }
             if (badgeBg != null)
                 badgeBg.gameObject.SetActive(hasStock);

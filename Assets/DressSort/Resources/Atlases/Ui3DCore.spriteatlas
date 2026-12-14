@@ -74,6 +74,7 @@ SpriteAtlas:
     - 086cfd703b78d45f0b5345f66b3d6980: 21300000
     - 2f98dc80d17d44763b10bcda41ea69f6: 21300000
     - 57a97da0803f64c41a2a7aa9a47674a0: 21300000
+    - 2e8298c0314c64420b565c8eec5dd952: 21300000
     - cf13e1d09f0dc46f99fa68399e316273: 21300000
     - a865afd0046d44b928f4715a6941ad5f: 21300000
     - 2fce70f0635d54335a8a4f51fa14f48c: 21300000
@@ -114,6 +115,7 @@ SpriteAtlas:
     - fb052c74a78dc477592358870fb16d88: 21300000
     - 0b7b55846ba3a47e3964566d7c2ddf8d: 21300000
     - 90c575848057d4e568a1bd656a1ebd9d: 21300000
+    - a76f76f44ff3a4a0ebb3c16611855f59: 21300000
     - ba0316454dd544c7b8d7367a1793c11d: 21300000
     - 74448745121ba424386c7d2a5bef1abc: 21300000
     - 3476c8453daea4245be75f122598b56c: 21300000
@@ -223,6 +225,7 @@ SpriteAtlas:
   - {fileID: 21300000, guid: 086cfd703b78d45f0b5345f66b3d6980, type: 3}
   - {fileID: 21300000, guid: 2f98dc80d17d44763b10bcda41ea69f6, type: 3}
   - {fileID: 21300000, guid: 57a97da0803f64c41a2a7aa9a47674a0, type: 3}
+  - {fileID: 21300000, guid: 2e8298c0314c64420b565c8eec5dd952, type: 3}
   - {fileID: 21300000, guid: cf13e1d09f0dc46f99fa68399e316273, type: 3}
   - {fileID: 21300000, guid: a865afd0046d44b928f4715a6941ad5f, type: 3}
   - {fileID: 21300000, guid: 2fce70f0635d54335a8a4f51fa14f48c, type: 3}
@@ -263,6 +266,7 @@ SpriteAtlas:
   - {fileID: 21300000, guid: fb052c74a78dc477592358870fb16d88, type: 3}
   - {fileID: 21300000, guid: 0b7b55846ba3a47e3964566d7c2ddf8d, type: 3}
   - {fileID: 21300000, guid: 90c575848057d4e568a1bd656a1ebd9d, type: 3}
+  - {fileID: 21300000, guid: a76f76f44ff3a4a0ebb3c16611855f59, type: 3}
   - {fileID: 21300000, guid: ba0316454dd544c7b8d7367a1793c11d, type: 3}
   - {fileID: 21300000, guid: 74448745121ba424386c7d2a5bef1abc, type: 3}
   - {fileID: 21300000, guid: 3476c8453daea4245be75f122598b56c, type: 3}
@@ -371,6 +375,7 @@ SpriteAtlas:
   - soft_swap_icon
   - lobby_checkin
   - lobby_ink
+  - sunlit_booster_pad
   - loom_hoop
   - ico_star
   - soft_bar_mango
@@ -411,6 +416,7 @@ SpriteAtlas:
   - ico_checkin
   - loom_dye_red
   - soft_slate
+  - sunlit_booster_pad_armed
   - stage_bg
   - atelier_alarm
   - btn_rose
