@@ -163,7 +163,7 @@ namespace DressSort.EditorTools
                 || file == "btn_plus_emerald" || file == "btn_close_rose" || file == "soft_blue"
                 || file == "modal_ribbon_rose" || file == "modal_ribbon_aqua" || file == "modal_ribbon_gold"
                 || file == "fx_vfx_beam" || file == "fx_vfx_starburst" || file == "fx_vfx_trail" || file == "fx_vfx_puff"
-                || file == "wipe_diamond" || file == "lane_chevron")
+                || file == "lane_chevron")
             {
                 // Bespoke Tier-1 sculpted art & optical VFX pieces — render simple without 9-slice distortion
                 importer.spriteBorder = Vector4.zero;

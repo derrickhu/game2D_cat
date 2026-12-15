@@ -115,35 +115,6 @@ def extract_black_vfx(crop: Image.Image, max_w: int, max_h: int, gamma: float = 
     return canvas
 
 
-def render_wipe_diamond(size: int = 128, ss: int = 4) -> Image.Image:
-    """Sleek beveled sky-blue diamond tile for Parking-Jam-Flow-style diagonal wave screen wipe."""
-    S = size * ss
-    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) + 0.5
-    cx = cy = S * 0.5
-    # Manhattan distance for crisp diamond with tiny soft rounded corner
-    dx = np.abs(xx - cx)
-    dy = np.abs(yy - cy)
-    half = S * 0.48
-    d = (dx + dy) - half
-    alpha = np.clip(0.5 - d / (1.4 * ss), 0.0, 1.0)
-    inner = np.maximum(-d, 0.0) / half  # 0 at edge, 1 at center
-
-    # Pure joyful royal sky blue (#50B4FF top -> #2986EB bottom) + subtle faceted inner bevel
-    ny = np.clip((yy - (cy - half)) / (2.0 * half), 0.0, 1.0)[:, :, None]
-    c_top = np.array([86.0, 184.0, 255.0], dtype=np.float32)
-    c_bot = np.array([42.0, 134.0, 236.0], dtype=np.float32)
-    rgb = c_top * (1.0 - ny) + c_bot * ny
-
-    # Faceted inner highlight on upper-left edges, gentle shade on lower-right edges
-    edge_band = np.clip(1.0 - inner / 0.14, 0.0, 1.0)
-    upper_left = ((xx - cx) + (yy - cy) < 0).astype(np.float32)
-    rgb = rgb + (255.0 - rgb) * (edge_band * upper_left * 0.24)[:, :, None]
-    rgb = rgb * (1.0 - edge_band * (1.0 - upper_left) * 0.18)[:, :, None]
-
-    rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha * 255.0, 0, 255)]).astype(np.uint8)
-    return Image.fromarray(rgba, "RGBA").resize((size, size), Image.Resampling.LANCZOS)
-
-
 def render_low_steps_glow(size: int = 256, ss: int = 2) -> Image.Image:
     """9-sliced soft inner crimson-coral glowing frame for diegetic low-moves wardrobe alert."""
     S = size * ss
@@ -207,11 +178,9 @@ def main():
     vfx_trail.save(OUT_DIR / "fx_vfx_trail.png")
     vfx_puff.save(OUT_DIR / "fx_vfx_puff.png")
 
-    # 3. Bake Diamond Wipe Tile, Low-Steps Cabinet Alert Glow, and Lane Chevron
-    diamond = render_wipe_diamond(128)
+    # 3. Bake Low-Steps Cabinet Alert Glow and Lane Chevron
     low_glow = render_low_steps_glow(256)
     chevron = render_lane_chevron(64)
-    diamond.save(OUT_DIR / "wipe_diamond.png")
     low_glow.save(OUT_DIR / "low_steps_glow.png")
     chevron.save(OUT_DIR / "lane_chevron.png")
 
