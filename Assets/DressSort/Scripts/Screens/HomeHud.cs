@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -67,6 +68,9 @@ namespace DressSort
         App cachedApp;
         Image energyPlate;
         Image starIcon;
+        RectTransform tapHintBubble;
+        Coroutine tapHintRoutine;
+        static bool homeTapHintDismissed;
 
         public static HomeHud Assemble(RectTransform parent, GameDatabase db)
         {
@@ -87,11 +91,159 @@ namespace DressSort
                 Vector2.zero, Vector2.zero);
             ConfigureDefaultDollSlot();
 
+            BuildInteractiveStageHotzones();
             BuildTopBar(db);
             BuildWingIcons(db);
             BuildBottomThumbZone(db);
             BuildToast();
             EnsureGmButton();
+        }
+
+        /// <summary>
+        /// 首页“活舞台”互动热区（对标 Parking Jam Flow 首页 Tap to rev!）：
+        /// 轻戳少女触发 3D 转圈甩裙 + 爱心星尘，轻戳小白猫触发欢快二连跳 + 爱心气泡，置底绝不挡任何功能按钮！
+        /// </summary>
+        void BuildInteractiveStageHotzones()
+        {
+            Button girlBtn = MakeStageHotzone("GirlTapZone", new Vector2(0.5f, 0.52f), new Vector2(0f, 36f), new Vector2(440f, 620f));
+            girlBtn.onClick.AddListener(() =>
+            {
+                DismissTapHint();
+                HeroStageSingleton.Instance?.PlayTwirlAndSmile();
+                Sfx.Play(SfxId.Heart);
+                WxBridge.Vibrate(WxBridge.Buzz.Light);
+                SpawnStageHeartPop(new Vector2(150f, 220f), true);
+            });
+
+            Button catBtn = MakeStageHotzone("CatTapZone", new Vector2(0.5f, 0.42f), new Vector2(290f, -68f), new Vector2(220f, 220f));
+            catBtn.onClick.AddListener(() =>
+            {
+                DismissTapHint();
+                HeroStageSingleton.Instance?.PlayCatTapJoy();
+                Sfx.Play(SfxId.Hop);
+                WxBridge.Vibrate(WxBridge.Buzz.Light);
+                SpawnStageHeartPop(new Vector2(290f, 28f), false);
+            });
+
+            if (!homeTapHintDismissed)
+            {
+                tapHintBubble = UiKit.Rect(transform, "TapHintBubble", new Vector2(0.5f, 0.5f),
+                    new Vector2(288f, 44f), new Vector2(180f, 52f));
+                Image bg = tapHintBubble.gameObject.AddComponent<Image>();
+                Ui3DKits.ApplySprite(bg, "hud_currency_tray", new Vector2(174f, 52f), null, preserveAspect: false);
+                bg.raycastTarget = false;
+                Ui3DKits.AddSoftShadow(bg, new Vector2(0f, -4f), new Color(0.24f, 0.20f, 0.16f, 0.24f));
+                Text lbl = Ui3DKits.MakeBodyText(tapHintBubble, "Txt", "点我互动 ♡", Vector2.one * 0.5f,
+                    new Vector2(0f, 2f), new Vector2(160f, 40f), 26, Ui3DKits.HudInk, TextAnchor.MiddleCenter);
+                lbl.resizeTextForBestFit = true;
+                lbl.resizeTextMinSize = 22;
+                lbl.resizeTextMaxSize = 26;
+                if (Application.isPlaying)
+                    tapHintRoutine = StartCoroutine(TapHintBobRoutine());
+            }
+        }
+
+        Button MakeStageHotzone(string name, Vector2 anchor, Vector2 offset, Vector2 size)
+        {
+            RectTransform rt = UiKit.Rect(transform, name, anchor, offset, size);
+            Image hit = rt.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            hit.raycastTarget = true;
+            Button btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
+            return btn;
+        }
+
+        void DismissTapHint()
+        {
+            homeTapHintDismissed = true;
+            if (tapHintRoutine != null) { StopCoroutine(tapHintRoutine); tapHintRoutine = null; }
+            if (tapHintBubble != null) tapHintBubble.gameObject.SetActive(false);
+        }
+
+        IEnumerator TapHintBobRoutine()
+        {
+            Vector2 basePos = tapHintBubble.anchoredPosition;
+            float t = 0f;
+            const float showLife = 5.5f;
+            while (t < showLife && tapHintBubble != null && tapHintBubble.gameObject.activeInHierarchy)
+            {
+                t += Time.deltaTime;
+                tapHintBubble.anchoredPosition = basePos + new Vector2(0f, Mathf.Sin(t * 4.2f) * 7f);
+                float fade = t > showLife - 0.6f ? Mathf.Clamp01((showLife - t) / 0.6f) : Mathf.Clamp01(t / 0.28f);
+                tapHintBubble.localScale = Vector3.one * (0.85f + 0.15f * fade);
+                yield return null;
+            }
+            if (tapHintBubble != null) tapHintBubble.gameObject.SetActive(false);
+            tapHintRoutine = null;
+        }
+
+        void SpawnStageHeartPop(Vector2 at, bool withSparkles)
+        {
+            if (!isActiveAndEnabled || !Application.isPlaying) return;
+            StartCoroutine(StageHeartPopRoutine(at, withSparkles));
+        }
+
+        IEnumerator StageHeartPopRoutine(Vector2 at, bool withSparkles)
+        {
+            Sprite heartSp = Ui3DKits.GetSprite("sunlit_heart_bubble", false);
+            Sprite sparkSp = Ui3DKits.GetSprite("stage_spark", false);
+            Image heart = heartSp != null
+                ? UiKit.Icon(transform, "TapHeart", heartSp, new Vector2(0.5f, 0.5f), at, new Vector2(96f, 86f))
+                : null;
+            if (heart != null)
+            {
+                heart.preserveAspect = true;
+                heart.raycastTarget = false;
+            }
+
+            Image[] sparks = null;
+            Vector2[] vels = null;
+            if (withSparkles && sparkSp != null)
+            {
+                sparks = new Image[4];
+                vels = new Vector2[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    float ang = (0.35f + i * 0.78f) * Mathf.PI;
+                    sparks[i] = UiKit.Icon(transform, "TapSpark", sparkSp, new Vector2(0.5f, 0.5f),
+                        at + new Vector2(-120f + i * 75f, -40f), new Vector2(54f, 54f));
+                    sparks[i].material = BoardFx.AdditiveMat;
+                    sparks[i].raycastTarget = false;
+                    sparks[i].color = i % 2 == 0 ? new Color(1f, 0.85f, 0.35f, 1f) : new Color(1f, 0.52f, 0.72f, 1f);
+                    vels[i] = new Vector2(Mathf.Cos(ang) * 160f, Mathf.Abs(Mathf.Sin(ang)) * 180f + 70f);
+                }
+            }
+
+            float t = 0f;
+            const float dur = 0.75f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                if (heart != null)
+                {
+                    float s = k < 0.25f ? Ease.OutBack(k / 0.25f, 1.8f) : Mathf.Lerp(1f, 1.08f, (k - 0.25f) / 0.75f);
+                    heart.rectTransform.localScale = Vector3.one * s;
+                    heart.rectTransform.anchoredPosition = at + new Vector2(Mathf.Sin(k * 6f) * 10f, Ease.OutCubic(k) * 78f);
+                    heart.color = new Color(1f, 1f, 1f, k < 0.65f ? 1f : 1f - (k - 0.65f) / 0.35f);
+                }
+                if (sparks != null)
+                {
+                    for (int i = 0; i < sparks.Length; i++)
+                    {
+                        if (sparks[i] == null) continue;
+                        sparks[i].rectTransform.anchoredPosition += vels[i] * Time.deltaTime;
+                        sparks[i].rectTransform.Rotate(0f, 0f, 220f * Time.deltaTime);
+                        sparks[i].rectTransform.localScale = Vector3.one * Mathf.Max(0.01f, 1f - k);
+                    }
+                }
+                yield return null;
+            }
+            UiKit.Discard(heart);
+            if (sparks != null)
+                for (int i = 0; i < sparks.Length; i++) UiKit.Discard(sparks[i]);
         }
 
         void ConfigureDefaultDollSlot()

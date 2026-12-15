@@ -834,6 +834,7 @@ namespace DressSort
 
             bool changed = lastSteps != left;
             lastSteps = left;
+            if (!low) SetLowStepsGlowAlpha(0f);
             if (stepsPlate == null || !isActiveAndEnabled || !Application.isPlaying) return;
             if (stepsRoutine != null)
                 StopCoroutine(stepsRoutine);
@@ -858,7 +859,10 @@ namespace DressSort
                     float s = Ease.Spring(k, 1.5f, 4f) * (low ? 0.18f : 0.11f);
                     rect.localScale = new Vector3(1f + s, 1f + s, 1f);
                     if (low)
+                    {
                         rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI * 5f) * 4.5f * (1f - k));
+                        SetLowStepsGlowAlpha(Mathf.Lerp(0.26f, 0.78f, 0.5f + 0.5f * Mathf.Sin(t * 7.5f)));
+                    }
                     yield return null;
                 }
                 rect.localScale = Vector3.one;
@@ -866,6 +870,7 @@ namespace DressSort
             }
             if (!low)
             {
+                SetLowStepsGlowAlpha(0f);
                 stepsRoutine = null;
                 yield break;
             }
@@ -873,6 +878,8 @@ namespace DressSort
             while (stepsPlate != null && isActiveAndEnabled)
             {
                 t += Time.deltaTime;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(t * 5.2f);
+                SetLowStepsGlowAlpha(Mathf.Lerp(0.24f, 0.78f, pulse));
                 float beat = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 4.8f)), 4f);
                 rect.localScale = Vector3.one * (1f + beat * 0.025f);
                 stepsPlate.color = Color.Lerp(stepsPlateRestColor, StepsWarnPlateTint, 0.35f + beat * 0.65f);

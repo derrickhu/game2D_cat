@@ -16,7 +16,25 @@ namespace DressSort
             public int lit;
             public bool burst;
             public bool quick;
+            public Color accent;
             public readonly Image[] stars = new Image[6];
+        }
+
+        Color VibrantClearColor(int column)
+        {
+            Color fallback = new Color32(0xFF, 0xD6, 0x4A, 0xFF);
+            if (board == null || palette == null || column < 0 || column >= board.ColumnCount)
+                return fallback;
+            IReadOnlyList<int> colData = board.Column(column);
+            if (colData == null || colData.Count == 0) return fallback;
+            int type = colData[0] & 0xFF;
+            if (type < 0 || type >= palette.Count || palette[type] == null) return fallback;
+            Color c = palette[type].accent;
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            // 黑裙/白裙/极浅灰裙自动升格为华丽星钻香槟金，保证高能光柱色彩饱满通透！
+            if (s < 0.22f || v < 0.28f)
+                return new Color32(0xFF, 0xD8, 0x52, 0xFF);
+            return Color.HSVToRGB(h, Mathf.Max(s, 0.80f), Mathf.Max(v, 0.96f));
         }
 
         // Consecutive moves can overlap. Reuse both light strips and keep only the latest caption.
@@ -71,21 +89,35 @@ namespace DressSort
             var anchor = new Vector2(.5f, 1f);
             if (f.sweep == null)
             {
-                f.sweep = UiKit.Icon(root, "SilkLight", BoardFx.Glow, anchor, Vector2.zero, Vector2.one);
+                Sprite beamSp = Ui3DKits.GetSprite("fx_vfx_beam", false) ?? BoardFx.Glow;
+                f.sweep = UiKit.Icon(root, "SilkLight", beamSp, anchor, Vector2.zero, Vector2.one);
+                f.sweep.material = BoardFx.AdditiveMat;
                 f.sweep.preserveAspect = false;
                 for (int i = 0; i < f.stars.Length; ++i)
+                {
                     f.stars[i] = UiKit.Icon(root, "Glint", Ui3DKits.GetSprite("stage_spark"),
-                        anchor, Vector2.zero, Vector2.one * 54f);
+                        anchor, Vector2.zero, Vector2.one * 58f);
+                    f.stars[i].material = BoardFx.AdditiveMat;
+                }
             }
             f.column = column;
             f.elapsed = 0f;
             f.lit = 0;
             f.burst = false;
+            f.accent = VibrantClearColor(column);
             SetPacked(column, false);
             foreach (var item in laneItems[column]) StopSquish(item.rectTransform);
             f.sweep.gameObject.SetActive(true);
-            f.sweep.rectTransform.sizeDelta = new Vector2(layout.LaneWidth * 1.18f, layout.Size);
+            f.sweep.rectTransform.sizeDelta = new Vector2(layout.LaneWidth * 1.42f, layout.Size * 1.45f);
             f.sweep.transform.SetAsLastSibling();
+            if (fx != null && column >= 0 && column < laneItems.Count && laneItems[column].Count > 0)
+            {
+                var colItems = laneItems[column];
+                Vector3 botW = colItems[colItems.Count - 1].rectTransform.position;
+                Vector3 topW = colItems[0].rectTransform.position;
+                fx.ColumnBeam(botW, topW, layout.LaneWidth * 1.34f, f.accent, 0.62f);
+                fx.Shake(root, 7.5f, 0.16f);
+            }
             foreach (Image star in f.stars)
             {
                 star.gameObject.SetActive(true);
@@ -133,19 +165,36 @@ namespace DressSort
             var top = SlotPosition(col, 0);
             var bottom = SlotPosition(col, last);
             float wave = Mathf.Clamp01(t * 2.25f);
-            while (f.lit <= last && t >= .18f + .31f * f.lit / Mathf.Max(1, last))
+            while (f.lit <= last && t >= .16f + .30f * f.lit / Mathf.Max(1, last))
             {
-                if (fx != null) fx.Silk(items[last - f.lit].rectTransform.position, Mathf.Min(125, layout.Size * .82f));
+                if (fx != null) fx.Silk(items[last - f.lit].rectTransform.position, Mathf.Min(138, layout.Size * .92f), false, f.accent);
                 f.lit++;
             }
-            if (!f.burst && t >= .51f)
+            if (!f.burst && t >= .46f)
             {
                 f.burst = true;
                 if (fx != null)
                 {
                     var point = pouches[col].rectTransform.position;
-                    fx.Ribbons(point, board.IsWin() ? 32 : 13, board.IsWin() ? 1080 : 650);
-                    fx.Flash(point, layout.Size * 2, new Color(1, .9f, .53f, .85f), .23f);
+                    fx.Ribbons(point, board.IsWin() ? 34 : 16, board.IsWin() ? 1100 : 720);
+                    fx.Flash(point, layout.Size * 2.3f, Color.Lerp(f.accent, Color.white, 0.35f), .26f);
+                    fx.RingWave(point, layout.Size * 1.75f, f.accent, 0.32f);
+
+                    // 3 枚实体 3D 金星沿贝塞尔弧线连击飞入顶栏进度点，到达瞬间触发进度点爆闪 + 3D 少女鼓掌欢呼！
+                    int dotIdx = Mathf.Clamp((board != null ? board.SolvedCount : 1) - 1, 0, GameHud.MaxHangers - 1);
+                    Vector3 targetWorld = hud != null ? hud.GetProgressDotWorld(dotIdx) : point + Vector3.up * 520f;
+                    bool cheered = false;
+                    fx.FlyStarsToTarget(point, targetWorld, f.accent, 3, () =>
+                    {
+                        if (hud != null)
+                            hud.PulseProgressDot(dotIdx);
+                        if (!cheered)
+                        {
+                            cheered = true;
+                            hud?.PopHeroHeart();
+                            HeroStageSingleton.Instance?.PlayGameCheer();
+                        }
+                    });
                 }
             }
             for (int i = 0; i <= last; i++)
@@ -158,7 +207,8 @@ namespace DressSort
                 rt.localScale = Vector3.one * ((1f + pop * .13f) * (1f - fold));
             }
             f.sweep.rectTransform.anchoredPosition = Vector2.Lerp(bottom, top, wave);
-            f.sweep.color = new Color(1f, .9f, .71f, .62f * Mathf.Sin(wave * Mathf.PI));
+            Color sw = Color.Lerp(f.accent, Color.white, 0.38f);
+            f.sweep.color = new Color(sw.r, sw.g, sw.b, 0.85f * Mathf.Sin(wave * Mathf.PI));
             for (int i = 0; i < f.stars.Length; i++)
             {
                 float p = i / (f.stars.Length - 1f);

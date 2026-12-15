@@ -5,10 +5,40 @@ namespace DressSort
 {
     public partial class GameHud
     {
-        Image stand, oakFloor, levelPlaque, heroHeartBubble;
+        Image stand, oakFloor, levelPlaque, heroHeartBubble, lowStepsGlow;
         Coroutine heartPopRoutine;
         readonly Image[] progress = new Image[MaxHangers];
         public int ActiveWardrobeTheme { get; private set; }
+
+        /// <summary>获取第 index 颗顶栏通关进度点的世界坐标，供消除飞星精准命中。</summary>
+        public Vector3 GetProgressDotWorld(int index)
+        {
+            int idx = Mathf.Clamp(index, 0, progress.Length - 1);
+            if (progress[idx] != null && progress[idx].gameObject.activeInHierarchy)
+                return progress[idx].rectTransform.position;
+            if (levelPlaque != null)
+                return levelPlaque.rectTransform.position;
+            return transform.position;
+        }
+
+        /// <summary>飞星落入进度点瞬间触发弹性跳动，形成完整多巴胺闭环。</summary>
+        public void PulseProgressDot(int index)
+        {
+            int idx = Mathf.Clamp(index, 0, progress.Length - 1);
+            if (progress[idx] != null && isActiveAndEnabled && Application.isPlaying)
+                StartCoroutine(PulseButton(progress[idx].rectTransform));
+        }
+
+        /// <summary>低步数（<=5）场景化红光内框告警脉冲（替代死板文字提醒）。</summary>
+        void SetLowStepsGlowAlpha(float alpha)
+        {
+            if (lowStepsGlow == null) return;
+            bool show = alpha > 0.01f;
+            if (lowStepsGlow.gameObject.activeSelf != show)
+                lowStepsGlow.gameObject.SetActive(show);
+            if (show)
+                lowStepsGlow.color = new Color(1f, 1f, 1f, alpha);
+        }
 
         /// <summary>
         /// 按 5 关一轮自动轮换高体积感 3D 橡木衣柜内景（0=经典法式正蓝，1=纯净浅紫蓝），
@@ -111,6 +141,22 @@ namespace DressSort
             tray.pixelsPerUnitMultiplier = 1.72f;
             tray.preserveAspect = false;
             Ui3DKits.AddSoftShadow(tray, new Vector2(0f, -12f), new Color(0.28f, 0.18f, 0.10f, 0.30f));
+
+            // 场景化低步数（<=5步）内沿珊瑚红光脉冲框（对标 Parking Jam Flow 满载红边告警，零干扰文字）
+            Sprite glowRimSp = Ui3DKits.GetSprite("low_steps_glow", false);
+            if (glowRimSp != null)
+            {
+                RectTransform glowRt = UiKit.Stretch(tray.transform, "LowStepsGlow");
+                glowRt.offsetMin = new Vector2(54f, 84f);
+                glowRt.offsetMax = new Vector2(-54f, -56f);
+                lowStepsGlow = glowRt.gameObject.AddComponent<Image>();
+                lowStepsGlow.sprite = glowRimSp;
+                lowStepsGlow.type = Image.Type.Sliced;
+                lowStepsGlow.pixelsPerUnitMultiplier = 1.4f;
+                lowStepsGlow.raycastTarget = false;
+                lowStepsGlow.color = new Color(1f, 1f, 1f, 0f);
+                lowStepsGlow.gameObject.SetActive(false);
+            }
 
             // 哑光香槟金挂衣杆（9-Slice 水平拉伸，两端球头绝不压扁）
             rod = UiKit.Icon(transform, "Rail", Ui3DKits.GetSprite("atelier_rail"),

@@ -199,7 +199,7 @@ namespace DressSort
             board.Bind(logic, level.palette, level.mystery, app.Database.iconCheck);
             UpdateHud(false);
             if (hud != null)
-                hud.ShowToast(LevelCatalog.IntroFor(level), true);
+                hud.ShowToast(LevelCatalog.IntroFor(level), false);
 
             if (!Application.isPlaying || !isActiveAndEnabled) return;
             if (intro && LevelCatalog.IsHard(level)) Sfx.Play(SfxId.HardLevel);
@@ -210,6 +210,7 @@ namespace DressSort
         void OnColumnClicked(int column)
         {
             if (InputBlocked || logic == null) return;
+            hud?.ShowToast(null);
             if (board.Busy)
             {
                 if (board.CanBufferTap && logic.CanPlay(column)) queuedColumn = column;

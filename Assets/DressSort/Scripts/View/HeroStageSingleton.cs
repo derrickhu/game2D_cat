@@ -582,8 +582,14 @@ namespace DressSort
 
         public void PlayGameCheer()
         {
-            catBounceTimer = 0.48f;
+            catBounceTimer = 0.56f;
             PlayTwirlAndSmile();
+        }
+
+        /// <summary>首页轻戳小猫：开心二连跳 + 轻摇耳朵。</summary>
+        public void PlayCatTapJoy()
+        {
+            catBounceTimer = 0.64f;
         }
 
         public void SetScreen(ScreenId screen, bool instant = false)
@@ -811,13 +817,15 @@ namespace DressSort
             if (luckyCatAnchor != null)
             {
                 float bounce = 0f;
+                float hopTilt = 0f;
                 if (catBounceTimer > 0f)
                 {
                     catBounceTimer = Mathf.Max(0f, catBounceTimer - dt);
-                    float u = 1f - catBounceTimer / 0.42f;
-                    bounce = Mathf.Sin(u * Mathf.PI) * 0.08f;
+                    float u = 1f - catBounceTimer / 0.64f;
+                    bounce = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2f)) * 0.13f * (1f - u * 0.35f);
+                    hopTilt = Mathf.Sin(u * Mathf.PI * 4f) * 10f * (1f - u);
                 }
-                float sway = Mathf.Sin(idleClock * 2.2f) * 3.5f;
+                float sway = Mathf.Sin(idleClock * 2.2f) * 3.5f + hopTilt;
                 luckyCatAnchor.localPosition = new Vector3(catBaseLocalPos.x, catBaseLocalPos.y + bounce, catBaseLocalPos.z);
                 luckyCatAnchor.localRotation = Quaternion.Euler(0f, -24f, sway);
                 if (catContactShadow != null)

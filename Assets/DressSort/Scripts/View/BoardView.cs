@@ -440,6 +440,15 @@ namespace DressSort
                 back.pixelsPerUnitMultiplier = grooveSp != UiKit.Rounded ? 1.0f : 0.4f;
                 back.raycastTarget = false;
                 back.transform.SetSiblingIndex(0);
+                // 顶部极简柔白下指小箭头（对标海外头部进出方向直觉提示，零干扰、零文字）
+                Sprite chevSp = Ui3DKits.GetSprite("lane_chevron", false);
+                if (chevSp != null)
+                {
+                    Image chev = UiKit.Icon(back.transform, "DirChevron", chevSp,
+                        new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(22f, 16f));
+                    chev.color = new Color(1f, 1f, 1f, 0.42f);
+                    chev.raycastTarget = false;
+                }
                 laneBacks.Add(back);
                 Image wash = UiKit.Slice(root, "Wash_" + c, UiKit.Rounded, new Vector2(.5f, 1f),
                     new Vector2(x, (washTop + washBottom) * .5f), new Vector2(layout.LaneWidth, washH), Color.clear);
@@ -959,8 +968,8 @@ namespace DressSort
             image.preserveAspect = true;
             image.raycastTarget = false;
             var shadow = image.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color32(56, 114, 118, 86);
-            shadow.effectDistance = new Vector2(3f, -7f);
+            shadow.effectColor = new Color32(28, 42, 86, 82);
+            shadow.effectDistance = new Vector2(0f, -6f);
             if (sp == null && board != null && type != board.MysteryIndex
                 && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
             {
@@ -2047,9 +2056,12 @@ namespace DressSort
                 {
                     Sfx.Play(SfxId.HangerClip);
                     if (fx != null)
+                    {
                         fx.RingWave(incomingRect.position, layout.Size * 1.1f, new Color(1, .91f, .54f, .68f), .19f);
+                        fx.Puff(incomingRect.position, layout.Size * 0.88f);
+                    }
                     if (!completes) WxBridge.Vibrate(WxBridge.Buzz.Light);
-                    Squish(incomingRect, .08f, .19f);
+                    Squish(incomingRect, .11f, .21f);
                     if (targetHanger != null)
                         Squish(targetHanger.rectTransform, 0.10f, 0.22f);
                 },
@@ -2573,10 +2585,10 @@ namespace DressSort
                     Motion m = motions[i];
                     ApplyMotion(m, t);
                     if (i == 0 && shifting && !settling && fx != null && t >= trailTime &&
-                        t < m.duration * .86f && m.rect != null && (m.to - m.from).sqrMagnitude > 90000f)
+                        t < m.duration * .86f && m.rect != null && (m.to - m.from).sqrMagnitude > 42000f)
                     {
-                        fx.Silk(m.rect.position, layout.Size * .4f, true);
-                        trailTime = t + .023f;
+                        fx.Silk(m.rect.position, layout.Size * .44f, true);
+                        trailTime = t + .022f;
                     }
                     float k = m.duration <= 0f ? 1f : (t - m.delay) / m.duration;
                     float landAt = m.landAt > 0f ? m.landAt : 1f;

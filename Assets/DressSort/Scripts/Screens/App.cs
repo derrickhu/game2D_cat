@@ -79,6 +79,8 @@ namespace DressSort
         CameraDirector3D cameraDirector;
         HeroStageSingleton heroStage;
         Image pageCover;
+        RectTransform[] wipeTiles;
+        float[] wipeDelays;
         Coroutine pageTransition;
         int pageTransitionSeq;
         CanvasGroup gameInput;
@@ -570,14 +572,76 @@ namespace DressSort
 
         void BuildPageCover()
         {
-            if (database.pageLoading == null) return;
             RectTransform frame = UiKit.Stretch(canvas.transform, "PageLoading");
             pageCover = frame.gameObject.AddComponent<Image>();
-            pageCover.sprite = database.pageLoading;
-            pageCover.color = Color.white;
+            // 透明触控拦截层：在波浪菱格翻砖转场期间安全锁住输入，不挡底层真实渐变过渡
+            pageCover.color = new Color(0f, 0f, 0f, 0f);
             pageCover.raycastTarget = true;
+
+            Sprite diaSp = Ui3DKits.GetSprite("wipe_diamond", false) ?? database.pageLoading;
+            const int cols = 6;
+            const int rows = 12;
+            const float step = 224f;
+            const float tileSize = 264f;
+            var tiles = new List<RectTransform>(cols * rows * 2);
+            var delays = new List<float>(cols * rows * 2);
+            for (int layerIdx = 0; layerIdx < 2; layerIdx++)
+            {
+                float half = layerIdx == 1 ? step * 0.5f : 0f;
+                for (int r = 0; r < rows; r++)
+                {
+                    for (int c = 0; c < cols; c++)
+                    {
+                        float x = (c - (cols - 1) * 0.5f) * step + half;
+                        float y = (r - (rows - 1) * 0.5f) * step + half;
+                        Image tile = UiKit.Icon(frame, "Dia", diaSp, new Vector2(0.5f, 0.5f),
+                            new Vector2(x, y), new Vector2(tileSize, tileSize));
+                        tile.raycastTarget = false;
+                        tile.preserveAspect = true;
+                        // 细微明暗错落，让整屏菱格呈现立体砖墙质感（对标 Parking Jam Flow）
+                        float tintVar = ((c + r + layerIdx) % 2 == 0) ? 1.0f : 0.94f;
+                        tile.color = new Color(tintVar, tintVar, 1f, 1f);
+                        tile.rectTransform.localScale = Vector3.zero;
+                        tiles.Add(tile.rectTransform);
+                        float nx = Mathf.Clamp01((x + 600f) / 1200f);
+                        float ny = Mathf.Clamp01(1f - (y + 1250f) / 2500f);
+                        delays.Add((nx * 0.55f + ny * 0.45f) * 0.14f);
+                    }
+                }
+            }
+            wipeTiles = tiles.ToArray();
+            wipeDelays = delays.ToArray();
+
             frame.SetAsLastSibling();
             frame.gameObject.SetActive(false);
+        }
+
+        public void DebugShowDiamondWipe(float progress)
+        {
+            if (pageCover == null || wipeTiles == null) return;
+            bool show = progress > 0.001f && progress < 0.999f;
+            pageCover.gameObject.SetActive(show);
+            if (!show) return;
+            pageCover.transform.SetAsLastSibling();
+            ApplyDiamondWipe(progress < 0.5f, progress < 0.5f ? progress * 2f : (progress - 0.5f) * 2f);
+        }
+
+        void ApplyDiamondWipe(bool covering, float u)
+        {
+            if (wipeTiles == null) return;
+            const float tileDur = 0.14f;
+            float totalSpan = 0.14f + tileDur;
+            float elapsed = Mathf.Clamp01(u) * totalSpan;
+            for (int i = 0; i < wipeTiles.Length; i++)
+            {
+                RectTransform rt = wipeTiles[i];
+                if (rt == null) continue;
+                float k = Mathf.Clamp01((elapsed - wipeDelays[i]) / tileDur);
+                float s = covering
+                    ? Ease.OutBack(k, 1.15f) * 1.08f
+                    : (1f - Ease.OutQuad(k)) * 1.08f;
+                rt.localScale = Vector3.one * Mathf.Max(0f, s);
+            }
         }
 
         public bool PageCovered => pageCover != null && pageCover.gameObject.activeInHierarchy;
@@ -644,28 +708,27 @@ namespace DressSort
         {
             pageCover.gameObject.SetActive(true);
             pageCover.transform.SetAsLastSibling();
-            // Tint the existing fabric texture. Keep input captured through the cut.
-            Color indigo = new Color(.17f, .13f, .32f);
-            for (float t = 0; t < .09f; t += Time.unscaledDeltaTime)
+            const float coverDur = 0.24f;
+            for (float t = 0f; t < coverDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                indigo.a = Mathf.SmoothStep(0, 1, t / .09f);
-                pageCover.color = indigo;
+                ApplyDiamondWipe(true, t / coverDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
-            indigo.a = 1;
-            pageCover.color = indigo;
+            ApplyDiamondWipe(true, 1f);
             ApplyShow(id);
+            yield return null;
             if (seq != pageTransitionSeq) yield break;
-            for (float t = 0; t < .15f; t += Time.unscaledDeltaTime)
+            const float revealDur = 0.26f;
+            for (float t = 0f; t < revealDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                indigo.a = Mathf.SmoothStep(1, 0, t / .15f);
-                pageCover.color = indigo;
+                ApplyDiamondWipe(false, t / revealDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
+            ApplyDiamondWipe(false, 1f);
             pageCover.gameObject.SetActive(false);
             pageTransition = null;
         }
