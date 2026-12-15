@@ -48,9 +48,11 @@ namespace DressSort
             var anchor = new Vector2(.5f, 1f);
             var pos = SlotPosition(c, 0);
             var bag = UiKit.Icon(root, "Pouch_" + c, Ui3DKits.GetSprite("stage_pouch"),
-                anchor, pos, new Vector2(layout.Size * .91f, layout.Size * 1.1f));
-            UiKit.Icon(bag.transform, "Sample", null, new Vector2(.5f, .41f),
-                Vector2.zero, Vector2.one * (layout.Size * .64f));
+                anchor, pos, new Vector2(layout.Size * 1.00f, layout.Size * 1.18f));
+            bag.preserveAspect = true;
+            Image sample = UiKit.Icon(bag.transform, "Sample", null, new Vector2(.5f, .42f),
+                Vector2.zero, Vector2.one * (layout.Size * .56f));
+            sample.preserveAspect = true;
             bag.gameObject.SetActive(false);
             pouches.Add(bag);
         }
@@ -233,7 +235,8 @@ namespace DressSort
             float x = Mathf.Clamp(top.x, -352f, 352f);
             float popIn = f.quick ? Mathf.Clamp01(t * 7f) : Mathf.Clamp01((t - .18f) * 5f);
             lettering.rectTransform.localScale = Vector3.one * Ease.OutBack(popIn, 1.8f);
-            lettering.rectTransform.anchoredPosition = new Vector2(x, -layout.RailY - 20f + 55f * popIn + 19f * t);
+            // 落于衣柜中上区开阔光柱处，彻底避让顶部金杆与翡翠对勾勋章！
+            lettering.rectTransform.anchoredPosition = new Vector2(x, -layout.RailY - 196f + 46f * popIn + 18f * t);
             lettering.color = new Color(1f, 1f, 1f, Mathf.Clamp01((1f - t) * 5f));
         }
 

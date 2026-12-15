@@ -79,12 +79,13 @@ namespace DressSort
         CameraDirector3D cameraDirector;
         HeroStageSingleton heroStage;
         Image pageCover;
-        CanvasGroup pageCoverGroup;
-        RectTransform pageCoverSheen;
+        RectTransform[] wipeTiles;
+        float[] wipeDelays;
         RectTransform pageCoverEmblem;
         RectTransform pageCoverHanger;
         RectTransform pageCoverSparkA;
         RectTransform pageCoverSparkB;
+        CanvasGroup pageCoverEmblemGroup;
         Coroutine pageTransition;
         int pageTransitionSeq;
         CanvasGroup gameInput;
@@ -574,107 +575,96 @@ namespace DressSort
         }
 #endif
 
-        static Sprite BuildSunlitVeilSprite()
-        {
-            const int w = 96, h = 192;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
-            {
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            var px = new Color[w * h];
-            Color centerCol = new Color32(0xFF, 0xFC, 0xF5, 0xFF); // 暖阳奶白高光芯
-            Color midCol = new Color32(0xFB, 0xEF, 0xDF, 0xFF);    // 柔暖香槟奶油
-            Color edgeCol = new Color32(0xF3, 0xDD, 0xCE, 0xFF);   // 轻柔桃杏暖晕
-            for (int y = 0; y < h; y++)
-            {
-                float ny = (y + 0.5f) / h;
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = (x + 0.5f) / w;
-                    // 左上略偏暖阳主光源（统一全游左上 35° 光照方向）
-                    float dx = (nx - 0.42f) * 1.15f;
-                    float dy = (ny - 0.62f) * 0.95f;
-                    float r = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) * 1.12f);
-                    Color c = r < 0.52f
-                        ? Color.Lerp(centerCol, midCol, Mathf.SmoothStep(0f, 1f, r / 0.52f))
-                        : Color.Lerp(midCol, edgeCol, Mathf.SmoothStep(0f, 1f, (r - 0.52f) / 0.48f));
-                    px[y * w + x] = c;
-                }
-            }
-            tex.SetPixels(px);
-            tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
-        }
-
         void BuildPageCover()
         {
             RectTransform frame = UiKit.Stretch(canvas.transform, "PageLoading");
             pageCover = frame.gameObject.AddComponent<Image>();
-            pageCover.sprite = BuildSunlitVeilSprite();
-            pageCover.type = Image.Type.Simple;
-            pageCover.preserveAspect = false;
-            pageCover.color = Color.white;
+            // 透明触控拦截层：在草莓珊瑚菱格软包波浪翻屏期间锁住误触
+            pageCover.color = new Color(0f, 0f, 0f, 0f);
             pageCover.raycastTarget = true;
 
-            pageCoverGroup = frame.gameObject.AddComponent<CanvasGroup>();
-            pageCoverGroup.alpha = 0f;
-            pageCoverGroup.blocksRaycasts = true;
-            pageCoverGroup.interactable = false;
+            // 1. 奢华精品屋 3D 草莓粉桃菱格软包波浪砖（两层 100% 互锁无缝，暖珊瑚粉 × 蜜桃粉交错色彩明快高级！）
+            Sprite tileSp = Ui3DKits.GetSprite("wipe_quilt_tile", false) ?? database.pageLoading;
+            const int cols = 6;
+            const int rows = 12;
+            const float step = 224f;
+            const float tileSize = 272f;
+            var tiles = new List<RectTransform>(cols * rows * 2);
+            var delays = new List<float>(cols * rows * 2);
+            for (int layerIdx = 0; layerIdx < 2; layerIdx++)
+            {
+                float half = layerIdx == 1 ? step * 0.5f : 0f;
+                for (int r = 0; r < rows; r++)
+                {
+                    for (int c = 0; c < cols; c++)
+                    {
+                        float x = (c - (cols - 1) * 0.5f) * step + half;
+                        float y = (r - (rows - 1) * 0.5f) * step + half;
+                        Image tile = UiKit.Icon(frame, "QuiltTile", tileSp, new Vector2(0.5f, 0.5f),
+                            new Vector2(x, y), new Vector2(tileSize, tileSize));
+                        tile.raycastTarget = false;
+                        tile.preserveAspect = true;
+                        // 交错暖草莓珊瑚与柔和蜜桃奶油色调，宛如精品高定绗缝墙波浪盛开
+                        bool alt = ((c + r + layerIdx) % 2) == 1;
+                        tile.color = alt ? new Color(1.00f, 0.93f, 0.87f, 1f) : Color.white;
+                        tile.rectTransform.localScale = Vector3.zero;
+                        tiles.Add(tile.rectTransform);
+                        float nx = Mathf.Clamp01((x + 600f) / 1200f);
+                        float ny = Mathf.Clamp01(1f - (y + 1250f) / 2500f);
+                        delays.Add((nx * 0.55f + ny * 0.45f) * 0.14f);
+                    }
+                }
+            }
+            wipeTiles = tiles.ToArray();
+            wipeDelays = delays.ToArray();
 
-            // 1. 柔滑暖阳丝缎扫光带（随转场轻柔滑过，营造更衣室日光纱帘质感）
-            Image sheen = UiKit.Icon(frame, "SunlitSheen", BoardFx.Glow, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1720f, 680f));
-            sheen.preserveAspect = false;
-            sheen.raycastTarget = false;
-            sheen.color = new Color(1f, 0.985f, 0.93f, 0.44f);
-            sheen.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -24f);
-            pageCoverSheen = sheen.rectTransform;
-
-            // 2. 中心精品屋圆章 + 3D 鎏金小衣架轻摆（100% 契合《一裙又一裙》暖阳更衣室主题）
+            // 2. 转场中段轻盈浮现的精品屋 3D 金衣架圆章（画龙点睛，强化《一裙又一裙》品牌印记）
             pageCoverEmblem = UiKit.Rect(frame, "BoutiqueEmblem", new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(360f, 360f));
+            pageCoverEmblemGroup = pageCoverEmblem.gameObject.AddComponent<CanvasGroup>();
+            pageCoverEmblemGroup.alpha = 0f;
+            pageCoverEmblemGroup.blocksRaycasts = false;
 
             Image aura = UiKit.Icon(pageCoverEmblem, "Aura", BoardFx.Glow, new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(390f, 390f));
             aura.raycastTarget = false;
-            aura.color = new Color(1f, 0.87f, 0.64f, 0.42f);
+            aura.color = new Color(1f, 0.90f, 0.72f, 0.55f);
 
             Image shadow = UiKit.Icon(pageCoverEmblem, "DiscShadow", UiKit.Circle, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -12f), new Vector2(216f, 216f));
+                new Vector2(0f, -12f), new Vector2(224f, 224f));
             shadow.raycastTarget = false;
-            shadow.color = new Color(0.66f, 0.48f, 0.37f, 0.16f);
+            shadow.color = new Color(0.58f, 0.16f, 0.28f, 0.28f);
 
             Image disc = UiKit.Icon(pageCoverEmblem, "Disc", UiKit.Circle, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(210f, 210f));
+                Vector2.zero, new Vector2(216f, 216f));
             disc.raycastTarget = false;
-            disc.color = new Color32(0xFF, 0xFC, 0xF6, 0xFF);
+            disc.color = new Color32(0xFF, 0xFD, 0xF8, 0xFF);
 
             Image rim = UiKit.Icon(pageCoverEmblem, "Rim", BoardFx.Ring, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(194f, 194f));
+                Vector2.zero, new Vector2(198f, 198f));
             rim.raycastTarget = false;
-            rim.color = new Color32(0xEC, 0xCA, 0x90, 0xB4);
+            rim.color = new Color32(0xF0, 0xC6, 0x7A, 0xDA);
 
             Sprite hangerSp = Ui3DKits.GetSprite("atelier_hanger", false)
-                ?? Ui3DKits.GetSprite("lobby_star", false)
+                ?? Ui3DKits.GetSprite("wardrobe_hanger", false)
                 ?? database.pageLoading;
             Image hanger = UiKit.Icon(pageCoverEmblem, "Hanger", hangerSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(142f, 102f));
+                new Vector2(0f, 2f), new Vector2(146f, 106f));
             hanger.preserveAspect = true;
             hanger.raycastTarget = false;
             pageCoverHanger = hanger.rectTransform;
 
             Sprite sparkSp = Ui3DKits.GetSprite("stage_spark", false) ?? BoardFx.Glow;
             Image sparkA = UiKit.Icon(pageCoverEmblem, "SparkA", sparkSp, new Vector2(0.5f, 0.5f),
-                new Vector2(86f, 70f), new Vector2(44f, 44f));
+                new Vector2(88f, 72f), new Vector2(46f, 46f));
             sparkA.raycastTarget = false;
-            sparkA.color = new Color32(0xFF, 0xD2, 0x6E, 0xE6);
+            sparkA.color = new Color32(0xFF, 0xDE, 0x78, 0xF0);
             pageCoverSparkA = sparkA.rectTransform;
 
             Image sparkB = UiKit.Icon(pageCoverEmblem, "SparkB", sparkSp, new Vector2(0.5f, 0.5f),
-                new Vector2(-88f, -58f), new Vector2(30f, 30f));
+                new Vector2(-90f, -60f), new Vector2(32f, 32f));
             sparkB.raycastTarget = false;
-            sparkB.color = new Color32(0xFF, 0xBD, 0x8E, 0xDC);
+            sparkB.color = new Color32(0xFF, 0xE8, 0xB8, 0xEA);
             pageCoverSparkB = sparkB.rectTransform;
 
             frame.SetAsLastSibling();
@@ -683,59 +673,57 @@ namespace DressSort
 
         public void DebugShowPageCover(float progress)
         {
-            if (pageCover == null || pageCoverGroup == null) return;
+            if (pageCover == null || wipeTiles == null) return;
             bool show = progress > 0.001f && progress < 0.999f;
             pageCover.gameObject.SetActive(show);
             if (!show) return;
             pageCover.transform.SetAsLastSibling();
             bool covering = progress <= 0.5f;
             float u = covering ? progress * 2f : (progress - 0.5f) * 2f;
-            ApplySunlitVeil(covering, u);
+            ApplyQuiltWave(covering, u);
         }
 
-        void ApplySunlitVeil(bool covering, float u)
+        void ApplyQuiltWave(bool covering, float u)
         {
-            if (pageCoverGroup == null) return;
+            if (wipeTiles == null) return;
             u = Mathf.Clamp01(u);
-            float alpha = covering ? Ease.OutCubic(u) : (1f - Mathf.SmoothStep(0f, 1f, u));
-            pageCoverGroup.alpha = alpha;
-
-            // 全局 0..1 连续丝缎滑光与小衣架柔和轻摆
-            float phase = covering ? u * 0.5f : 0.5f + u * 0.5f;
-            if (pageCoverSheen != null)
+            const float tileDur = 0.14f;
+            float totalSpan = 0.14f + tileDur;
+            float elapsed = u * totalSpan;
+            for (int i = 0; i < wipeTiles.Length; i++)
             {
-                float sp = Mathf.SmoothStep(0f, 1f, phase);
-                float sx = Mathf.Lerp(-380f, 380f, sp);
-                float sy = Mathf.Lerp(170f, -170f, sp);
-                pageCoverSheen.anchoredPosition = new Vector2(sx, sy);
+                RectTransform rt = wipeTiles[i];
+                if (rt == null) continue;
+                float k = Mathf.Clamp01((elapsed - wipeDelays[i]) / tileDur);
+                float s = covering
+                    ? Ease.OutBack(k, 1.14f) * 1.08f
+                    : (1f - Ease.OutQuad(k)) * 1.08f;
+                rt.localScale = Vector3.one * Mathf.Max(0f, s);
             }
-            if (pageCoverEmblem != null)
+
+            float phase = covering ? u * 0.5f : 0.5f + u * 0.5f;
+            if (pageCoverEmblemGroup != null && pageCoverEmblem != null)
             {
-                float scale = covering
-                    ? Mathf.Lerp(0.86f, 1.0f, Ease.OutBack(u, 1.15f))
-                    : Mathf.Lerp(1.0f, 1.07f, Ease.OutQuad(u));
-                float y = covering
-                    ? Mathf.Lerp(-24f, 0f, Ease.OutCubic(u))
-                    : Mathf.Lerp(0f, 20f, Ease.OutQuad(u));
-                pageCoverEmblem.localScale = Vector3.one * scale;
-                pageCoverEmblem.anchoredPosition = new Vector2(0f, y);
+                float emK = covering
+                    ? Mathf.Clamp01((u - 0.35f) / 0.55f)
+                    : Mathf.Clamp01(1f - u / 0.55f);
+                pageCoverEmblemGroup.alpha = Mathf.SmoothStep(0f, 1f, emK);
+                float es = covering
+                    ? Mathf.Lerp(0.76f, 1.02f, Ease.OutBack(emK, 1.35f))
+                    : Mathf.Lerp(1.06f, 0.84f, 1f - emK);
+                pageCoverEmblem.localScale = Vector3.one * es;
             }
             if (pageCoverHanger != null)
-            {
-                float tilt = Mathf.Sin(phase * Mathf.PI * 2f) * 6.5f;
-                pageCoverHanger.localRotation = Quaternion.Euler(0f, 0f, tilt);
-            }
+                pageCoverHanger.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(phase * Mathf.PI * 2f) * 6.5f);
             if (pageCoverSparkA != null)
             {
-                float pulseA = 0.72f + 0.34f * Mathf.Sin(phase * Mathf.PI);
-                pageCoverSparkA.localScale = Vector3.one * pulseA;
-                pageCoverSparkA.localRotation = Quaternion.Euler(0f, 0f, phase * 38f);
+                pageCoverSparkA.localScale = Vector3.one * (0.72f + 0.34f * Mathf.Sin(phase * Mathf.PI));
+                pageCoverSparkA.localRotation = Quaternion.Euler(0f, 0f, phase * 42f);
             }
             if (pageCoverSparkB != null)
             {
-                float pulseB = 0.65f + 0.38f * Mathf.Sin((phase + 0.25f) * Mathf.PI);
-                pageCoverSparkB.localScale = Vector3.one * pulseB;
-                pageCoverSparkB.localRotation = Quaternion.Euler(0f, 0f, -phase * 32f);
+                pageCoverSparkB.localScale = Vector3.one * (0.65f + 0.38f * Mathf.Sin((phase + 0.25f) * Mathf.PI));
+                pageCoverSparkB.localRotation = Quaternion.Euler(0f, 0f, -phase * 36f);
             }
         }
 
@@ -803,27 +791,27 @@ namespace DressSort
         {
             pageCover.gameObject.SetActive(true);
             pageCover.transform.SetAsLastSibling();
-            const float coverDur = 0.18f;
+            const float coverDur = 0.24f;
             for (float t = 0f; t < coverDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                ApplySunlitVeil(true, t / coverDur);
+                ApplyQuiltWave(true, t / coverDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
-            ApplySunlitVeil(true, 1f);
+            ApplyQuiltWave(true, 1f);
             ApplyShow(id);
             yield return null;
             if (seq != pageTransitionSeq) yield break;
-            const float revealDur = 0.22f;
+            const float revealDur = 0.26f;
             for (float t = 0f; t < revealDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                ApplySunlitVeil(false, t / revealDur);
+                ApplyQuiltWave(false, t / revealDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
-            ApplySunlitVeil(false, 1f);
+            ApplyQuiltWave(false, 1f);
             pageCover.gameObject.SetActive(false);
             pageTransition = null;
         }

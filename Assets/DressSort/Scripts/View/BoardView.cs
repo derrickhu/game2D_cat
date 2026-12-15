@@ -461,7 +461,7 @@ namespace DressSort
                 if (checkSprite != null)
                 {
                     Image check = UiKit.Icon(root, "Check_" + c, checkSprite, new Vector2(0.5f, 1f),
-                        new Vector2(x, hangerTop - 10f), Vector2.one * 67f);
+                        new Vector2(x, hangerTop - 8f), Vector2.one * 74f);
                     check.preserveAspect = true;
                     check.raycastTarget = false;
                     check.transform.localScale = Vector3.zero;

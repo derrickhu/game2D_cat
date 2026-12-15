@@ -182,9 +182,9 @@ namespace DressSort
             const float refFov = 26.0f;
             float actualFov = ComputeCompensatedFov(refFov);
             float tanHalfV = Mathf.Tan(actualFov * 0.5f * Mathf.Deg2Rad);
-            float feetVpY = gameStageHorizonVpY + 0.015f;
+            float feetVpY = gameStageHorizonVpY + 0.014f;
             float windowH = Mathf.Max(0.10f, gameStageTopLimitVpY - feetVpY);
-            float dollVpH = Mathf.Clamp(windowH * 0.88f, 0.110f, 0.175f);
+            float dollVpH = Mathf.Clamp(windowH * 0.78f, 0.095f, 0.156f);
             float totalWorldH = 1.54f / dollVpH;
             float dist = totalWorldH / (2f * Mathf.Max(0.05f, tanHalfV));
             float lookY = -(feetVpY - 0.5f) * totalWorldH;

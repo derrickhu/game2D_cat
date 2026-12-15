@@ -8,6 +8,7 @@ namespace DressSort
         Image stand, oakFloor, levelPlaque, heroHeartBubble, lowStepsGlow;
         Coroutine heartPopRoutine;
         readonly Image[] progress = new Image[MaxHangers];
+        float topCapsuleLift;
         public int ActiveWardrobeTheme { get; private set; }
 
         /// <summary>获取第 index 颗顶栏通关进度点的世界坐标，供消除飞星精准命中。</summary>
@@ -64,17 +65,18 @@ namespace DressSort
 
         public void SetProgress(int solved, int total)
         {
+            float dotsY = -74f + topCapsuleLift;
             for (int i = 0; i < progress.Length; i++)
             {
                 var dot = progress[i];
                 if (i >= solved) dot.rectTransform.localScale = Vector3.one;
                 dot.gameObject.SetActive(i < total);
                 if (i >= total) continue;
-                dot.rectTransform.anchoredPosition = new Vector2((i - (total - 1) * .5f) * 24f, -94f);
+                dot.rectTransform.anchoredPosition = new Vector2((i - (total - 1) * .5f) * 26f, dotsY);
                 bool lit = i < solved;
                 if (lit && dot.color.a < .95f && Application.isPlaying && isActiveAndEnabled)
                     StartCoroutine(PulseButton(dot.rectTransform));
-                dot.color = lit ? new Color32(42, 206, 134, 255) : new Color32(236, 214, 186, 210);
+                dot.color = lit ? new Color32(46, 232, 126, 255) : new Color32(150, 192, 238, 208);
             }
         }
 
@@ -173,10 +175,11 @@ namespace DressSort
             heroHeartBubble.raycastTarget = false;
 
             boardRoot = UiKit.Stretch(transform, "Board");
+            Sprite hangerSp = Ui3DKits.GetSprite("wardrobe_hanger", false) ?? Ui3DKits.GetSprite("berry_hanger");
             for (int i = 0; i < MaxHangers; i++)
             {
-                hangers[i] = UiKit.Icon(boardRoot, "Pin_" + i, Ui3DKits.GetSprite("berry_hanger"),
-                    new Vector2(.5f, 1f), Vector2.zero, Vector2.one * 72f);
+                hangers[i] = UiKit.Icon(boardRoot, "Pin_" + i, hangerSp,
+                    new Vector2(.5f, 1f), Vector2.zero, Vector2.one * 78f);
                 hangers[i].preserveAspect = true;
                 hangers[i].gameObject.SetActive(false);
             }
@@ -226,23 +229,42 @@ namespace DressSort
 
             rod.rectTransform.anchoredPosition = new Vector2(0f, -top - stage.RailY);
 
-            // 同步顶部 3D 阳光精品屋人偶小舞台视口高度（顶栏下沿留足 36px 呼吸空间，绝不压头顶进度点！）
+            // 微信真机全面屏 TopPad 包含右上角胶囊高度；左暂停与中关卡牌可安全上抬至胶囊平行高度（彻底释放人物头顶空间），
+            // 右侧步数牌稳居胶囊正下方且偏右（在木斗柜上方，零压盖人物！）
+            topCapsuleLift = Mathf.Clamp((top - 114f) * 0.62f, 0f, 64f);
+            if (gear != null)
+                gear.rectTransform.anchoredPosition = new Vector2(-446f, -26f + topCapsuleLift);
+            if (levelPlaque != null)
+                levelPlaque.rectTransform.anchoredPosition = new Vector2(0f, -26f + topCapsuleLift);
+            if (stepsPlate != null)
+                stepsPlate.rectTransform.anchoredPosition = new Vector2(356f, -28f);
+
+            // 同步更新进度珠位置（与人物正中严格对称，避免 SetProgress 先于 SetStageLayout 调用时停留在旧高度）
+            float dotsY = -74f + topCapsuleLift;
+            int activeDots = 0;
+            for (int i = 0; i < progress.Length; i++)
+                if (progress[i] != null && progress[i].gameObject.activeSelf) activeDots++;
+            for (int i = 0; i < activeDots; i++)
+                progress[i].rectTransform.anchoredPosition = new Vector2((i - (activeDots - 1) * .5f) * 26f, dotsY);
+
+            // 同步顶部 3D 阳光精品屋人偶小舞台视口高度（顶栏底沿 + 34px 呼吸净空，彻底告别压头发！）
+            float effectiveLevelBottom = top - topCapsuleLift + 86f;
             float cabinetTopVpY = 1f - cabinetTopFromTop / canvasH;
-            float topBarBottomVpY = 1f - (top + 114f) / canvasH;
+            float topBarBottomVpY = 1f - (effectiveLevelBottom + 34f) / canvasH;
             HeroStageSingleton.Instance?.SetGameStageHorizon(cabinetTopVpY, topBarBottomVpY);
 
             if (heroHeartBubble != null)
             {
-                float bubbleY = -(top + 118f + Mathf.Max(36f, (cabinetTopFromTop - top - 118f) * 0.36f));
+                float bubbleY = -(effectiveLevelBottom + Mathf.Max(42f, (cabinetTopFromTop - effectiveLevelBottom) * 0.44f));
                 heroHeartBubble.rectTransform.anchoredPosition = new Vector2(154f, bubbleY);
             }
 
             for (int i = 0; i < hangers.Length; i++)
             {
                 hangers[i].gameObject.SetActive(i < stage.Columns);
-                float width = Mathf.Min(stage.Pitch * .82f, 118f);
+                float width = Mathf.Min(stage.Pitch * .88f, 128f);
                 hangers[i].preserveAspect = true;
-                hangers[i].rectTransform.sizeDelta = new Vector2(width, 76f);
+                hangers[i].rectTransform.sizeDelta = new Vector2(width, 82f);
                 hangers[i].rectTransform.anchoredPosition = new Vector2(stage.X(i), -stage.RailY - 26f);
                 hangers[i].rectTransform.localScale = Vector3.one;
             }
@@ -265,43 +287,52 @@ namespace DressSort
             topBar = UiKit.Stretch(transform, "TopBar");
             var anchor = new Vector2(.5f, 1f);
 
-            // 左：青瓷金边立体圆形暂停钮（已内置奶油双竖条，不再叠旧白图标）
+            // 左：清透皇家蓝 3D 立体暂停钮（与关卡牌/步数牌统一商业蓝家族，在暖米色卧室墙前醒目清透！）
             gear = UiKit.Icon(topBar, "Gear", Ui3DKits.GetSprite("soft_blue"), anchor,
-                new Vector2(-446f, -46f), new Vector2(102f, 102f));
+                new Vector2(-446f, -26f), new Vector2(96f, 96f));
             gear.preserveAspect = true;
             gear.raycastTarget = true;
-            Ui3DKits.AddSoftShadow(gear, new Vector2(0f, -5f), new Color(0.40f, 0.25f, 0.16f, 0.28f));
+            Ui3DKits.AddSoftShadow(gear, new Vector2(0f, -5f), new Color(0.14f, 0.28f, 0.56f, 0.30f));
             MakeHit(gear);
             Ui3DPressSquish.Attach(gear, .92f);
 
-            // 中：奶油蜂蜜金边框立体关卡牌（居中对齐，暖可可圆体字，零脏黑硬描边！）
-            RectTransform plaqueRt = UiKit.Rect(topBar, "LevelPlaque", anchor, new Vector2(0f, -46f), new Vector2(304f, 88f));
+            // 中：皇家天蓝 3D 釉面关卡牌（高饱和蓝白立体糖果字，绝不与暖墙融色，位置抬高零压人物！）
+            RectTransform plaqueRt = UiKit.Rect(topBar, "LevelPlaque", anchor, new Vector2(0f, -26f), new Vector2(286f, 78f));
             levelPlaque = plaqueRt.gameObject.AddComponent<Image>();
             levelPlaque.raycastTarget = false;
-            Ui3DKits.ApplySprite(levelPlaque, "sunlit_level_plaque", new Vector2(304f, 88f), null, preserveAspect: false);
-            Ui3DKits.AddSoftShadow(levelPlaque, new Vector2(0f, -5f), new Color(0.42f, 0.26f, 0.16f, 0.26f));
+            Ui3DKits.ApplySprite(levelPlaque, "soft_bar_blue", new Vector2(286f, 78f), null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(levelPlaque, new Vector2(0f, -5f), new Color(0.14f, 0.28f, 0.56f, 0.28f));
 
-            levelLabel = Ui3DKits.MakeText(plaqueRt, "Level", "", Vector2.one * .5f, new Vector2(0f, 4f),
-                new Vector2(264f, 64f), 42, Ui3DKits.HudInk, TextAnchor.MiddleCenter, withOutline: false);
+            levelLabel = Ui3DKits.MakeText(plaqueRt, "Level", "", Vector2.one * .5f, new Vector2(0f, 3f),
+                new Vector2(252f, 58f), 38, Color.white, TextAnchor.MiddleCenter, withOutline: false);
             levelLabel.resizeTextForBestFit = true;
-            levelLabel.resizeTextMinSize = 28;
-            levelLabel.resizeTextMaxSize = 42;
+            levelLabel.resizeTextMinSize = 26;
+            levelLabel.resizeTextMaxSize = 38;
+            Ui3DKits.ApplyCandyText(levelLabel, Ui3DKits.StrokeTeal, 2.4f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xE8, 0xF5, 0xFF, 0xFF),
+                bottomLip: 1.10f, shadowAlpha: 0.24f);
 
             for (int i = 0; i < progress.Length; i++)
-                progress[i] = UiKit.Icon(topBar, "Progress_" + i, Ui3DKits.GetSprite("berry_button"), anchor, Vector2.zero, Vector2.one * 18f);
+            {
+                progress[i] = UiKit.Icon(topBar, "Progress_" + i, Ui3DKits.GetSprite("berry_button"), anchor, Vector2.zero, Vector2.one * 20f);
+                Ui3DKits.AddSoftShadow(progress[i], new Vector2(0f, -2f), new Color(0.12f, 0.22f, 0.44f, 0.28f));
+            }
 
-            // 右：纯正暖奶白步数胶囊（与关卡牌 100% 同源，避让微信右上角）
-            RectTransform stepsRt = UiKit.Rect(topBar, "Steps", anchor, new Vector2(356f, -46f), new Vector2(270f, 88f));
+            // 右：同系皇家天蓝 3D 釉面步数胶囊（低步数 <=5 自动切高饱和草莓红 soft_bar_rose！）
+            RectTransform stepsRt = UiKit.Rect(topBar, "Steps", anchor, new Vector2(356f, -28f), new Vector2(254f, 78f));
             stepsPlate = stepsRt.gameObject.AddComponent<Image>();
             stepsPlate.raycastTarget = false;
-            Ui3DKits.ApplySprite(stepsPlate, "soft_counter", new Vector2(270f, 88f), null, preserveAspect: false);
-            Ui3DKits.AddSoftShadow(stepsPlate, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.24f));
+            Ui3DKits.ApplySprite(stepsPlate, "soft_bar_blue", new Vector2(254f, 78f), null, preserveAspect: false);
+            Ui3DKits.AddSoftShadow(stepsPlate, new Vector2(0f, -5f), new Color(0.14f, 0.28f, 0.56f, 0.28f));
 
             movesLabel = Ui3DKits.MakeText(stepsRt, "Moves", "", Vector2.one * .5f,
-                new Vector2(0f, 4f), new Vector2(232f, 62f), 36, Ui3DKits.HudInk, TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, 3f), new Vector2(222f, 56f), 34, Color.white, TextAnchor.MiddleCenter, withOutline: false);
             movesLabel.resizeTextForBestFit = true;
-            movesLabel.resizeTextMinSize = 26;
-            movesLabel.resizeTextMaxSize = 36;
+            movesLabel.resizeTextMinSize = 24;
+            movesLabel.resizeTextMaxSize = 34;
+            Ui3DKits.ApplyCandyText(movesLabel, Ui3DKits.StrokeTeal, 2.3f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xE8, 0xF5, 0xFF, 0xFF),
+                bottomLip: 1.08f, shadowAlpha: 0.24f);
 
             EnsureStepsAd(db);
         }

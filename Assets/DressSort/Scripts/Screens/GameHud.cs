@@ -10,15 +10,17 @@ namespace DressSort
     public partial class GameHud : MonoBehaviour
     {
         public const int MaxHangers = 8;
-        const float BaseDockY = 104f;
-        const float ToolSize = 160f;
-        const float ToolSpreadX = 286f;
-        const float HookPillOffsetY = -70f;
+        const float BaseDockY = 108f;
+        const float ToolSize = 192f;
+        const float ToolSpreadX = 312f;
+        const float HookPillOffsetY = -74f;
         const float HookPillHalfH = 34f;
 
         static readonly Color Cocoa = Ui3DKits.Cocoa;
-        static readonly Color StepsWarnInk = new Color32(217, 46, 78, 255);
-        static readonly Color StepsWarnPlateTint = new Color32(255, 220, 224, 255);
+        static readonly Color StrokePurple = new Color32(0x4A, 0x0E, 0x7A, 0xFF);
+        static readonly Color StepsWarnInk = new Color32(255, 245, 246, 255);
+        static readonly Color StepsWarnPlateTint = new Color32(255, 224, 228, 255);
+        bool stepsPlateLowVisual;
 
         // ------------------------------------------------------------ 公开字段（向后兼容 GamePanel / BoardView）
         public Image backdrop;
@@ -243,11 +245,12 @@ namespace DressSort
 
         void BuildBoosterDock(GameDatabase db)
         {
-            swapButton = BuildBooster("交换", "berry_swap", -ToolSpreadX, true, db,
+            // 三色分色大号 3D 加厚糖果底座：翡翠绿(交换) | 皇家天蓝(撤回) | 紫水晶(随机)，0.1 秒强区分 + 超厚立体按压感！
+            swapButton = BuildBooster("交换", "berry_swap", "booster_base_emerald", Ui3DKits.StrokeEmerald, -ToolSpreadX, true, db,
                 out swapFace, out swapCaption, out swapBadgeBg, out swapCount, out swapAdMark);
-            undoButton = BuildBooster("撤回", "berry_undo", 0f, false, db,
+            undoButton = BuildBooster("撤回", "berry_undo", "booster_base_blue", Ui3DKits.StrokeTeal, 0f, false, db,
                 out undoFace, out _, out _, out _, out _);
-            shuffleButton = BuildBooster("随机", "berry_shuffle", ToolSpreadX, true, db,
+            shuffleButton = BuildBooster("随机", "berry_shuffle", "booster_base_purple", StrokePurple, ToolSpreadX, true, db,
                 out shuffleFace, out shuffleCaption, out shuffleBadgeBg, out shuffleCount, out shuffleAdMark);
 
             ApplyResponsiveDockLayout();
@@ -298,37 +301,35 @@ namespace DressSort
                 rt.anchoredPosition = new Vector2(x, y);
         }
 
-        Button BuildBooster(string caption, string iconKey, float x, bool hasStock, GameDatabase db,
+        Button BuildBooster(string caption, string iconKey, string baseKey, Color strokeCol, float x, bool hasStock, GameDatabase db,
             out Image faceImg, out Text captionLbl, out Image badgeBg, out Text countLbl, out Image adMark)
         {
-            // Scheme A 高对比度 3D 青瓷奶油圆台底座（与暖橡木地板形成鲜明冷暖与明暗反差）+ 突出立体道具 + 深梅子高可读白字胶囊！
+            // 对标 Royal Match / Match Factory：三色加厚 3D 宝石方圆糖果底座 + 突破上沿的大尺寸立体道具 + 同色深描边白字！
             RectTransform rect = UiKit.Rect(transform, "Btn_" + caption, new Vector2(0.5f, 0f),
                 new Vector2(x, currentDockY), new Vector2(ToolSize, ToolSize));
 
             faceImg = rect.gameObject.AddComponent<Image>();
             faceImg.raycastTarget = true;
-            Skin(faceImg, "sunlit_booster_pad");
+            Skin(faceImg, baseKey);
             faceImg.preserveAspect = true;
+            Ui3DKits.AddSoftShadow(faceImg, new Vector2(0f, -10f), new Color(0.20f, 0.12f, 0.06f, 0.36f));
 
             Sprite icoSp = Ui3DKits.GetSprite(iconKey, false);
             Image icon = UiKit.Icon(rect, "Icon", icoSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 16f), new Vector2(126f, 126f));
+                new Vector2(0f, 22f), new Vector2(142f, 142f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.gameObject.SetActive(icoSp != null);
-            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -6f), new Color(0.22f, 0.36f, 0.36f, 0.32f));
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -7f), new Color(0.06f, 0.12f, 0.24f, 0.36f));
 
-            // 精致深梅子圆角文字胶囊（与首页双翼标签视觉统一，白字对比度 >9:1，在橡木地板上清晰醒目！）
-            RectTransform pillRt = UiKit.Rect(rect, "LabelPill", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -64f), new Vector2(124f, 40f));
-            var pillImg = pillRt.gameObject.AddComponent<Image>();
-            pillImg.raycastTarget = false;
-            Ui3DKits.ApplySprite(pillImg, "sunlit_wing_pill", new Vector2(124f, 40f), null, preserveAspect: false);
-
-            captionLbl = Ui3DKits.MakeText(pillRt, "Label", caption, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(116f, 36f),
-                26, Color.white, TextAnchor.MiddleCenter,
+            // 直接镌刻在加厚 3D 按钮下沿的大号立体糖果白字（去重雷同灰蓝小条，同色系深描边对比度极佳！）
+            captionLbl = Ui3DKits.MakeText(rect, "Label", caption, new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -62f), new Vector2(156f, 44f),
+                30, Color.white, TextAnchor.MiddleCenter,
                 withOutline: false);
+            Ui3DKits.ApplyCandyText(captionLbl, strokeCol, 2.7f,
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xF5, 0xF8, 0xFF, 0xFF),
+                bottomLip: 1.12f, shadowAlpha: 0.30f);
 
             badgeBg = null;
             countLbl = null;
@@ -336,21 +337,22 @@ namespace DressSort
             if (hasStock)
             {
                 RectTransform badgeRect = UiKit.Rect(rect, "Badge", new Vector2(0.5f, 0.5f),
-                    new Vector2(54f, 52f), new Vector2(58f, 58f));
+                    new Vector2(68f, 68f), new Vector2(64f, 64f));
                 badgeBg = badgeRect.gameObject.AddComponent<Image>();
                 Skin(badgeBg, "soft_badge");
                 badgeBg.preserveAspect = true;
                 badgeBg.raycastTarget = false;
+                Ui3DKits.AddSoftShadow(badgeBg, new Vector2(0f, -4f), new Color(0.32f, 0.06f, 0.12f, 0.32f));
 
                 countLbl = Ui3DKits.MakeText(badgeRect, "Count", "2", new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 2f), new Vector2(52f, 44f), 30, Color.white,
+                    new Vector2(0f, 2f), new Vector2(56f, 46f), 32, Color.white,
                     TextAnchor.MiddleCenter, withOutline: false);
-                Ui3DKits.ApplyCandyText(countLbl, Ui3DKits.StrokeBerry, 2.0f,
-                    useGradient: false, bottomLip: 1.05f, shadowAlpha: 0.22f);
+                Ui3DKits.ApplyCandyText(countLbl, Ui3DKits.StrokeBerry, 2.2f,
+                    useGradient: false, bottomLip: 1.08f, shadowAlpha: 0.24f);
 
                 Sprite playSp = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoAdPlay, AdButton.Mark(db), out _);
                 adMark = UiKit.Icon(rect, "VideoMark", playSp, new Vector2(0.5f, 0.5f),
-                    new Vector2(54f, 52f), new Vector2(48f, 48f));
+                    new Vector2(68f, 68f), new Vector2(56f, 56f));
                 adMark.preserveAspect = true;
                 adMark.raycastTarget = false;
                 adMark.gameObject.SetActive(false);
@@ -365,19 +367,21 @@ namespace DressSort
         {
             lastSwapCount = swaps;
             lastShuffleCount = shuffles;
-            PaintBoosterState(swapFace, swapBadgeBg, swapCount, swapAdMark, swaps, swapArmed);
-            PaintBoosterState(shuffleFace, shuffleBadgeBg, shuffleCount, shuffleAdMark, shuffles, false);
+            PaintBoosterState(swapFace, "booster_base_emerald", swapBadgeBg, swapCount, swapAdMark, swaps, swapArmed);
+            PaintBoosterState(shuffleFace, "booster_base_purple", shuffleBadgeBg, shuffleCount, shuffleAdMark, shuffles, false);
         }
 
-        static void PaintBoosterState(Image face, Image badgeBg, Text countLbl,
+        static void PaintBoosterState(Image face, string baseKey, Image badgeBg, Text countLbl,
             Image adMark, int count, bool armed)
         {
             bool hasStock = count > 0;
             if (face != null)
             {
-                Skin(face, armed ? "sunlit_booster_pad_armed" : "sunlit_booster_pad");
+                Skin(face, baseKey);
                 face.preserveAspect = true;
-                face.color = hasStock || armed ? Color.white : new Color(0.92f, 0.94f, 0.95f, 0.92f);
+                face.color = armed
+                    ? new Color(1.08f, 1.08f, 0.86f, 1f)
+                    : (hasStock ? Color.white : new Color(0.92f, 0.93f, 0.96f, 0.94f));
             }
             if (badgeBg != null)
                 badgeBg.gameObject.SetActive(hasStock);
@@ -400,7 +404,7 @@ namespace DressSort
                 squish.RestScale = rest;
             else
                 swapButton.transform.localScale = Vector3.one * rest;
-            PaintBoosterState(swapFace, swapBadgeBg, swapCount, swapAdMark, lastSwapCount, swapArmed);
+            PaintBoosterState(swapFace, "booster_base_emerald", swapBadgeBg, swapCount, swapAdMark, lastSwapCount, swapArmed);
         }
 
         public void EnsureToolAdBadges(GameDatabase db)
@@ -436,15 +440,15 @@ namespace DressSort
                 if (hookFace == null)
                 {
                     hookFace = UiKit.Icon(hookSlot, "Face", null, new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 10f), new Vector2(158f, 158f));
-                    hookFace.preserveAspect = false;
-                    Ui3DKits.AddSoftShadow(hookFace, new Vector2(0f, -5f), new Color(0.24f, 0.45f, 0.46f, 0.22f));
+                        new Vector2(0f, 12f), new Vector2(166f, 166f));
+                    hookFace.preserveAspect = true;
+                    Ui3DKits.AddSoftShadow(hookFace, new Vector2(0f, -6f), new Color(0.16f, 0.24f, 0.44f, 0.28f));
                 }
             }
             if (Use3DBoardChrome)
                 hookFace.color = new Color(1f, 1f, 1f, 0f);
             else
-                Ui3DKits.ApplySprite(hookFace, "sunlit_hook_card", new Vector2(158f, 158f), null, preserveAspect: false);
+                Ui3DKits.ApplySprite(hookFace, "sunlit_hook_card", new Vector2(166f, 166f), null, preserveAspect: true);
             hookFace.raycastTarget = true;
 
             if (hookHanger == null)
@@ -453,10 +457,10 @@ namespace DressSort
                 hookHanger = t != null ? t.GetComponent<Image>() : null;
                 if (hookHanger == null)
                 {
-                    Sprite h = Ui3DKits.GetSpriteOr("berry_hanger",
-                        db != null ? db.iconHanger : null, out _);
+                    Sprite h = Ui3DKits.GetSprite("wardrobe_hanger", false)
+                        ?? Ui3DKits.GetSpriteOr("berry_hanger", db != null ? db.iconHanger : null, out _);
                     hookHanger = UiKit.Icon(hookSlot, "HangerMark", h, new Vector2(0.5f, 1f),
-                        new Vector2(0f, -86f), new Vector2(118f, 118f));
+                        new Vector2(0f, -86f), new Vector2(124f, 98f));
                     hookHanger.preserveAspect = true;
                     hookHanger.raycastTarget = false;
                 }
@@ -825,9 +829,19 @@ namespace DressSort
             if (movesLabel == null) return;
             movesLabel.text = "步数 " + left;
             bool low = left <= 5;
-            movesLabel.color = low ? StepsWarnInk : Ui3DKits.HudInk;
+            if (stepsPlate != null && stepsPlateLowVisual != low)
+            {
+                stepsPlateLowVisual = low;
+                Ui3DKits.ApplySprite(stepsPlate, low ? "soft_bar_rose" : "soft_bar_blue",
+                    stepsPlate.rectTransform.sizeDelta, null, preserveAspect: false);
+                Ui3DKits.ApplyCandyText(movesLabel, low ? Ui3DKits.StrokeBerry : Ui3DKits.StrokeTeal, 2.3f,
+                    useGradient: true, topColor: Color.white,
+                    bottomColor: low ? new Color32(0xFF, 0xEE, 0xE8, 0xFF) : new Color32(0xE8, 0xF5, 0xFF, 0xFF),
+                    bottomLip: 1.08f, shadowAlpha: 0.24f);
+            }
+            movesLabel.color = Color.white;
             if (stepsPlate != null)
-                stepsPlate.color = low ? StepsWarnPlateTint : stepsPlateRestColor;
+                stepsPlate.color = stepsPlateRestColor;
 
             if (animate && lastSteps >= 0 && left < lastSteps && (left == 5 || left == 1))
                 Sfx.Play(SfxId.StepsWarn);

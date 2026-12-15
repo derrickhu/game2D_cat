@@ -163,7 +163,9 @@ namespace DressSort.EditorTools
                 || file == "btn_plus_emerald" || file == "btn_close_rose" || file == "soft_blue"
                 || file == "modal_ribbon_rose" || file == "modal_ribbon_aqua" || file == "modal_ribbon_gold"
                 || file == "fx_vfx_beam" || file == "fx_vfx_starburst" || file == "fx_vfx_trail" || file == "fx_vfx_puff"
-                || file == "lane_chevron")
+                || file == "lane_chevron"
+                || file == "booster_base_emerald" || file == "booster_base_blue" || file == "booster_base_purple"
+                || file == "wardrobe_hanger" || file == "wipe_quilt_tile" || file == "sunlit_hook_card")
             {
                 // Bespoke Tier-1 sculpted art & optical VFX pieces — render simple without 9-slice distortion
                 importer.spriteBorder = Vector4.zero;
@@ -184,11 +186,6 @@ namespace DressSort.EditorTools
             {
                 // 256x84 纯正深海皇家蓝 3D 磨砂瓷标签（水平 3-Slice 完美等比）
                 importer.spriteBorder = new Vector4(46f, 0f, 46f, 0f);
-                return;
-            }
-            if (file == "sunlit_hook_card")
-            {
-                importer.spriteBorder = new Vector4(56f, 56f, 56f, 56f);
                 return;
             }
             if (file == "lobby_panel" || file == "lobby_slot")
