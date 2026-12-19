@@ -15,7 +15,7 @@
  *   DRESSSORT_JWT_SECRET                         必填
  *   DRESSSORT_WX_APPID / DRESSSORT_WX_SECRET     微信 code2session
  *   DRESSSORT_TOKEN_TTL_SEC                      可选
- *   DRESSSORT_RANK_MAX_CLEARED（默认 500）/ DRESSSORT_RANK_BLOCKED_UIDS（逗号分隔）   可选
+ *   DRESSSORT_RANK_MAX_CLEARED（默认 1000）/ DRESSSORT_RANK_BLOCKED_UIDS（逗号分隔）   可选
  *
  * 集合：dresssort_playerData（userId 唯一索引，整份衣柜进度）
  *       dresssort_rankings（userId 唯一索引；cleared desc + reachedAt asc）

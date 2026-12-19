@@ -20,7 +20,8 @@ const { getDb, getRankingCollection } = require('./db');
 const { httpError } = require('./http');
 const { readEnvPrefer, gameKeyUpper } = require('./config');
 
-const DEFAULT_MAX_CLEARED = 500;
+// Keep in sync with LevelCatalog.Count (Tools/wechat/rank-limit.test.cjs).
+const DEFAULT_MAX_CLEARED = 1000;
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 100;
 
