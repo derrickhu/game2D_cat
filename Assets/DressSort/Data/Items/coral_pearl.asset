@@ -15,10 +15,6 @@ MonoBehaviour:
   id: coral_pearl
   displayName: "\u73CA\u745A\u73CD\u73E0\u88D9"
   slot: 0
-  icon: {fileID: 21300000, guid: 0725b1c230434281980f00e04c1ca6ba, type: 3}
-  worn: {fileID: 21300000, guid: c4cda51541bc4ceda50e1b466b269217, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.5019608, b: 0.47058824, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

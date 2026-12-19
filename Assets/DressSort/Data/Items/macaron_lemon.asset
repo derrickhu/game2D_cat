@@ -15,10 +15,6 @@ MonoBehaviour:
   id: macaron_lemon
   displayName: "\u67E0\u6AAC\u9A6C\u5361\u9F99\u88D9"
   slot: 0
-  icon: {fileID: 21300000, guid: 0407be96df6f4c74804c4d50c078d2c8, type: 3}
-  worn: {fileID: 21300000, guid: 411d9b5af0bb493bb345ef52da18f278, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.8156863, b: 0.28235295, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Phase 1 Stage B — Process all 10 sculpted Hunyuan3D wings & back accessories into Assets/DressSort/ArtCdn/Wings/<id>/:
+"""Legacy Hunyuan3D comparisons in tmp/wing-studies/wave2/<id>/.
+Run build_jewel_wings.py for the wearable meshes and finish palettes.
   - <id>.fbx        (1.4k-1.8k tris, HeroRig 28-bone skinned: Wing.L/Wing.R + Chest or 100% Chest for single-piece items)
   - <id>_albedo.png (1024x1024 cel-smoothed pastel albedo PNG)
   - <id>_icon.png   (256x256 studio 3D thumbnail with crisp sticker outline)
@@ -29,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS_AI3D = ROOT / "Tools" / "ai3d"
 OUT_HY3D = TOOLS_AI3D / "out_hy3d"
 RES_ROOT = ROOT / "Assets" / "DressSort" / "Resources" / "Dress3D"
-ARTCDN_WINGS = ROOT / "Assets" / "DressSort" / "ArtCdn" / "Wings"
+ARTCDN_WINGS = ROOT / "tmp" / "wing-studies" / "wave2"
 TMP_DIR = ROOT / "tmp"
 LANDMARKS_FILE = OUT_HY3D / "hero_landmarks.json"
 

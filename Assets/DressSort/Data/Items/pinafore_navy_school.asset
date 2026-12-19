@@ -15,10 +15,6 @@ MonoBehaviour:
   id: pinafore_navy_school
   displayName: "\u85CF\u84DD\u6821\u56ED\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.168627, g: 0.266667, b: 0.494118, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

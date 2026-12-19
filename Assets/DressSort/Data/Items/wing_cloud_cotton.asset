@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_cloud_cotton
   displayName: "\u5F69\u4E91\u7CD6\u679C\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.956863, g: 0.768627, b: 0.894118, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

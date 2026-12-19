@@ -1,3 +1,6 @@
+#if !DOUYIN_MINIGAME && (UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN)
+#define DRESS_WX
+#endif
 using System;
 using UnityEngine;
 
@@ -47,7 +50,9 @@ namespace DressSort
         {
             get
             {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+                return true;
+#elif DRESS_WX
                 return true;
 #else
                 string p = Application.platform.ToString();
@@ -77,6 +82,7 @@ namespace DressSort
 
         public static void OverrideTouch(GameObject eventSystem)
         {
+            if (DouyinBridge.IsDouyin) return;
             var t = Type.GetType("WXTouchInputOverride, Wx") ?? Type.GetType("WXTouchInputOverride");
             if (t == null || eventSystem == null || eventSystem.GetComponent(t) != null) return;
             eventSystem.AddComponent(t);
@@ -106,7 +112,9 @@ namespace DressSort
         public static void Vibrate(Buzz strength)
         {
             if (!Application.isPlaying || !pulses.Accept(strength, Time.unscaledTime)) return;
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            DouyinBridge.Vibrate((int)strength);
+#elif DRESS_WX
             if (Application.isEditor) return;
             try
             {
@@ -125,6 +133,12 @@ namespace DressSort
 
         public static void ShowShareMenu()
         {
+            if (DouyinBridge.IsDouyin)
+            {
+                if (!_shareInstalled) DouyinBridge.InstallShare(ShareCards.Pick().title);
+                _shareInstalled = true;
+                return;
+            }
             var wx = WxType();
             wx?.GetMethod("ShowShareMenu", Type.EmptyTypes)?.Invoke(null, null);
             InstallShareCards();
@@ -136,7 +150,7 @@ namespace DressSort
         public static void InstallShareCards()
         {
             if (_shareInstalled) return;
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DRESS_WX
             if (Application.isEditor) return;
             try
             {
@@ -187,7 +201,11 @@ namespace DressSort
         public static void Share(string title, string imageUrl, Action returned, string entry = "api_share_game")
         {
             string shown = string.IsNullOrEmpty(title) ? "来叠一裙又一裙" : title;
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            Analytics.ShareApp(entry, shown, "");
+            DouyinBridge.ShareAppMessage(shown, "", returned, returned);
+            return;
+#elif DRESS_WX
             if (!Application.isEditor)
             {
                 try
@@ -217,10 +235,12 @@ namespace DressSort
             returned?.Invoke();
         }
 
-        /// <summary>wx.login 拿一次性 code，换 openid 在云函数里做。非微信构建直接报失败。</summary>
+        /// <summary>从当前宿主获取一次性登录码，由云函数换取平台身份。</summary>
         public static void Login(Action<string> ok, Action<string> fail)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            DouyinBridge.Login((code, _) => ok(code), fail);
+#elif DRESS_WX
             WeChatWASM.WX.Login(new WeChatWASM.LoginOption
             {
                 success = r => ok(r.code),
@@ -234,7 +254,10 @@ namespace DressSort
         /// <summary>从游戏圈切回来时刷新进度。编辑器里没有，返回 false。</summary>
         public static bool OnShow(Action show)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            DouyinBridge.AppShown += show;
+            return true;
+#elif DRESS_WX
             if (Application.isEditor) return false;
             WeChatWASM.WX.OnShow(_ => show());
             return true;
@@ -246,7 +269,11 @@ namespace DressSort
         /// <summary>监听切前台并透传本次回流的 launch_scene / referrerAppId / query，供 PublishSdk 归因使用。</summary>
         public static bool OnShowLaunchOptions(Action<string, string, System.Collections.Generic.Dictionary<string, string>> onShow)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            DouyinBridge.AppShown += () => onShow?.Invoke(DouyinBridge.LaunchScene,
+                DouyinBridge.LaunchReferrerAppId, DouyinBridge.LaunchQuery);
+            return true;
+#elif DRESS_WX
             if (Application.isEditor) return false;
             WeChatWASM.WX.OnShow(res =>
             {
@@ -272,7 +299,10 @@ namespace DressSort
         /// <summary>切到后台时收口本局。编辑器里没有，返回 false。</summary>
         public static bool OnHide(Action hide)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+            DouyinBridge.AppHidden += hide;
+            return true;
+#elif DRESS_WX
             if (Application.isEditor) return false;
             WeChatWASM.WX.OnHide(_ => hide());
             return true;
@@ -283,12 +313,9 @@ namespace DressSort
 
         static int _gmKnown = -1;
 
-        /// <summary>
-        /// GM 只留给 Unity 编辑器和微信开发者工具。
-        /// 真机 platform 是 ios、android、ohos、windows、mac，一律关掉。
-        /// 还读不到 platform 时也关掉，避免真机先闪出按钮。
-        /// </summary>
-        public static bool AllowGm
+        // Only the host environment can opt into local developer behavior.
+        public static bool AllowGm => GmAccess.Allowed;
+        public static bool IsDevTools
         {
             get
             {
@@ -298,11 +325,11 @@ namespace DressSort
                     _gmKnown = 1;
                     return true;
                 }
-                string platform = ReadPlatform();
+                string platform = DouyinBridge.IsDouyin ? (DouyinBridge.IsDevtools ? "devtools" : "douyin") : ReadPlatform();
                 if (string.IsNullOrEmpty(platform)) return false;
                 bool allow = platform.Equals("devtools", StringComparison.OrdinalIgnoreCase);
                 _gmKnown = allow ? 1 : 0;
-                Debug.Log("[一裙又一裙] 运行平台 " + platform + (allow ? "，GM 可用" : "，GM 已关闭"));
+                Debug.Log("[一裙又一裙] 运行平台 " + platform + (allow ? "，GM 可用" : "，等待远程授权"));
                 return allow;
             }
         }
@@ -327,7 +354,9 @@ namespace DressSort
         {
             get
             {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DOUYIN_MINIGAME
+                return !Application.isEditor;
+#elif DRESS_WX
                 return !Application.isEditor;
 #else
                 return false;
@@ -335,93 +364,44 @@ namespace DressSort
             }
         }
 
-        public static bool CanUseClub => CanAskProfile;
+        public static bool CanUseClub => !DouyinBridge.IsDouyin && CanAskProfile;
 
         /// <summary>
         /// 昵称和游戏圈数据都要先过隐私授权，才会弹出微信自己的隐私弹窗。
         /// 同意过的这次会话里不再问。编辑器没有这套接口，直接当已同意。
         /// </summary>
-        public static bool PrivacyAgreed { get; private set; }
-
-        static bool _privacyBusy;
-        static Action<bool> _privacyWait;
+        public static bool PrivacyAgreed => DouyinBridge.IsDouyin || !CanAskProfile ||
+            Gp.PublishSdk.WxPrivacyGate.PrivacyAgreed;
 
         public static void EnsurePrivacy(Action<bool> done)
         {
-            if (!CanAskProfile || PrivacyAgreed)
-            {
-                if (!CanAskProfile) PrivacyAgreed = true;
-                done?.Invoke(true);
-                return;
-            }
-            _privacyWait += done;
-            if (_privacyBusy) return;
-            _privacyBusy = true;
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-            try
-            {
-                WeChatWASM.WX.RequirePrivacyAuthorize(new WeChatWASM.RequirePrivacyAuthorizeOption
-                {
-                    success = _ => FinishPrivacy(true),
-                    fail = _ => FinishPrivacy(false),
-                });
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("[Privacy] " + e.Message);
-                FinishPrivacy(true);
-            }
-#else
-            FinishPrivacy(true);
-#endif
+            // 受保护的抖音接口由宿主原生隐私弹窗接管。
+            if (PrivacyAgreed) { done?.Invoke(true); return; }
+            Gp.PublishSdk.WxPrivacyGate.EnsurePrivacy(UnityEngine.Object.FindObjectOfType<App>(), true, done);
         }
 
-        static void FinishPrivacy(bool ok)
-        {
-            _privacyBusy = false;
-            if (ok) PrivacyAgreed = true;
-            Action<bool> wait = _privacyWait;
-            _privacyWait = null;
-            wait?.Invoke(ok);
-        }
-
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-        static WeChatWASM.WXUserInfoButton _infoBtn;
+#if DRESS_WX
+        static Gp.PublishSdk.INativeOverlayHandle _infoBtn;
         static WeChatWASM.WXGameClubButton _clubBtn;
 #endif
 
-        /// <summary>
-        /// 微信只允许用它自己画的透明按钮拿昵称头像，所以在 Unity 按钮正上方盖一个同样大小的。
-        /// SDK 里会把坐标再除一次 devicePixelRatio，所以这里传物理像素。
-        /// got(nick, avatarUrl, err)：没拿到时 nick 为空。
-        /// </summary>
+        // 统一驱动处理屏幕像素换算和拒绝后的设置页引导。
         public static void ShowProfileButton(Rect screenRect, Action<string, string, string> got)
         {
             HideProfileButton();
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-            if (Application.isEditor) return;
-            RectInt r = ToPhysical(screenRect);
-            _infoBtn = WeChatWASM.WX.CreateUserInfoButton(r.x, r.y, r.width, r.height, "zh_CN", false);
-            _infoBtn.OnTap(res =>
-            {
-                // userInfo 是结构体，不能和 null 写在同一个三元表达式里。
-                if (res == null || string.IsNullOrEmpty(res.userInfo.nickName))
-                {
-                    string err = res == null ? "no response" : (res.errCode + " " + res.errMsg);
-                    got(null, null, err);
-                    return;
-                }
-                got(res.userInfo.nickName, res.userInfo.avatarUrl ?? "", null);
-            });
-            _infoBtn.Show();
+#if DRESS_WX
+            if (Application.isEditor || !PrivacyAgreed) return;
+            _infoBtn = Gp.PublishSdk.WxPlatformBridge.Driver?.CreateUserInfoButton(screenRect,
+                (nick, avatar) => got?.Invoke(nick, avatar, null));
+            _infoBtn?.SetVisible(true);
 #endif
         }
 
         public static void HideProfileButton()
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-            if (_infoBtn == null) return;
-            _infoBtn.Destroy();
+#if DRESS_WX
+            _infoBtn?.SetVisible(false);
+            _infoBtn?.Dispose();
             _infoBtn = null;
 #endif
         }
@@ -429,7 +409,8 @@ namespace DressSort
         /// <summary>拒绝过一次之后微信不会再弹授权框，只能引去设置页重新打开。done(true) 表示回来时已允许。</summary>
         public static void AskOpenSetting(string content, Action<bool> done)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+            if (DouyinBridge.IsDouyin) { DouyinBridge.AskOpenSetting(content, done); return; }
+#if DRESS_WX
             if (!Application.isEditor)
             {
                 WeChatWASM.WX.ShowModal(new WeChatWASM.ShowModalOption
@@ -461,39 +442,100 @@ namespace DressSort
             done?.Invoke(false);
         }
 
-        /// <summary>游戏圈入口也只能用微信原生按钮打开，同样透明地盖在 Unity 按钮上。</summary>
-        public static void ShowClubButton(Rect screenRect)
+        public const string ClubDenied = "scope.gameClubData denied";
+        const string ClubScope = "scope.gameClubData";
+
+        // Opening the club and reading post counts are independent. Returning from
+        // WeChat must never reopen settings or start a second consent dialog.
+        public static void EnsureClubPermission(GameClubService.Query mode, Func<bool> active, Action<string> done)
+        {
+#if DRESS_WX
+            try
+            {
+                if (mode == GameClubService.Query.Settings)
+                {
+                    // Only invoked synchronously from the player's 去授权 tap.
+                    WeChatWASM.WX.OpenSetting(new WeChatWASM.OpenSettingOption
+                    {
+                        success = s => done(s.authSetting != null && s.authSetting.TryGetValue(ClubScope, out var ok)
+                            && ok ? null : ClubDenied),
+                        fail = e => done(e?.errMsg ?? "openSetting failed"),
+                    });
+                    return;
+                }
+                WeChatWASM.WX.GetSetting(new WeChatWASM.GetSettingOption
+                {
+                    success = s =>
+                    {
+                        if (!active()) return;
+                        if (s.authSetting != null && s.authSetting.TryGetValue(ClubScope, out var allowed))
+                        {
+                            done(allowed ? null : ClubDenied);
+                            return;
+                        }
+                        if (mode == GameClubService.Query.Passive) { done("scope missing"); return; }
+                        try
+                        {
+                            WeChatWASM.WX.Authorize(new WeChatWASM.AuthorizeOption
+                            {
+                                scope = ClubScope,
+                                success = _ => done(null),
+                                fail = e =>
+                                {
+                                    string message = e?.errMsg ?? "authorize failed";
+                                    done(!message.Contains("errno 112") && (message.Contains("deny") || message.Contains("denied"))
+                                        ? ClubDenied : message);
+                                }
+                            });
+                        }
+                        catch (Exception e) { done(e.Message); }
+                    },
+                    fail = e => done(e?.errMsg ?? "getSetting failed"),
+                });
+            }
+            catch (Exception e) { done(e.Message); }
+#else
+            done("not minigame");
+#endif
+        }
+
+        /// <summary>游戏圈入口只能用微信原生按钮打开，透明地盖在 Unity 按钮上。</summary>
+        public static bool ShowClubButton(Rect screenRect)
         {
             HideClubButton();
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
-            if (Application.isEditor) return;
-            RectInt r = ToWindow(screenRect);
-            _clubBtn = WeChatWASM.WX.CreateGameClubButton(new WeChatWASM.WXCreateGameClubButtonParam
+#if DRESS_WX
+            if (Application.isEditor) return false;
+            try
             {
-                type = WeChatWASM.GameClubButtonType.text,
-                text = " ",
-                style = new WeChatWASM.GameClubButtonStyle
+                var window = WeChatWASM.WX.GetWindowInfo();
+                RectInt r = ClubWindowRect(screenRect, Screen.width, Screen.height,
+                    (float)window.windowWidth, (float)window.windowHeight);
+                if (r.width <= 0 || r.height <= 0) return false;
+                _clubBtn = WeChatWASM.WX.CreateGameClubButton(new WeChatWASM.WXCreateGameClubButtonParam
                 {
-                    left = r.x,
-                    top = r.y,
-                    width = r.width,
-                    height = r.height,
-                    backgroundColor = "rgba(0,0,0,0)",
-                    borderColor = "rgba(0,0,0,0)",
-                    borderWidth = 0,
-                    borderRadius = 0,
-                    color = "rgba(0,0,0,0)",
-                    fontSize = 12,
-                    lineHeight = r.height,
-                },
-            });
-            _clubBtn?.Show();
+                    type = WeChatWASM.GameClubButtonType.text,
+                    text = " ",
+                    style = new WeChatWASM.GameClubButtonStyle
+                    {
+                        left = r.x, top = r.y, width = r.width, height = r.height,
+                        backgroundColor = "rgba(0,0,0,0)",
+                        borderColor = "rgba(0,0,0,0)",
+                        color = "rgba(0,0,0,0)",
+                        fontSize = 12,
+                        lineHeight = r.height,
+                    },
+                });
+                _clubBtn?.Show();
+                return _clubBtn != null;
+            }
+            catch (Exception e) { Debug.LogWarning("[GameClub] button: " + e.Message); }
 #endif
+            return false;
         }
 
         public static void HideClubButton()
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DRESS_WX
             if (_clubBtn == null) return;
             _clubBtn.Destroy();
             _clubBtn = null;
@@ -503,7 +545,7 @@ namespace DressSort
         /// <summary>游戏圈数据是加密的，用登录时的 session_key 在云函数里解。done(encryptedData, iv, err)。</summary>
         public static void GameClubData(int dataType, Action<string, string, string> done)
         {
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DRESS_WX
             if (!Application.isEditor)
             {
                 WeChatWASM.WX.GetGameClubData(new WeChatWASM.GetGameClubDataOption
@@ -532,7 +574,7 @@ namespace DressSort
             _sysFontWait += done;
             if (_sysFontAsked) return;
             _sysFontAsked = true;
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+#if DRESS_WX
             if (!Application.isEditor)
             {
                 // WXGameKit.font.getCommonFont 仅真机 Android 支持无 fallbackUrl 拉取系统字体；
@@ -560,11 +602,13 @@ namespace DressSort
         }
 
         /// <summary>游戏圈按钮的 style 是逻辑像素，SDK 不再缩放。</summary>
-        static RectInt ToWindow(Rect screenRect)
+        public static RectInt ClubWindowRect(Rect rect, int width, int height, float winW, float winH)
         {
-            float winW = Num(SystemInfo(), "windowWidth");
-            float k = winW > 0f ? winW / Mathf.Max(1, Screen.width) : 1f;
-            return TopLeft(screenRect, k);
+            if (width <= 0 || height <= 0 || winW <= 0 || winH <= 0) return default;
+            int X(float x) => Mathf.RoundToInt(Mathf.Clamp01(x / width) * winW);
+            int Y(float y) => Mathf.RoundToInt(Mathf.Clamp01((height - y) / height) * winH);
+            int left = X(rect.xMin), top = Y(rect.yMax);
+            return new RectInt(left, top, X(rect.xMax) - left, Y(rect.yMin) - top);
         }
 
         /// <summary>昵称按钮的 JS 会再除 devicePixelRatio。Unity 屏幕若已是逻辑像素，这里先乘回去。</summary>
@@ -603,6 +647,8 @@ namespace DressSort
 
         public static float CapsuleBottomFrac()
         {
+            if (DouyinBridge.TryGetSafeAreaFracs(out _,out _,out float bottomFrac) && bottomFrac > 0)
+                return bottomFrac;
             if (!float.IsNaN(_capsule)) return _capsule;
             _capsule = IsMiniGame ? 0.095f : -1f;
             try
@@ -623,6 +669,8 @@ namespace DressSort
 
         public static Vector2 SafeInsetFrac()
         {
+            if (DouyinBridge.TryGetSafeAreaFracs(out float safeTop,out float safeBottom,out _))
+                return new Vector2(safeTop, safeBottom);
             if (!float.IsNaN(_inset.x)) return _inset;
             _inset = new Vector2(-1f, -1f);
             try
@@ -647,57 +695,96 @@ namespace DressSort
         }
 
         /// <summary>
-        /// 激励视频。编辑器里直接当看完。
+        /// 激励视频。编辑器仅在注入测试回调时模拟观看。
         /// 真机按广告位走微信 CreateRewardedVideoAd，看完才算成功。
         /// 五个广告位分开，不能混用。
         /// </summary>
+#if DOUYIN_MINIGAME
+        public const string EnergyAdUnitId = DouyinConfig.EnergyAd;
+        public const string ToolAdUnitId = DouyinConfig.ToolAd;
+        public const string ActivityAdUnitId = DouyinConfig.ActivityAd;
+        public const string CheckInAdUnitId = DouyinConfig.CheckInAd;
+        public const string RewardAdUnitId = DouyinConfig.RewardAd;
+#else
         public const string EnergyAdUnitId = "adunit-52cee388fc325d1f";
         public const string ToolAdUnitId = "adunit-171dd316cf2b835d";
         public const string ActivityAdUnitId = "adunit-06f32c27fa9a0121";
         public const string CheckInAdUnitId = "adunit-65c6b2d2c18dc4e4";
         public const string RewardAdUnitId = "adunit-4f93e4825434f218";
 
+#endif
         public static void ShowRewarded(string adUnitId, Action success, Action fail)
         {
             ShowRewarded(adUnitId, success, _ => fail?.Invoke());
         }
 
+        static bool rewardedPending;
+#if UNITY_EDITOR
+        public static Action<string, Action, Action<bool>> RewardedTestDriver;
+#elif DRESS_WX
+        static readonly System.Collections.Generic.Dictionary<string, WeChatWASM.WXRewardedVideoAd> RewardedAds =
+            new System.Collections.Generic.Dictionary<string, WeChatWASM.WXRewardedVideoAd>();
+#endif
+
         /// <summary>fail(earlyClose)：true 表示玩家主动提前关掉视频，false 表示广告拉取或展示异常。</summary>
         public static void ShowRewarded(string adUnitId, Action success, Action<bool> fail)
         {
-            if (Application.isEditor || string.IsNullOrEmpty(adUnitId))
+            if (rewardedPending || string.IsNullOrWhiteSpace(adUnitId))
             {
-                success?.Invoke();
+                fail?.Invoke(false);
                 return;
             }
-#if UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
+            rewardedPending = true;
+            bool showing = false;
+            bool settled = false;
+            Action detach = null;
+            void Finish(bool completed, bool earlyClose)
+            {
+                if (settled) return;
+                settled = true;
+                rewardedPending = false;
+                detach?.Invoke();
+                if (showing) Sfx.VideoActive(false);
+                if (completed) success?.Invoke();
+                else fail?.Invoke(earlyClose);
+            }
+#if UNITY_EDITOR
+            if (RewardedTestDriver != null)
+                RewardedTestDriver(adUnitId, () => Finish(true, false), early => Finish(false, early));
+            else
+                Finish(false, false);
+#elif DOUYIN_MINIGAME
+            showing = true;
+            Sfx.VideoActive(true);
+            DouyinBridge.ShowRewardedAd(adUnitId, null, completed => Finish(completed, !completed),
+                _ => Finish(false, false));
+#elif DRESS_WX
             try
             {
-                WeChatWASM.WXRewardedVideoAd ad = WeChatWASM.WX.CreateRewardedVideoAd(
-                    new WeChatWASM.WXCreateRewardedVideoAdParam { adUnitId = adUnitId });
-                bool settled = false;
-                ad.OnClose(res =>
+                if (!RewardedAds.TryGetValue(adUnitId, out var ad))
                 {
-                    if (settled) return;
-                    settled = true;
-                    if (res != null && res.isEnded)
-                        success?.Invoke();
-                    else
-                        fail?.Invoke(true);
-                });
-                ad.Show(null, _ =>
-                {
-                    if (settled) return;
-                    settled = true;
-                    fail?.Invoke(false);
-                });
+                    ad = WeChatWASM.WX.CreateRewardedVideoAd(
+                        new WeChatWASM.WXCreateRewardedVideoAdParam { adUnitId = adUnitId, multiton = true });
+                    if (ad == null) { Finish(false, false); return; }
+                    RewardedAds.Add(adUnitId, ad);
+                }
+                // Keep one SDK instance per placement, but only this request's listeners.
+                void OnClose(WeChatWASM.WXRewardedVideoAdOnCloseResponse res) => Finish(res != null && res.isEnded, true);
+                void OnError(WeChatWASM.WXADErrorResponse _) => Finish(false, false);
+                detach = () => { ad.OffClose(OnClose); ad.OffError(OnError); };
+                ad.OnClose(OnClose);
+                ad.OnError(OnError);
+                showing = true;
+                Sfx.VideoActive(true);
+                ad.Show(null, _ => Finish(false, false));
             }
             catch (Exception)
             {
-                fail?.Invoke(false);
+                if (settled) throw;
+                Finish(false, false);
             }
 #else
-            success?.Invoke();
+            Finish(false, false);
 #endif
         }
 
@@ -725,7 +812,11 @@ namespace DressSort
         {
             Application.targetFrameRate = 60;
             Input.simulateMouseWithTouches = true;
+#if DOUYIN_MINIGAME
+            DouyinBridge.Init();
+#else
             WxBridge.KeepRuntime();
+#endif
         }
     }
 }

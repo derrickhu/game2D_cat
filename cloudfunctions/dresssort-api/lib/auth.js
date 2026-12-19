@@ -27,10 +27,12 @@ async function handleLogin(req) {
 
   let platformUid = '';
   let sessionKey = '';
+  let unionId = '';
   if (platform === 'wx') {
     const wx = await wxCode2Openid(body.code);
     platformUid = wx.openid;
     sessionKey = wx.sessionKey;
+    unionId = wx.unionId;
   } else if (platform === 'dy') {
     platformUid = await ttCode2Openid(body.code);
   } else if (platform === 'tap') {
@@ -59,13 +61,14 @@ async function handleLogin(req) {
   const gameKey = getGameKey();
   const now = Math.floor(Date.now() / 1000);
   const token = jwt.sign(
-    { sub: userId, plt: platform, gk: gameKey, iat: now },
+    { sub: userId, plt: platform, gk: gameKey, unionId, iat: now },
     getJwtSecret(),
     { expiresIn: ttlSec },
   );
 
   return {
     token,
+    unionId,
     userId,
     platform,
     gameKey,
@@ -96,7 +99,7 @@ function requireUser(req) {
     throw httpError(401, 'BAD_TOKEN', `token gameKey=${payload.gk} 与当前 GAME_KEY=${currentGameKey} 不匹配`);
   }
 
-  return { userId, platform: payload.plt || userId.split(':')[0] };
+  return { userId, unionId: payload.unionId || '', platform: payload.plt || userId.split(':')[0] };
 }
 
 async function wxCode2Openid(code) {
@@ -107,9 +110,9 @@ async function wxCode2Openid(code) {
   const url = `https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(appid)}&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(code)}&grant_type=authorization_code`;
   const data = await httpGetJson(url);
   if (!data || !data.openid) {
-    throw httpError(401, 'WX_LOGIN_FAIL', `wx code2session 失败: ${JSON.stringify(data || {})}`);
+    throw httpError(401, 'WX_LOGIN_FAIL', `wx code2session 失败: ${data?.errcode || "unknown"}`);
   }
-  return { openid: data.openid, sessionKey: data.session_key || '' };
+  return { openid: data.openid, unionId: data.unionid || '', sessionKey: data.session_key || '' };
 }
 
 async function ttCode2Openid(code) {

@@ -88,6 +88,11 @@ namespace DressSort
         public static void Submit(int cleared)
         {
             if (cleared <= 0 || !Application.isPlaying) return;
+            if (DouyinBridge.IsDouyin)
+            {
+                DouyinBridge.SubmitRank(cleared);
+                return;
+            }
             if (PlayerPrefs.GetString(CloudConfig.RankSentKey, "") == SentKey(cleared)) return;
             It.StartCoroutine(It.SubmitRoutine(cleared));
         }

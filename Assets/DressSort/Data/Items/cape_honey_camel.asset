@@ -15,10 +15,6 @@ MonoBehaviour:
   id: cape_honey_camel
   displayName: "\u8702\u871C\u9A7C\u7ED2\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.839216, g: 0.611765, b: 0.337255, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

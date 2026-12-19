@@ -14,6 +14,8 @@ namespace DressSort
         public struct Bit
         {
             public Sprite sprite;
+            public ItemDef pattern;
+            public Color? tint;
             public int count;
             public Vector3 world;
             public bool energy;
@@ -83,8 +85,10 @@ namespace DressSort
             static Image SpawnIcon(RectTransform layer, Vector2 at, Bit bit)
             {
                 Image icon = UiKit.Icon(layer, "RewardFly", bit.sprite, new Vector2(0.5f, 0.5f), at, new Vector2(88f, 88f));
+                if (bit.tint.HasValue) icon.color = bit.tint.Value;
                 icon.raycastTarget = false;
                 icon.transform.SetAsLastSibling();
+                if (bit.pattern != null) StudioArt.Pattern(icon,bit.pattern);
                 if (icon.sprite == null)
                 {
                     icon.sprite = UiKit.Circle;

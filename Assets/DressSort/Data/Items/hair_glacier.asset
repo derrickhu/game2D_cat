@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_glacier
   displayName: "\u51B0\u5DDD\u8FAB"
   slot: 2
-  icon: {fileID: 21300000, guid: 9a45bec4c7864867a603733922a0e101, type: 3}
-  worn: {fileID: 21300000, guid: bbab46e074b4481485ec5389a037a382, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

@@ -17,7 +17,6 @@ namespace DressSort
     public class HomeHud : MonoBehaviour
     {
         public RectTransform dollSlot;
-        public Text starLabel;
         public Text energyLabel;
         public Image energyIcon;
         public Image energyFill;
@@ -26,7 +25,8 @@ namespace DressSort
         public Button startButton;
         public Button dressButton;
         public Button gearButton;
-        public Button wipeButton;
+        public Button versionButton;
+        public Text playerCode;
         public Button gmButton;
         public Button energyPlus;
         public Button shareButton;
@@ -35,7 +35,6 @@ namespace DressSort
 
         // Phase 0 3D Casual HUD 扩展引用
         public Button profileButton;
-        public Image starRibbon;
         public Image progressPill;
         public Image toastPill;
 
@@ -57,7 +56,7 @@ namespace DressSort
         static readonly float[] SideYs = { 496f, 296f, 96f };
 
         const float WingOffsetX = 104f;
-        const float WingIconSize = 118f;
+        const float WingIconSize = 140f;
         const float TopRowY = -64f;
         const float StagePodiumY = 0.258f;
         const float DollHeightFrac = 0.42f;
@@ -65,9 +64,11 @@ namespace DressSort
         const float StageAspect = 1080f / 1920f;
 
         bool builtUi3D;
-        App cachedApp;
         Image energyPlate;
-        Image starIcon;
+        ButtonWalletView buttonWallet;
+
+        internal RectTransform ButtonTarget => buttonWallet?.Icon.rectTransform;
+        public void SetButtonBalance(int amount) => buttonWallet.SetBalance(amount);
         RectTransform tapHintBubble;
         Coroutine tapHintRoutine;
         static bool homeTapHintDismissed;
@@ -91,7 +92,7 @@ namespace DressSort
                 Vector2.zero, Vector2.zero);
             ConfigureDefaultDollSlot();
 
-            BuildInteractiveStageHotzones();
+            BuildCatInteraction();
             BuildTopBar(db);
             BuildWingIcons(db);
             BuildBottomThumbZone(db);
@@ -99,41 +100,38 @@ namespace DressSort
             EnsureGmButton();
         }
 
-        /// <summary>
-        /// 首页“活舞台”互动热区（对标 Parking Jam Flow 首页 Tap to rev!）：
-        /// 轻戳少女触发 3D 转圈甩裙 + 爱心星尘，轻戳小白猫触发欢快二连跳 + 爱心气泡，置底绝不挡任何功能按钮！
-        /// </summary>
-        void BuildInteractiveStageHotzones()
+        // 人物轻点和拖动都由舞台接收，透明按钮会截断身体区域的拖动。
+        internal void OnDollTapped()
         {
-            Button girlBtn = MakeStageHotzone("GirlTapZone", new Vector2(0.5f, 0.52f), new Vector2(0f, 36f), new Vector2(440f, 620f));
-            girlBtn.onClick.AddListener(() =>
-            {
-                DismissTapHint();
-                HeroStageSingleton.Instance?.PlayTwirlAndSmile();
-                Sfx.Play(SfxId.Heart);
-                WxBridge.Vibrate(WxBridge.Buzz.Light);
-                SpawnStageHeartPop(new Vector2(150f, 220f), true);
-            });
+            DismissTapHint();
+            HeroStageSingleton.Instance?.PlayTwirlAndSmile();
+            Sfx.Play(SfxId.Heart);
+            WxBridge.Vibrate(WxBridge.Buzz.Light);
+            SpawnStageHeartPop(new Vector2(150f, 220f), true);
+        }
 
-            Button catBtn = MakeStageHotzone("CatTapZone", new Vector2(0.5f, 0.42f), new Vector2(290f, -68f), new Vector2(220f, 220f));
+        void BuildCatInteraction()
+        {
+            Button catBtn = MakeStageHotzone("CatTapZone", new Vector2(0.5f, 0.5f), new Vector2(310f, -132f), new Vector2(224f, 268f));
             catBtn.onClick.AddListener(() =>
             {
                 DismissTapHint();
                 HeroStageSingleton.Instance?.PlayCatTapJoy();
-                Sfx.Play(SfxId.Hop);
+                Sfx.Play(SfxId.Kitten);
                 WxBridge.Vibrate(WxBridge.Buzz.Light);
-                SpawnStageHeartPop(new Vector2(290f, 28f), false);
+                SpawnStageHeartPop(new Vector2(280f, 5f), false);
             });
 
             if (!homeTapHintDismissed)
             {
-                tapHintBubble = UiKit.Rect(transform, "TapHintBubble", new Vector2(0.5f, 0.5f),
-                    new Vector2(288f, 44f), new Vector2(180f, 52f));
+                // Keep the hint below both ears. Let taps on it reach the same button.
+                tapHintBubble = UiKit.Rect(catBtn.transform, "TapHintBubble", new Vector2(0.5f, 0.5f),
+                    new Vector2(-12f, -170f), new Vector2(180f, 52f));
                 Image bg = tapHintBubble.gameObject.AddComponent<Image>();
                 Ui3DKits.ApplySprite(bg, "hud_currency_tray", new Vector2(174f, 52f), null, preserveAspect: false);
-                bg.raycastTarget = false;
-                Ui3DKits.AddSoftShadow(bg, new Vector2(0f, -4f), new Color(0.24f, 0.20f, 0.16f, 0.24f));
-                Text lbl = Ui3DKits.MakeBodyText(tapHintBubble, "Txt", "点我互动 ♡", Vector2.one * 0.5f,
+                bg.raycastTarget = true;
+                Ui3DKits.AddSoftShadow(bg, new Vector2(0f, -4f), new Color(0.10f, 0.17f, 0.42f, 0.24f));
+                Text lbl = Ui3DKits.MakeBodyText(tapHintBubble, "Txt", "点我互动", Vector2.one * 0.5f,
                     new Vector2(0f, 2f), new Vector2(160f, 40f), 26, Ui3DKits.HudInk, TextAnchor.MiddleCenter);
                 lbl.resizeTextForBestFit = true;
                 lbl.resizeTextMinSize = 22;
@@ -259,7 +257,7 @@ namespace DressSort
 
         void BuildTopBar(GameDatabase db)
         {
-            // 商业精品香槟金框 × 暖可可丝绒内凹货币栏（在阳光窗景前具备 10:1 高级对比度，右侧留空 >38% 完美避让微信胶囊）
+            // 两种资源同排，右侧留给微信胶囊。
             profileButton = null;
 
             Sprite legacyEnergyIcon = db != null ? db.iconHomeEnergy : null;
@@ -270,30 +268,14 @@ namespace DressSort
                 out energyLabel, out energyIcon, Ui3DKits.HudInk,
                 "hud_currency_tray", legacyPill, legacyEnergyIcon);
             energyLabel.rectTransform.anchoredPosition = new Vector2(128f, 1f);
-            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.26f));
+            Ui3DKits.AddSoftShadow(energyPlate, new Vector2(0f, -5f), new Color(0.10f, 0.17f, 0.42f, 0.26f));
 
-            Sprite legacyPlus = db != null && db.adBtn != null ? db.adBtn : (db != null ? db.craftBtnMint : null);
-            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "btn_plus_emerald", "",
+            // 蓝色操作键与旁边圆形绿纽扣区分，沿用关卡按钮的立体底和白字。
+            energyPlus = Ui3DKits.MakeJellyButton(transform, "EnergyPlus", "soft_bar_blue", "+",
                 new Vector2(0f, 1f), new Vector2(314f, TopRowY), new Vector2(72f, 72f),
-                44, Color.white, outlineText: false, pressedScale: 0.92f, legacyFallback: legacyPlus);
-            if (energyPlus.targetGraphic is Image plusImg) plusImg.preserveAspect = true;
-            Ui3DKits.AddSoftShadow(energyPlus.targetGraphic, new Vector2(0f, -5f), new Color(0.16f, 0.30f, 0.14f, 0.30f));
-
-            // 星数收集纯正暖奶白货币栏（x ∈ [392, 654]，右侧留空 426px = 39.4% 给微信胶囊）
-            Sprite legacyStar = db != null ? db.iconStar : null;
-            starRibbon = Ui3DKits.MakeHudPill(transform, "StarRibbon", new Vector2(0f, 1f),
-                new Vector2(522f, TopRowY), new Vector2(260f, 82f),
-                "lobby_star", "0", 40,
-                out starLabel, out starIcon, Ui3DKits.HudInk,
-                "hud_currency_tray", legacyPill, legacyStar);
-            Ui3DKits.AddSoftShadow(starRibbon, new Vector2(0f, -5f), new Color(0.28f, 0.22f, 0.16f, 0.26f));
-        }
-
-        static void StripOutline(Graphic g)
-        {
-            if (g == null) return;
-            var ol = g.GetComponent<Outline>();
-            if (ol != null) ol.enabled = false;
+                58, Color.white, pressedScale: .92f);
+            Ui3DKits.AddSoftShadow(energyPlus.targetGraphic, Vector2.down * 5, new Color(.14f, .28f, .56f, .30f));
+            buttonWallet = new ButtonWalletView(transform, new Vector2(0, 1), new Vector2(519f, TopRowY));
         }
 
         void BuildWingIcons(GameDatabase db)
@@ -301,15 +283,77 @@ namespace DressSort
             var sides = new List<HomeSideEntry>(6);
             for (int i = 0; i < 3; i++)
             {
-                sides.Add(MakeWingEntry(LeftIds[i], LeftNames[i], LeftIconKeys[i],
-                    LegacySideSprite(db, LeftIds[i]),
-                    new Vector2(0f, 0.5f), new Vector2(WingOffsetX, SideYs[i])));
+                if (DouyinBridge.IsDouyin && LeftIds[i] == "circle")
+                {
+                    sidebar = MakeWingEntry("sidebar", "侧边栏", "atelier_gift", null,
+                        new Vector2(0, .5f), new Vector2(WingOffsetX, SideYs[i]));
+                    sides.Add(sidebar);
+                    sides.Add(MakeWingEntry("desktop", "桌面", "lobby_cat", null,
+                        new Vector2(1, .5f), new Vector2(-WingOffsetX, -118)));
+                }
+                else
+                    sides.Add(MakeWingEntry(LeftIds[i], LeftNames[i], LeftIconKeys[i],
+                        LegacySideSprite(db, LeftIds[i]),
+                        new Vector2(0f, .5f), new Vector2(WingOffsetX, SideYs[i])));
 
                 sides.Add(MakeWingEntry(RightIds[i], RightNames[i], RightIconKeys[i],
                     LegacySideSprite(db, RightIds[i]),
                     new Vector2(1f, 0.5f), new Vector2(-WingOffsetX, SideYs[i])));
             }
+            var studio = MakeWingEntry("studio", "扭蛋", "berry_gift", null,
+                new Vector2(0,.5f), new Vector2(WingOffsetX,-118f));
+            studio.icon.sprite = StudioArt.Get(StudioArt.Machine);
+            studio.icon.rectTransform.sizeDelta = Vector2.one * 170;
+            var flag = studio.button.transform.Find("LabelPill").GetComponent<Image>();
+            Ui3DKits.ApplySprite(flag,"soft_bar_rose",new Vector2(180,66),null,false);
+            sides.Add(studio);
+            studioIcon = studio.icon.rectTransform;
             sideButtons = sides.ToArray();
+            if (sidebar != null)
+            {
+                studioSlot = (RectTransform)studio.button.transform;
+                SyncDouyinEntries();
+            }
+        }
+
+        HomeSideEntry sidebar;
+        RectTransform studioSlot;
+
+        public void SyncDouyinEntries()
+        {
+            if (sidebar == null || !studioSlot) return;
+            bool supported = DouyinBridge.SidebarSupported;
+            sidebar.button.gameObject.SetActive(supported);
+            studioSlot.anchoredPosition = new Vector2(WingOffsetX, supported ? -118 : SideYs[2]);
+        }
+
+        RectTransform studioIcon;
+        bool highlighted;
+        public void HighlightStudio()
+        {
+            if(highlighted||!studioIcon)return;
+            highlighted=true;
+            StartCoroutine(PopStudio());
+        }
+
+        IEnumerator PopStudio()
+        {
+            yield return new WaitForSecondsRealtime(.35f);
+            for(float t=0;t<.95f;t+=Time.unscaledDeltaTime)
+            {
+                float p=t/.95f;
+                float k=Mathf.Abs(Mathf.Sin(p*2*Mathf.PI))*(1-.62f*p);
+                studioIcon.localScale=Vector3.one*(1+.14f*k);
+                studioIcon.localRotation=Quaternion.Euler(0,0,Mathf.Sin(p*4*Mathf.PI)*8*k);
+                yield return null;
+            }
+            ResetStudioIcon();
+        }
+        public void ResetStudioIcon()
+        {
+            if(!studioIcon)return;
+            studioIcon.localRotation=Quaternion.identity;
+            studioIcon.localScale=Vector3.one;
         }
 
         HomeSideEntry MakeWingEntry(string id, string caption, string iconKey, Sprite legacyFallback,
@@ -328,20 +372,20 @@ namespace DressSort
             Ui3DPressSquish.Attach(btn, .91f);
 
             Image icon = UiKit.Icon(cell, "Icon", Ui3DKits.GetSprite(iconKey) ?? legacyFallback,
-                new Vector2(.5f, .5f), new Vector2(0f, 20f), Vector2.one * WingIconSize);
+                new Vector2(.5f, .5f), new Vector2(0f, 24f), Vector2.one * WingIconSize);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -7f), new Color(0.42f, 0.24f, 0.22f, 0.34f));
+            Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -7f), new Color(0.10f, 0.17f, 0.42f, 0.34f));
 
-            // 精致深梅子圆角文字胶囊标签（紧贴 3D 图标下方，完全复刻 Scheme A 商业视觉标杆）
+            // 精致蓝莓色圆角文字胶囊标签（紧贴 3D 图标下方，完全复刻 Scheme A 商业视觉标杆）
             RectTransform pillRt = UiKit.Rect(cell, "LabelPill", new Vector2(.5f, .5f),
-                new Vector2(0f, -52f), new Vector2(142f, 44f));
+                new Vector2(0f, -60f), new Vector2(164f, 56f));
             var pillImg = pillRt.gameObject.AddComponent<Image>();
             pillImg.raycastTarget = false;
-            Ui3DKits.ApplySprite(pillImg, "sunlit_wing_pill", new Vector2(142f, 44f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(pillImg, "sunlit_wing_pill", new Vector2(164f, 56f), null, preserveAspect: false);
 
             Text label = Ui3DKits.MakeText(pillRt, "Label", caption, new Vector2(.5f, .5f),
-                new Vector2(0f, 2f), new Vector2(134f, 40f), 28, Color.white, TextAnchor.MiddleCenter, withOutline: false);
+                new Vector2(0f, 2f), new Vector2(158f, 50f), 34, Color.white, TextAnchor.MiddleCenter, withOutline: false);
             return new HomeSideEntry
             {
                 id = id,
@@ -354,13 +398,13 @@ namespace DressSort
 
         void BuildBottomThumbZone(GameDatabase db)
         {
-            // Tier-1 手绘奶霜 Q 弹 3D 玩具主按钮：厚实奶白陶瓷软壳 × 翡翠/珊瑚果冻芯 + 同源奶白可可收藏徽章
+            // Tier-1 青柠主按钮、莓粉装扮与白瓷进度牌
             Sprite legacyStart = db != null ? db.btnHomeStart : UiKit.SpriteOf(Chip.Teal);
             startButton = Ui3DKits.MakeJellyButton(transform, "Cta_Start", "hero_btn_emerald", "开始第 1 关",
-                new Vector2(0.5f, 0f), new Vector2(0f, 334f), new Vector2(548f, 168f),
-                56, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
+                new Vector2(0.5f, 0f), new Vector2(0f, 334f), new Vector2(648f, 192f),
+                72, Color.white, outlineText: true, pressedScale: 0.94f, legacyFallback: legacyStart);
             if (startButton.targetGraphic is Image startImg) startImg.preserveAspect = true;
-            Ui3DKits.AddSoftShadow(startButton.targetGraphic, new Vector2(0f, -10f), new Color(0.24f, 0.16f, 0.12f, 0.34f));
+            Ui3DKits.AddSoftShadow(startButton.targetGraphic, new Vector2(0f, -10f), new Color(0.10f, 0.17f, 0.42f, 0.34f));
             var startLbl = startButton.GetComponentInChildren<Text>();
             if (startLbl != null)
                 startLbl.rectTransform.anchoredPosition = new Vector2(0f, 4f);
@@ -370,9 +414,9 @@ namespace DressSort
             Sprite legacyDress = db != null ? db.btnHomeDress : UiKit.SpriteOf(Chip.Pink);
             dressButton = Ui3DKits.MakeJellyButton(transform, "Cta_Dress", "hero_btn_rose", "装扮",
                 new Vector2(.5f, 0f), new Vector2(0f, 152f), new Vector2(432f, 142f),
-                46, Color.white, outlineText: true, pressedScale: .94f, legacyFallback: legacyDress);
+                52, Color.white, outlineText: true, pressedScale: .94f, legacyFallback: legacyDress);
             if (dressButton.targetGraphic is Image dressImg) dressImg.preserveAspect = true;
-            Ui3DKits.AddSoftShadow(dressButton.targetGraphic, new Vector2(0f, -8f), new Color(0.30f, 0.14f, 0.16f, 0.32f));
+            Ui3DKits.AddSoftShadow(dressButton.targetGraphic, new Vector2(0f, -8f), new Color(0.10f, 0.17f, 0.42f, 0.32f));
             var dressLbl = dressButton.GetComponentInChildren<Text>();
             if (dressLbl != null)
             {
@@ -380,30 +424,43 @@ namespace DressSort
                 dressLbl.rectTransform.anchoredPosition = new Vector2(44f, 4f);
             }
             var hanger = UiKit.Icon(dressButton.transform, "Hanger", Ui3DKits.GetSprite("berry_hanger"),
-                Vector2.one * .5f, new Vector2(-62f, 5f), Vector2.one * 74f);
+                Vector2.one * .5f, new Vector2(-69f, 6f), Vector2.one * 84f);
             hanger.preserveAspect = true;
             hanger.raycastTarget = false;
 
-            // 精致香槟金边可可丝绒收藏进度徽章（紧贴装扮按钮底部正中，与顶栏货币栏 100% 同源材质！）
+            // 精致白瓷收藏进度徽章（紧贴装扮按钮底部正中，与顶栏货币栏 100% 同源材质！）
             RectTransform progRt = UiKit.Rect(dressButton.transform, "ProgressPill", Vector2.one * .5f,
                 new Vector2(0f, -62f), new Vector2(216f, 52f));
             progressPill = progRt.gameObject.AddComponent<Image>();
             Ui3DKits.ApplySprite(progressPill, "hud_currency_tray", new Vector2(216f, 52f), null, preserveAspect: false);
             progressPill.raycastTarget = false;
-            Ui3DKits.AddSoftShadow(progressPill, new Vector2(0f, -4f), new Color(0.28f, 0.15f, 0.12f, 0.30f));
+            Ui3DKits.AddSoftShadow(progressPill, new Vector2(0f, -4f), new Color(0.10f, 0.17f, 0.42f, 0.30f));
 
             progressLabel = Ui3DKits.MakeText(progressPill.transform, "Progress", "", Vector2.one * .5f,
-                new Vector2(0f, 2f), new Vector2(198f, 40f), 27, Ui3DKits.HudInk, TextAnchor.MiddleCenter,
+                new Vector2(0f, 2f), new Vector2(202f, 46f), 31, Ui3DKits.HudInk, TextAnchor.MiddleCenter,
                 withOutline: false);
             progressLabel.raycastTarget = false;
 
-            // GM / 重置按钮仅开发态显示，绝不与进度胶囊重叠
-            gmButton = Ui3DKits.MakeJellyButton(transform, "Btn_GM", "sunlit_wing_pill", "GM",
-                new Vector2(0f, 0f), new Vector2(80f, 52f), new Vector2(116f, 52f),
-                Ui3DKits.T4, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
-            wipeButton = Ui3DKits.MakeJellyButton(transform, "Btn_Wipe", "sunlit_wing_pill", "重置",
-                new Vector2(1f, 0f), new Vector2(-80f, 52f), new Vector2(116f, 52f),
-                Ui3DKits.T4, Ui3DKits.CreamLight, outlineText: false, pressedScale: 0.94f);
+            gmButton = Ui3DKits.MakeJellyButton(transform, "Btn_GM", "soft_bar_blue", "GM",
+                Vector2.zero, new Vector2(102f, 74f), new Vector2(148f, 82f),
+                38, Color.white, pressedScale: 0.93f);
+            gmButton.gameObject.SetActive(false);
+            var corner = Vector2.right;
+            versionButton = UiKit.HitArea(transform, "AccountVersion", corner,
+                new Vector2(-114, 60), new Vector2(202, 82), () => {});
+            var ink = new Color32(52,68,136,255);
+            UiKit.Label(versionButton.transform,"Version", Gp.PublishSdk.AppVersionInfo.ShortDisplay,
+                Vector2.one*.5f, Vector2.zero, new Vector2(194, 54), 27, ink);
+            var copyId = UiKit.HitArea(transform,"CopyId",corner,new Vector2(-362,60),new Vector2(276,82),
+                () =>
+                {
+                    if (DouyinBridge.IsDouyin) DouyinBridge.CopyText(GmAccess.PlayerCode);
+                    else Gp.PublishSdk.WxClipboard.Copy(GmAccess.PlayerCode,
+                        () => ShowToast("已复制玩家 ID"), () => ShowToast("复制失败，请重试"));
+                });
+            playerCode = UiKit.Label(copyId.transform,"AccountCode","",Vector2.one*.5f,
+                Vector2.zero,new Vector2(286,64),26,ink,TextAnchor.MiddleRight);
+
         }
 
         void BuildToast()
@@ -441,7 +498,6 @@ namespace DressSort
 
             EnsureShare(UiKit.Skin);
             RefreshGm();
-            SyncStarsFromApp();
         }
 
         void RebuildFromLegacy(GameDatabase db)
@@ -452,7 +508,6 @@ namespace DressSort
                 UiKit.Discard(child);
             }
             dollSlot = null;
-            starLabel = null;
             energyLabel = null;
             energyIcon = null;
             energyFill = null;
@@ -461,14 +516,13 @@ namespace DressSort
             startButton = null;
             dressButton = null;
             gearButton = null;
-            wipeButton = null;
+            versionButton = null;
             gmButton = null;
             energyPlus = null;
             shareButton = null;
             shareLabel = null;
             sideButtons = null;
             profileButton = null;
-            starRibbon = null;
             progressPill = null;
             toastPill = null;
 
@@ -525,12 +579,15 @@ namespace DressSort
         }
 
         public void Wire(UnityAction onStart, UnityAction onDress, UnityAction onEnergyPlus,
-            UnityAction onWipe, UnityAction onGm, Action<string, string> onSide)
+            UnityAction onVersion, UnityAction onGm, Action<string, string> onSide)
         {
             Bind(startButton, onStart);
             Bind(dressButton, onDress);
+            var wallet = buttonWallet.Icon.transform.parent;
+            UiKit.HitArea(wallet,"OpenStudio",Vector2.one*.5f,Vector2.zero,new Vector2(252,90),
+                ()=>onSide?.Invoke("studio","扭蛋"));
             Bind(energyPlus, onEnergyPlus);
-            Bind(wipeButton, onWipe);
+            Bind(versionButton, onVersion);
             Bind(gmButton, onGm);
             if (sideButtons == null) return;
             for (int i = 0; i < sideButtons.Length; i++)
@@ -553,8 +610,9 @@ namespace DressSort
         void EnsureGmButton()
         {
             bool show = WxBridge.AllowGm;
-            if (wipeButton != null)
-                wipeButton.gameObject.SetActive(show);
+            if (playerCode != null) playerCode.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(GmAccess.PlayerCode));
+            if (playerCode != null)
+                playerCode.text = string.IsNullOrEmpty(GmAccess.PlayerCode) ? "" : "ID  " + GmAccess.PlayerCode;
             if (gmButton != null)
                 gmButton.gameObject.SetActive(show);
         }
@@ -568,31 +626,14 @@ namespace DressSort
             if (formatted.StartsWith("第", StringComparison.Ordinal) && !formatted.StartsWith("开始", StringComparison.Ordinal))
                 formatted = "开始" + formatted;
             label.text = formatted;
-            label.fontSize = formatted.Length > 7 ? 52 : 60;
-            StripOutline(label);
-            Ui3DKits.AddSoftShadow(label, new Vector2(0f, -4f), new Color32(28, 108, 36, 235));
+            label.fontSize = formatted.Length > 7 ? 64 : 76;
+            Ui3DKits.ApplyCandyText(label, Ui3DKits.StrokeEmerald, 3.8f, bottomLip: 1.16f);
         }
 
         public void SetEnergy(int current, int max)
         {
             if (energyLabel != null)
                 energyLabel.text = current + "/" + max;
-            SyncStarsFromApp();
-        }
-
-        public void SetStars(int stars)
-        {
-            if (starLabel != null)
-                starLabel.text = Mathf.Max(0, stars).ToString();
-        }
-
-        void SyncStarsFromApp()
-        {
-            if (starLabel == null) return;
-            if (cachedApp == null)
-                cachedApp = GetComponentInParent<App>();
-            if (cachedApp != null && cachedApp.Wardrobe != null)
-                starLabel.text = cachedApp.Wardrobe.Stars.ToString();
         }
 
         /// <summary>分享领道具暂关；如旧预制残留该按钮直接隐藏。</summary>
@@ -617,12 +658,6 @@ namespace DressSort
                 if (entry == null || entry.id != id || entry.button == null) continue;
                 Ui3DKits.ApplyBadge(entry.button.transform, showDot, countText, new Vector2(string.IsNullOrEmpty(countText) ? 63f : 44f, 70f));
             }
-        }
-
-        public void SetDressBadge(bool showDot)
-        {
-            if (dressButton == null) return;
-            Ui3DKits.ApplyBadge(dressButton.transform, showDot, null, new Vector2(190f, 52f));
         }
 
         public void ShowToast(string message)

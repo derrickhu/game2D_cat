@@ -344,13 +344,7 @@ namespace DressSort
                     }
                 }
             }
-            if (extraMoves > 0)
-            {
-                if (Steps + extraMoves > MoveLimit)
-                    MoveLimit = Steps + extraMoves;
-                else
-                    MoveLimit += extraMoves;
-            }
+            GrantMoves(extraMoves);
             return disarmed;
         }
 

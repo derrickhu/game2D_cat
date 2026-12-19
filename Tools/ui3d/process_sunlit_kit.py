@@ -4,11 +4,11 @@
 Extracts clean, halo-free RGBA sprites from the 4 verified Scheme A generated sheets:
   1. sunlit_home_room_*.jpg          -> lobby_room.png, lobby_day.png (1080x1920)
   2. sunlit_game_stage_bg_v2_*.jpg   -> sunlit_game_top.png, sunlit_mint_wall.png, sunlit_oak_floor.png, berry_bg.png
-  3. sunlit_cabinet_sheet_*.jpg      -> berry_well.png, atelier_rail.png, berry_hanger.png, berry_stand.png
+  3. sunlit_cabinet_sheet_*.jpg      -> berry_well.png, berry_stand.png
   4. sunlit_ui_boosters_sheet_*.jpg  -> soft_blue.png, sunlit_level_plaque.png, soft_counter.png,
                                         soft_bar_lime.png, lobby_lime.png, soft_bar_rose.png, lobby_pink.png,
                                         lobby_ink.png, berry_swap.png, berry_undo.png, berry_shuffle.png
-  5. Crisp glossy sunlit_heart_bubble.png + sunlit_badge_coral.png + sunlit_pill_plum.png
+  5. sunlit_badge_coral.png + sunlit_pill_plum.png
 
 Outputs a dark-gray QC contact sheet at tmp/sunlit_kit_qc.png for visual inspection.
 """
@@ -262,39 +262,7 @@ def make_sunlit_aux_sprites() -> Dict[str, Image.Image]:
     b = _composite_shape(b, lambda d: d.ellipse([33*S, 22*S, 60*S, 38*S], fill=(255, 236, 240, 170)))
     out["soft_badge"] = b.resize((128, 128), Image.Resampling.LANCZOS)
 
-    # 3. Cute glossy 3D white speech bubble with pink heart & sparkle (4x SSAA -> 220x196)
-    BW, BH = 220 * S, 196 * S
-    hb = Image.new("RGBA", (BW, BH), (0, 0, 0, 0))
-    hb = _composite_shape(hb, lambda d: (
-        d.rounded_rectangle([18*S, 18*S, BW-18*S, BH-34*S], radius=46*S, fill=(115, 76, 68, 72)),
-        d.polygon([(52*S, BH-44*S), (30*S, BH-12*S), (82*S, BH-38*S)], fill=(115, 76, 68, 72))
-    ))
-    hb = hb.filter(ImageFilter.GaussianBlur(4.0 * S))
-    hb = _composite_shape(hb, lambda d: (
-        d.rounded_rectangle([16*S, 15*S, BW-16*S, BH-34*S], radius=46*S, fill=(235, 218, 210, 255)),
-        d.polygon([(50*S, BH-42*S), (28*S, BH-14*S), (82*S, BH-36*S)], fill=(235, 218, 210, 255))
-    ))
-    hb = _composite_shape(hb, lambda d: (
-        d.rounded_rectangle([16*S, 10*S, BW-16*S, BH-42*S], radius=46*S, fill=(255, 252, 249, 255)),
-        d.polygon([(50*S, BH-48*S), (30*S, BH-20*S), (80*S, BH-42*S)], fill=(255, 252, 249, 255))
-    ))
-    cx, cy = BW * 0.5, (BH - 42 * S) * 0.5 + 8 * S
-    pts = []
-    for k in range(80):
-        t = (k / 80.0) * math.tau
-        hx = 16.0 * (math.sin(t) ** 3)
-        hy = -(13.0 * math.cos(t) - 5.0 * math.cos(2 * t) - 2.0 * math.cos(3 * t) - math.cos(4 * t))
-        pts.append((cx + hx * 2.55 * S, cy + hy * 2.55 * S))
-    hb = _composite_shape(hb, lambda d: d.polygon([(x, y + 4 * S) for x, y in pts], fill=(215, 58, 108, 255)))
-    hb = _composite_shape(hb, lambda d: d.polygon(pts, fill=(255, 92, 144, 255)))
-    hb = _composite_shape(hb, lambda d: d.ellipse([cx - 28*S, cy - 26*S, cx - 6*S, cy - 10*S], fill=(255, 196, 216, 175)))
-    sx, sy = cx + 44 * S, cy - 30 * S
-    hb = _composite_shape(hb, lambda d: d.polygon([
-        (sx, sy - 11*S), (sx + 3.5*S, sy - 3.5*S), (sx + 11*S, sy), (sx + 3.5*S, sy + 3.5*S),
-        (sx, sy + 11*S), (sx - 3.5*S, sy + 3.5*S), (sx - 11*S, sy), (sx - 3.5*S, sy - 3.5*S)
-    ], fill=(255, 206, 86, 255)))
-    out["sunlit_heart_bubble"] = hb.resize((220, 196), Image.Resampling.LANCZOS)
-
+    # The heart bubble is a standalone soft toy sprite.
     # 4. Clean sunlit temp-hook card slot (4x SSAA -> 224x224)
     TW, TH = 224 * S, 224 * S
     tk = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
@@ -419,8 +387,6 @@ def main() -> None:
     mx, my = cw // 2, ch // 2
     cab_cells = {
         "berry_well":   (cab_sheet.crop((0, 0, mx, my)),   (640, 820), False),
-        "atelier_rail": (cab_sheet.crop((mx, 0, cw, my)),  (640, 160), False),
-        "berry_hanger": (cab_sheet.crop((0, my, mx, ch)),  (320, 320), True),
         "berry_stand":  (cab_sheet.crop((mx, my, cw, ch)), (512, 320), False),
     }
     for name, (cell, max_sz, square) in cab_cells.items():

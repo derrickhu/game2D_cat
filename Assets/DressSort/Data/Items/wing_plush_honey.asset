@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_plush_honey
   displayName: "\u8702\u871C\u732B\u80CC\u56CA"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.886275, g: 0.658824, b: 0.431373, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

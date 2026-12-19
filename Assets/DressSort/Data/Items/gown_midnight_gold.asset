@@ -15,10 +15,6 @@ MonoBehaviour:
   id: gown_midnight_gold
   displayName: "\u661F\u591C\u91D1\u4E1D\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.137255, g: 0.172549, b: 0.360784, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

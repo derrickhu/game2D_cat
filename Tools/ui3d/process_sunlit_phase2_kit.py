@@ -259,29 +259,6 @@ def make_ssaa_panel(size: tuple[int, int], outer_top, outer_bot, inner_top, inne
     return canvas.resize((w, h), Image.Resampling.LANCZOS)
 
 
-def retone_garment_cover() -> None:
-    """Retone legacy purple atelier_cover.png -> frosted sky-mint boutique garment bag (keep golden hanger/zipper)."""
-    p = UI_DIR / "atelier_cover.png"
-    im = Image.open(p).convert("RGBA")
-    arr = np.array(im, dtype=np.float32)
-    r, g, b, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
-    # Purple pixels have B and R noticeably higher than G (while gold zipper/hanger has R,G >> B)
-    is_purple = (a > 10) & (b > g * 1.05) & (b > 95)
-    # Luminance of purple fabric
-    luma = 0.299 * r + 0.587 * g + 0.114 * b
-    # Map purple fabric -> luminous frosted sky-mint (#7CD7CE -> #CFEBE6 highlights)
-    norm = np.clip(luma / 220.0, 0.22, 1.08)
-    mint_r = np.clip(118.0 * norm + 34.0 * (norm ** 2), 0, 255)
-    mint_g = np.clip(212.0 * norm + 26.0 * (norm ** 2), 0, 255)
-    mint_b = np.clip(204.0 * norm + 26.0 * (norm ** 2), 0, 255)
-    # Soft blend factor so zipper/fabric seam stays anti-aliased
-    w = np.clip((b - g * 1.02) / 28.0, 0.0, 1.0) * (a > 10)
-    arr[:, :, 0] = r * (1.0 - w) + mint_r * w
-    arr[:, :, 1] = g * (1.0 - w) + mint_g * w
-    arr[:, :, 2] = b * (1.0 - w) + mint_b * w
-    Image.fromarray(arr.astype(np.uint8), mode="RGBA").save(p)
-
-
 def build_ssaa_kit() -> None:
     # 1. DressUp bottom 45% drawer (256x254, border=52): Warm Butter-Oak rim + Airy Ivory-Cream interior
     make_ssaa_panel(
@@ -388,9 +365,6 @@ def build_ssaa_kit() -> None:
         rim_rgb=(255, 224, 200), lip_rgb=(196, 92, 62),
         radius_ratio=0.48, gloss=0.32, pad_x=10, pad_y=12,
     ).save(UI_DIR / "lobby_lilac.png")
-
-    # 10. Retone purple garment cover -> frosted sky-mint
-    retone_garment_cover()
 
 
 def render_qc_sheet() -> None:

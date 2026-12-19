@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_oriental_lilac
   displayName: "\u7D2B\u85E4\u9999\u9B13"
   slot: 2
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.752941, g: 0.635294, b: 0.909804, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

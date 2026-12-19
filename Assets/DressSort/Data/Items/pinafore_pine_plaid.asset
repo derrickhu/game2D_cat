@@ -15,10 +15,6 @@ MonoBehaviour:
   id: pinafore_pine_plaid
   displayName: "\u677E\u7EFF\u683C\u7EB9\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.231373, g: 0.494118, b: 0.352941, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

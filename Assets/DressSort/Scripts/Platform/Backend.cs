@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
-using System.Text;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Gp.PublishSdk;
 using UnityEngine;
-using UnityEngine.Networking;
+
 
 namespace DressSort
 {
@@ -16,16 +18,27 @@ namespace DressSort
         public bool isMe;
     }
 
-    /// <summary>云端存档只有一个 key：meta，值是衣柜 JSON 原文。JsonUtility 读不了字典，所以 payload 按固定字段写死。</summary>
+    /// <summary>旧客户端只写 meta，服务端按字段合并。3D 档一旦建立就优先读取。</summary>
     [Serializable]
     public sealed class CloudPayload
     {
         public string meta;
+        public string meta3D;
+        public string Current => string.IsNullOrEmpty(meta3D) ? meta : meta3D;
+    }
+
+    // A separate write shape prevents JsonUtility emitting an empty "meta"
+    // and erasing the live 2D client's save during the rollout.
+    [Serializable]
+    public sealed class WardrobePayload
+    {
+        public string meta3D;
     }
 
     [Serializable]
     public sealed class CloudRemote
     {
+        public long wipeEpoch;
         public long updatedAt;
         public CloudPayload payload;
     }
@@ -33,21 +46,26 @@ namespace DressSort
     [Serializable]
     public sealed class PushBody
     {
+        public string wipeId;
+        public long wipeEpoch;
         public int schemaVersion;
         public long updatedAt;
         public long baseRemoteUpdatedAt;
         public string clientFingerprint;
-        public CloudPayload payload;
+        public WardrobePayload payload;
     }
 
     /// <summary>各接口的 data 字段并在一起：login 用 token，pull/push 用 exists/payload/updatedAt，409 带 remote，rank/list 用 list/mine，游戏圈用 postCount。</summary>
     [Serializable]
     public sealed class CloudData
     {
+        public long wipeEpoch;
+        public string unionId;
         public string token;
         public string userId;
         public string platform;
         public long expiresAt;
+        public bool replayed;
         public bool exists;
         public long updatedAt;
         public CloudPayload payload;
@@ -68,7 +86,7 @@ namespace DressSort
 
     /// <summary>
     /// 登录拿 JWT，之后每次请求带 Bearer；401 清 token 重登一次。
-    /// 真机走 wx.login 的 code，编辑器等其它环境用本机匿名 ID。
+    /// 真机走宿主登录 的 code，编辑器等其它环境用本机匿名 ID。
     /// </summary>
     public static class Backend
     {
@@ -83,6 +101,7 @@ namespace DressSort
         [Serializable]
         sealed class StoredToken
         {
+            public string unionId;
             public string token;
             public string userId;
             public string platform;
@@ -90,29 +109,75 @@ namespace DressSort
         }
 
         static StoredToken _tok;
+        static bool loggingIn;
+        static string lastLoginError;
+        public static string UnionId => _tok?.unionId ?? "";
+        public static bool Verified => _tok != null && _tok.expiresAt > NowMs() && _tok.platform == CloudConfig.Host
+            && UserId.StartsWith(CloudConfig.Host + ":",StringComparison.Ordinal) && UserId.Length > 3;
+
+        static void Bind(StoredToken token, string source)
+        {
+            DressSortPublishBridge.EnsureInitialized();
+            _tok = token;
+            var session = new PublishSession {
+                gameKey = CloudConfig.GameKey, platform = token.platform, userId = UserId,
+                openId = UserId.StartsWith(CloudConfig.Host + ":", StringComparison.Ordinal) ? UserId.Substring(3) : "",
+                unionId = UnionId, unionReady = !string.IsNullOrEmpty(UnionId),
+                token = token.token, expiresAt = token.expiresAt
+            };
+            PublishAuthClient.LogIdentity(source, session);
+            GmAccess.OnLogin(session);
+        }
+
+        // Keep session_key with dresssort-api. All concurrent consumers share the same login.
+        public static Task RefreshIdentityAsync(bool force)
+        {
+            var finished = new TaskCompletionSource<bool>();
+            PublishCoroutineRunner.Run(EnsureToken(err => finished.TrySetResult(err == null), force));
+            return finished.Task;
+        }
 
         public static string UserId => _tok != null ? (_tok.userId ?? "") : "";
 
-        static bool UseWx => WxBridge.IsMiniGame && !Application.isEditor;
-        static string PlatformCode => UseWx ? "wx" : "anon";
+        static bool UseHost => WxBridge.IsMiniGame && !Application.isEditor;
+        static string PlatformCode => UseHost ? CloudConfig.Host : "anon";
 
         public static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         /// <summary>done(null) 表示拿到了有效 token，否则是失败原因。</summary>
-        public static IEnumerator EnsureToken(Action<string> done)
+        public static IEnumerator EnsureToken(Action<string> done, bool force = false)
         {
-            long now = NowMs();
-            if (_tok != null && _tok.expiresAt - now > 60000L) { done(null); yield break; }
-            StoredToken cached = LoadToken();
-            if (cached != null && cached.expiresAt - now > 60000L)
+            if (loggingIn)
             {
-                _tok = cached;
-                done(null);
+                while (loggingIn) yield return null;
+                done(lastLoginError);
                 yield break;
             }
+            if (!force && _tok != null && _tok.expiresAt - NowMs() > 60000L) { done(null); yield break; }
+            // Resolve the current WeChat account once at cold start, even with a cached token.
+            // Never enable remote tools using an account left over from an earlier player.
+            if (!force && !UseHost)
+            {
+                var cached = LoadToken();
+                if (cached != null && cached.expiresAt - NowMs() > 60000L)
+                {
+                    Bind(cached, "cache");
+                    done(null);
+                    yield break;
+                }
+            }
+            loggingIn = true;
+            lastLoginError = "login interrupted";
+            try { yield return LoginOnce(err => lastLoginError = err); }
+            finally { loggingIn = false; }
+            if (lastLoginError != null) GmAccess.Reset();
+            done(lastLoginError);
+        }
 
+        static IEnumerator LoginOnce(Action<string> done)
+        {
             var body = new LoginBody { platform = PlatformCode };
-            if (UseWx)
+            if (UseHost)
             {
                 string code = null, fail = null;
                 bool back = false;
@@ -121,7 +186,7 @@ namespace DressSort
                 while (!back && Time.realtimeSinceStartup < until) yield return null;
                 if (string.IsNullOrEmpty(code))
                 {
-                    done("wx.login gave no code: " + (fail ?? "timeout"));
+                    done(CloudConfig.Host + ".login gave no code: " + (fail ?? "timeout"));
                     yield break;
                 }
                 body.code = code;
@@ -136,14 +201,21 @@ namespace DressSort
                 done(Describe(status, reply));
                 yield break;
             }
-            _tok = new StoredToken
+            var current = new StoredToken
             {
+                unionId = reply.data.unionId ?? "",
                 token = reply.data.token,
                 userId = reply.data.userId ?? "",
                 platform = string.IsNullOrEmpty(reply.data.platform) ? body.platform : reply.data.platform,
                 expiresAt = reply.data.expiresAt
             };
-            PlayerPrefs.SetString(CloudConfig.TokenKey, JsonUtility.ToJson(_tok));
+            if (current.platform != body.platform || !MatchesHost(current))
+            {
+                done("login identity mismatch");
+                yield break;
+            }
+            Bind(current, "dresssort-api");
+            PlayerPrefs.SetString(CloudConfig.TokenKey, JsonUtility.ToJson(current));
             PlayerPrefs.Save();
             done(null);
         }
@@ -151,20 +223,26 @@ namespace DressSort
         /// <summary>done(status, reply, err)：err 为 null 表示 200 且 ok。</summary>
         public static IEnumerator Call(string path, string json, Action<long, CloudReply, string> done)
         {
+            string owner = UserId;
             string err = null;
             yield return EnsureToken(e => err = e);
             if (err != null) { done(0, null, err); yield break; }
 
+            if (owner.Length > 0 && UserId != owner) { done(0, null, "account changed"); yield break; }
+            owner = UserId;
             long status = 0;
             CloudReply reply = null;
             yield return Post(path, json, _tok.token, (s, r) => { status = s; reply = r; });
+            if (owner != UserId) { done(0, null, "account changed"); yield break; }
             if (status == 401)
             {
                 ClearToken();
                 yield return EnsureToken(e => err = e);
                 if (err != null) { done(401, reply, err); yield break; }
+                if (owner != UserId) { done(0, null, "account changed"); yield break; }
                 yield return Post(path, json, _tok.token, (s, r) => { status = s; reply = r; });
             }
+            if (owner != UserId) { done(0, null, "account changed"); yield break; }
             bool ok = status == 200 && reply != null && reply.ok;
             done(status, reply, ok ? null : Describe(status, reply));
         }
@@ -172,29 +250,27 @@ namespace DressSort
         public static void ClearToken()
         {
             _tok = null;
+            GmAccess.Reset();
+            PublishAuthClient.ClearSession();
             PlayerPrefs.DeleteKey(CloudConfig.TokenKey);
         }
 
         static IEnumerator Post(string path, string json, string token, Action<long, CloudReply> done)
         {
-            using (var req = new UnityWebRequest(CloudConfig.BaseUrl + path, "POST"))
+            DressSortPublishBridge.EnsureInitialized();
+            var headers = new Dictionary<string,string>();
+            if (!string.IsNullOrEmpty(token)) headers["Authorization"] = "Bearer " + token;
+            var request = PublishSdk.Http.PostPathAsync(path,json,headers,CloudConfig.RequestTimeoutSec * 1000);
+            while (!request.IsCompleted) yield return null;
+            if (request.IsFaulted || request.IsCanceled) { done(0, null); yield break; }
+            var response = request.Result;
+            CloudReply reply = null;
+            if (!string.IsNullOrEmpty(response.RawText))
             {
-                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
-                req.downloadHandler = new DownloadHandlerBuffer();
-                req.SetRequestHeader("Content-Type", "application/json");
-                if (!string.IsNullOrEmpty(token)) req.SetRequestHeader("Authorization", "Bearer " + token);
-                req.timeout = CloudConfig.RequestTimeoutSec;
-                yield return req.SendWebRequest();
-
-                CloudReply reply = null;
-                string text = req.downloadHandler != null ? req.downloadHandler.text : null;
-                if (!string.IsNullOrEmpty(text))
-                {
-                    try { reply = JsonUtility.FromJson<CloudReply>(text); }
-                    catch (Exception) { reply = null; }
-                }
-                done(req.responseCode, reply);
+                try { reply = JsonUtility.FromJson<CloudReply>(response.RawText); }
+                catch (ArgumentException) { }
             }
+            done(response.StatusCode, reply);
         }
 
         static StoredToken LoadToken()
@@ -206,9 +282,13 @@ namespace DressSort
             catch (Exception) { return null; }
             if (t == null || string.IsNullOrEmpty(t.token)) return null;
             // 同一台设备换了宿主（编辑器 anon ↔ 真机 wx）时旧 token 带的是别的身份，丢掉重登。
-            if (!string.IsNullOrEmpty(t.platform) && t.platform != PlatformCode) return null;
+            if (t.platform != PlatformCode || !MatchesHost(t)) return null;
             return t;
         }
+
+        static bool MatchesHost(StoredToken t) =>
+            !string.IsNullOrEmpty(t.userId) && t.userId.StartsWith(t.platform + ":", StringComparison.Ordinal)
+            && t.userId.Length > t.platform.Length + 1;
 
         static string AnonId()
         {

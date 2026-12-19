@@ -179,23 +179,9 @@ def main():
     pw, ph = ps.size
     mx, my = pw // 2, ph // 2
 
-    # TL: Emerald-Gold 3D Checkmark Medal (stage_done)
-    im_done = extract_clean_3d(ps.crop((0, 0, mx, my)), 192, 192, pad=8, white_thresh=234.0,
-                               strip_drop_shadow=True, shadow_luma=176.0, shadow_chroma=24.0, shave_px=2)
-    im_done.save(OUT_DIR / "stage_done.png")
-    print("Saved stage_done.png")
-
-    # TR: Chunky Pearl-Ivory & Gold 3D Boutique Coat Hanger (wardrobe_hanger + berry_hanger)
-    # Seed interior triangle cleanly! (center-bottom inside triangle & below hook)
-    im_hanger = extract_clean_3d(
-        ps.crop((mx, 0, pw, my)),
-        256, 200, pad=8,
-        extra_seeds=[(0.50, 0.63)],
-        white_thresh=244.0, chroma_thresh=12.0, strip_drop_shadow=True, shadow_luma=205.0, shadow_chroma=14.0, shave_px=1, soft_radius=0.65
-    )
-    im_hanger.save(OUT_DIR / "wardrobe_hanger.png")
-    im_hanger.save(OUT_DIR / "berry_hanger.png")
-    print("Saved wardrobe_hanger.png & berry_hanger.png")
+    # The checkmark comes from its own soft toy icon, independent of this sheet.
+    # The padded hanger has its own transparent source. Keep it in the preview only.
+    im_hanger = Image.open(OUT_DIR / "wardrobe_hanger.png").convert("RGBA")
 
     # BL: Luxury Quilted Pearl-Cream & Rose-Gold Garment Showcase Bag (stage_pouch)
     # Seed ONLY the small top hanging handle loop (y ~ 0.145), NEVER the center frosted showcase window!
@@ -208,12 +194,7 @@ def main():
     im_pouch.save(OUT_DIR / "stage_pouch.png")
     print("Saved stage_pouch.png")
 
-    # BR: Vibrant Strawberry-Magenta & Sunny-Gold 3D Mystery Gift Box (berry_gift)
-    im_gift = extract_clean_3d(ps.crop((mx, my, pw, ph)), 256, 256, pad=10, white_thresh=234.0,
-                               strip_drop_shadow=True, shadow_luma=170.0, shadow_chroma=26.0, shave_px=2)
-    im_gift.save(OUT_DIR / "berry_gift.png")
-    print("Saved berry_gift.png")
-
+    # The old bottom-right gift was replaced by a separate plush sprite.
     # 3. Boutique Quilted Rose-Coral Diamond Transition Tile & Gold-Framed Hook Display Card
     ts = Image.open(TILE_SRC).convert("RGB")
     tw, th = ts.size
@@ -241,7 +222,7 @@ def main():
         for x in range(0, 1440):
             qa.putpixel((x, y), (208, 168, 126, 255))
 
-    # Top-Left (French Blue): stage_done, wardrobe_hanger, stage_pouch, berry_gift
+    # Top-Left (French Blue): wardrobe_hanger, stage_pouch
     qa.alpha_composite(im_done.resize((120, 120), Image.Resampling.LANCZOS), (44, 48))
     qa.alpha_composite(im_hanger.resize((160, 125), Image.Resampling.LANCZOS), (190, 48))
     qa.alpha_composite(im_pouch.resize((160, 188), Image.Resampling.LANCZOS), (376, 32))

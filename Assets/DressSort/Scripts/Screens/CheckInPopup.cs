@@ -13,7 +13,7 @@ namespace DressSort
         public Text[] amounts = new Text[WardrobeService.CheckInDays];
         public Image[] stamps = new Image[WardrobeService.CheckInDays];
         public Text[] dayLabels = new Text[WardrobeService.CheckInDays];
-        public Color labelIdle = new Color32(0x4A, 0x26, 0x2C, 0xFF);
+        public Color labelIdle = Ui3DKits.HudInk;
         public Sprite cardIdle;
         public Sprite cardToday;
         public Sprite cardDone;
@@ -60,7 +60,7 @@ namespace DressSort
                 // 顶部天数胶囊条
                 Image hdr = UiKit.Icon(c, "Header", null, new Vector2(0.5f, 1f),
                     new Vector2(0f, -35f), new Vector2(174f, 52f));
-                Ui3DKits.ApplySprite(hdr, "soft_bar_slate", new Vector2(174f, 52f), null, preserveAspect: false);
+                Ui3DKits.ApplySprite(hdr, "soft_bar_blue", new Vector2(174f, 52f), null, preserveAspect: false);
                 dayHeaders[i] = hdr;
                 dayLabels[i] = Ui3DKits.MakeText(hdr.transform, "Label", "第 " + (i + 1) + " 天",
                     new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(156f, 36f),
@@ -89,7 +89,7 @@ namespace DressSort
 
             Image wHdr = UiKit.Icon(wRect, "Header", null, new Vector2(0f, 0.5f),
                 new Vector2(124f, 42f), new Vector2(176f, 46f));
-            Ui3DKits.ApplySprite(wHdr, "soft_bar_mango", new Vector2(176f, 46f), null, preserveAspect: false);
+            Ui3DKits.ApplySprite(wHdr, "soft_bar_rose", new Vector2(176f, 46f), null, preserveAspect: false);
             dayHeaders[6] = wHdr;
             dayLabels[6] = Ui3DKits.MakeText(wHdr.transform, "Label", "第 7 天",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(160f, 38f),
@@ -173,11 +173,11 @@ namespace DressSort
                 {
                     string key = wide ? "atelier_card" : (isToday ? "soft_mango" : "lobby_tile");
                     Ui3DKits.ApplySprite(cards[i], key, cards[i].rectTransform.sizeDelta, null, preserveAspect: false);
-                    cards[i].color = claimed ? new Color32(232, 224, 214, 255) : wide ? new Color32(255, 245, 216, 255) : Color.white;
+                    cards[i].color = claimed ? new Color32(206, 217, 249, 255) : wide ? new Color32(255, 241, 183, 255) : Color.white;
                 }
                 if (dayHeaders[i] != null)
                 {
-                    string hk = isToday ? "soft_bar_rose" : (wide ? "soft_bar_mango" : "soft_bar_slate");
+                    string hk = isToday ? "soft_bar_rose" : (wide ? "soft_bar_rose" : "soft_bar_blue");
                     Ui3DKits.ApplySprite(dayHeaders[i], hk, dayHeaders[i].rectTransform.sizeDelta, null, preserveAspect: false);
                     if (dayLabels[i] != null)
                     {
@@ -196,8 +196,7 @@ namespace DressSort
                 }
             }
 
-            bool todayIsHair = w.PreviewCheckIn(today).blueprint;
-            bool showDouble = !todayIsHair && (!done || !w.CheckInDoubledToday);
+            bool showDouble = w.CanDoubleCheckIn;
             RectTransform signRect = signButton != null ? signButton.transform as RectTransform : null;
             float baseY = signRect != null ? signRect.anchoredPosition.y : -532f;
 
@@ -235,8 +234,7 @@ namespace DressSort
         {
             if (adBusy || app.Wardrobe == null) return;
             WardrobeService w = app.Wardrobe;
-            int previewDay = w.CheckedInToday ? w.CheckInRun : w.CheckInRun + 1;
-            if (w.CheckInDoubledToday || w.PreviewCheckIn(previewDay).blueprint)
+            if (!w.CanDoubleCheckIn)
             {
                 Sfx.Play(SfxId.Deny);
                 return;
@@ -318,7 +316,7 @@ namespace DressSort
                 if (amounts[index] != null)
                 {
                     ItemDef hair = app.Database.Find(WardrobeService.CheckInPrizeId);
-                    string name = hair != null && !string.IsNullOrEmpty(hair.displayName) ? hair.displayName : "粉红马尾";
+                    string name = hair != null ? WardrobeStyleCatalog.ItemName(hair) : "樱粉发色";
                     amounts[index].gameObject.SetActive(true);
                     amounts[index].text = name + "图纸";
                     amounts[index].color = Ink;
@@ -330,7 +328,8 @@ namespace DressSort
             if (amounts[index] != null)
             {
                 amounts[index].gameObject.SetActive(true);
-                amounts[index].text = "×" + grant.count;
+                amounts[index].text = index == app.Wardrobe.CheckInRun && !app.Wardrobe.CheckedInToday
+                    && app.Wardrobe.Room(grant.mat) == 0 ? "已满" : "×" + grant.count;
                 amounts[index].color = wide ? Ui3DKits.Rose : Ui3DKits.Cocoa;
             }
             if (icon == null) return;
@@ -342,6 +341,7 @@ namespace DressSort
 
         void OnSign()
         {
+            if (adBusy) return;
             int day = app.Wardrobe.CheckIn();
             if (day <= 0)
             {
@@ -350,7 +350,9 @@ namespace DressSort
                 return;
             }
             Analytics.CheckIn(day);
-            FlyGrant(day, app.Wardrobe.LastCheckIn);
+            var grant = app.Wardrobe.LastCheckIn;
+            if (grant.blueprint || grant.count > 0) FlyGrant(day, grant);
+            else Toast("签到成功，该材料库存已满");
             changed?.Invoke();
             Refresh();
         }
@@ -385,7 +387,7 @@ namespace DressSort
                 if (grant.blueprint)
                 {
                     ItemDef hair = app.Database != null ? app.Database.Find(WardrobeService.CheckInPrizeId) : null;
-                    if (hair != null) sprite = ArtPackLoader.TryGetItemIconCached(hair.id) ?? hair.ResolveIcon();
+                    if (hair != null) sprite = hair.ResolveIcon();
                 }
                 else
                     sprite = CraftView.MatIcon(app.Database, grant.mat);
@@ -395,6 +397,7 @@ namespace DressSort
                 new RewardFly.Bit
                 {
                     sprite = sprite,
+                    pattern = grant.blueprint ? app.Database.Find(WardrobeService.CheckInPrizeId) : null,
                     count = grant.blueprint ? 0 : grant.count,
                     world = from != null ? from.position : transform.position,
                 },

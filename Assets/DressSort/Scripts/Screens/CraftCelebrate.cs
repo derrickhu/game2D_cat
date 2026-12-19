@@ -53,7 +53,7 @@ namespace DressSort
         bool closed;
 
         public static CraftCelebrate Show(RectTransform parent, ItemDef item, GameDatabase db, Image[] stock,
-            Action onWear, Action onKeep)
+            Action onWear, Action onKeep, ItemDef newPattern = null, bool newColor = false, bool firstDress = false)
         {
             var go = new GameObject("CraftCelebrate", typeof(RectTransform), typeof(CraftCelebrate));
             go.transform.SetParent(parent, false);
@@ -64,7 +64,8 @@ namespace DressSort
             rect.offsetMax = Vector2.zero;
             rect.SetAsLastSibling();
             var view = go.GetComponent<CraftCelebrate>();
-            view.Build(item, db, stock, onWear, onKeep);
+            view.Build(item, db, stock, onWear, onKeep, newPattern, newColor, firstDress);
+            if (firstDress) FirstOutfitGuide.Create(rect).Point(view.wearRect);
             return view;
         }
 
@@ -72,10 +73,11 @@ namespace DressSort
         {
             if (closed) return;
             closed = true;
+            if (popped) Sfx.FadeCelebration();
             Destroy(gameObject);
         }
 
-        void Build(ItemDef item, GameDatabase db, Image[] stock, Action onWear, Action onKeep)
+        void Build(ItemDef item, GameDatabase db, Image[] stock, Action onWear, Action onKeep, ItemDef newPattern, bool newColor, bool firstDress)
         {
             Image shade = UiKit.Icon(transform, "Dim", UiKit.SoftRect, Vector2.zero, Vector2.zero, Vector2.one * 4f);
             var shadeRect = shade.rectTransform;
@@ -84,7 +86,7 @@ namespace DressSort
             shadeRect.offsetMin = Vector2.zero;
             shadeRect.offsetMax = Vector2.zero;
             shade.type = Image.Type.Sliced;
-            shade.color = new Color(0.20f, 0.11f, 0.10f, 0f);
+            shade.color = new Color(0.09f, 0.16f, 0.40f, 0f);
             shade.raycastTarget = true;
             dim = shade;
 
@@ -142,30 +144,42 @@ namespace DressSort
             wordRect.sizeDelta = Vector2.zero;
             caption = words.GetComponent<CanvasGroup>();
             caption.alpha = 0f;
-            Text title = Ui3DKits.MakeText(wordRect, "Title", "做好啦", new Vector2(0.5f, 0.5f),
+            string headline = item.slot == ItemSlot.Hair ? (newColor ? "新发色做好啦" : "新发型做好啦") : "做好啦";
+            Text title = Ui3DKits.MakeText(wordRect, "Title", headline, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 496f), new Vector2(640f, 88f), 62, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
             Ui3DKits.ApplyCandyText(title, Ui3DKits.StrokeBerry, 3.4f,
                 useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xEC, 0xB8, 0xFF),
                 bottomLip: 1.18f, shadowAlpha: 0.30f);
 
-            Text kind = Ui3DKits.MakeText(wordRect, "Kind", KindOf(item), new Vector2(0.5f, 0.5f),
+            Text kind = Ui3DKits.MakeText(wordRect, "Kind", firstDress ? item.displayName : KindOf(item), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 418f), new Vector2(640f, 48f), Ui3DKits.T2, Ui3DKits.Gold,
                 TextAnchor.MiddleCenter, withOutline: false);
             Ui3DKits.ApplyCandyText(kind, Ui3DKits.StrokeAmber, 2.3f,
                 useGradient: true, topColor: new Color32(0xFF, 0xFA, 0xD6, 0xFF), bottomColor: new Color32(0xFF, 0xB8, 0x30, 0xFF),
                 bottomLip: 1.05f, shadowAlpha: 0.24f);
 
-            Text name = Ui3DKits.MakeText(stage, "Name", "已放入衣柜", new Vector2(0.5f, 0.5f),
+            string message = newPattern == null ? "已放入衣柜" : "解锁「" + WardrobeStyleCatalog.ItemName(newPattern) + "」图纸";
+            Text name = Ui3DKits.MakeText(stage, "Name", message, new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -438f), new Vector2(760f, 64f), 44, Color.white,
                 TextAnchor.MiddleCenter, withOutline: false);
             Ui3DKits.ApplyCandyText(name, Ui3DKits.StrokeCocoa, 2.8f,
-                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xFF, 0xF1, 0xDC, 0xFF),
+                useGradient: true, topColor: Color.white, bottomColor: new Color32(0xEB, 0xF3, 0xFF, 0xFF),
                 bottomLip: 1.12f, shadowAlpha: 0.26f);
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 30;
+            name.resizeTextMaxSize = 44;
             nameGroup = name.gameObject.AddComponent<CanvasGroup>();
             nameGroup.alpha = 0f;
+            if (newPattern != null)
+            {
+                name.rectTransform.anchoredPosition += Vector2.right * 46;
+                var paper=UiKit.Icon(name.transform,"NextBlueprint",null,Vector2.one*.5f,
+                    new Vector2(-Mathf.Min(380,name.preferredWidth*.5f)-51,0),Vector2.one*88);
+                StudioArt.Pattern(paper,newPattern);
+            }
 
-            wearButton = Ui3DKits.MakeJellyButton(stage, "WearButton", "lobby_lime", "现在换上",
+            wearButton = Ui3DKits.MakeJellyButton(stage, "WearButton", "lobby_lime", firstDress ? "去装扮试穿" : "现在换上",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -552f), new Vector2(520f, 104f),
                 Ui3DKits.T1, Color.white, outlineText: true, pressedScale: 0.93f,
                 onClick: () => onWear?.Invoke());
@@ -175,10 +189,14 @@ namespace DressSort
             wearButton.interactable = false;
             KeepColor(wearButton);
 
-            keepButton = Ui3DKits.MakeJellyButton(stage, "KeepButton", "lobby_blue", "先放衣柜",
+            keepButton = Ui3DKits.MakeJellyButton(stage, "KeepButton", "lobby_blue", firstDress ? "暂不试穿" : "先放衣柜",
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -672f), new Vector2(400f, 86f),
-                Ui3DKits.T2, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.93f,
-                onClick: () => onKeep?.Invoke());
+                Ui3DKits.T2, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.93f);
+            Sfx.BindSilent(keepButton, () =>
+            {
+                Sfx.Play(SfxId.HangerClip);
+                onKeep?.Invoke();
+            });
             Ui3DKits.AddSoftShadow(keepButton.targetGraphic, new Vector2(0f, -5f));
             keepRect = (RectTransform)keepButton.transform;
             keepRect.localScale = Vector3.zero;
@@ -191,10 +209,15 @@ namespace DressSort
         {
             if (closed) return;
             float dt = Time.deltaTime;
+            float previous = age;
             age += dt;
+            // Tie the snip to the first ingredient landing. If a hitch skips
+            // straight to the reveal, leave that downbeat to the finished piece.
+            if (previous < .48f && age >= .48f && age < .56f)
+                Sfx.Play(SfxId.Craft);
 
             float shade = Smooth(age / 0.22f);
-            dim.color = new Color(0.20f, 0.11f, 0.10f, shade * 0.72f);
+            dim.color = new Color(0.09f, 0.16f, 0.40f, shade * 0.72f);
 
             float hoopK = OutBack(Mathf.Clamp01(age / 0.46f));
             hoop.localScale = Vector3.one * hoopK;
@@ -311,7 +334,8 @@ namespace DressSort
 
         static string KindOf(ItemDef item)
         {
-            if (item.slot == ItemSlot.Hair) return "新发型";
+            if (item.slot == ItemSlot.Hair) return WardrobeStyleCatalog.ItemName(item);
+            if (item.slot == ItemSlot.Shoes) return "新鞋子";
             if (item.slot == ItemSlot.Wings) return "新翅膀";
             return "新裙子";
         }

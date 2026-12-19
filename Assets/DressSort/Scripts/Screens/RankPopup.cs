@@ -80,7 +80,7 @@ namespace DressSort
             mineRt.anchoredPosition = new Vector2(0f, 248f);
 
             // 底部微信头像昵称授权钮（仅真机未授权时显示）
-            authButton = Ui3DKits.MakeJellyButton(b, "AuthBtn", "soft_bar_lime", "使用微信昵称头像上榜",
+            authButton = Ui3DKits.MakeJellyButton(b, "AuthBtn", "soft_bar_lime", "使用" + DouyinBridge.HostDisplayName + "昵称头像上榜",
                 new Vector2(0.5f, 0f), new Vector2(0f, 105f), new Vector2(606f, 112f),
                 32, Color.white, outlineText: true, pressedScale: 0.94f);
             Ui3DKits.AddSoftShadow(authButton.targetGraphic, new Vector2(0f, -4f));
@@ -108,9 +108,17 @@ namespace DressSort
             if (askProfile && authButton != null)
             {
                 authButton.onClick.RemoveAllListeners();
-                Sfx.BindClick(authButton, OnAuthTap);
-                WxBridge.EnsurePrivacy(null);
-                StartCoroutine(PlaceWhenReady());
+                if (DouyinBridge.IsDouyin)
+                {
+                    DouyinBridge.BindUserProfileGesture((RectTransform)authButton.transform, OnProfile);
+                    Sfx.BindClick(authButton, () => DouyinBridge.RequestUserProfile(OnProfile));
+                }
+                else
+                {
+                    Sfx.BindClick(authButton, OnAuthTap);
+                    WxBridge.EnsurePrivacy(null);
+                    StartCoroutine(PlaceWhenReady());
+                }
             }
 
             nameFont = UiKit.Font;
@@ -238,7 +246,7 @@ namespace DressSort
                 if (!ok || this == null)
                 {
                     authWait = false;
-                    if (this != null) Toast("需同意隐私协议后才能用微信昵称上榜");
+                    if (this != null) Toast("需同意隐私协议后才能用昵称上榜");
                     yield break;
                 }
             }
@@ -276,14 +284,14 @@ namespace DressSort
             }
             if (e.Contains("deny") || e.Contains("auth"))
             {
-                WxBridge.AskOpenSetting("之前拒绝过使用微信昵称和头像，去设置里打开「用户信息」后就能上榜。", ok =>
+                WxBridge.AskOpenSetting("去设置里允许使用昵称和头像后就能上榜。", ok =>
                 {
                     if (this == null) return;
                     Toast(ok ? "已允许，再点一次就能上榜" : "没有打开「用户信息」，榜上会显示默认名字");
                 });
                 return;
             }
-            Toast("没有拿到微信昵称");
+            Toast("没有拿到" + DouyinBridge.HostDisplayName + "昵称");
         }
     }
 }

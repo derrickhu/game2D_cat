@@ -211,6 +211,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 23adbd7d87c74cb9aa37f8a93b80e789, type: 2}
   - {fileID: 11400000, guid: 7361d910dd6d60faf17b24503d3e3c45, type: 2}
   - {fileID: 11400000, guid: dc0e1d7c91aa5a679f2a1255b9255a0d, type: 2}
+  - {fileID: 11400000, guid: bba096073f12a444982baa76dbcf3e29, type: 2}
+  - {fileID: 11400000, guid: efec7763c9ab44d7683a38a25efd88a8, type: 2}
+  - {fileID: 11400000, guid: faa0624cb51d6448eaa572bd1b63b19c, type: 2}
+  - {fileID: 11400000, guid: be6a9c704298b4cdcb0ba99a962b52e1, type: 2}
+  - {fileID: 11400000, guid: d39cf80443cc1401eba0abcb2936ee9a, type: 2}
+  - {fileID: 11400000, guid: 64cf09950c82a424a9497db53e2a7ed6, type: 2}
+  - {fileID: 11400000, guid: a7e618973671745bfa33d91a7da7cd8b, type: 2}
+  - {fileID: 11400000, guid: 2f50779e54fd14a5db4d41c5117a955f, type: 2}
+  - {fileID: 11400000, guid: e2fffc2a9074b49c4954ddde3b54cebb, type: 2}
+  - {fileID: 11400000, guid: 751e6a2ba7b6d4749b063d90bc649dd6, type: 2}
+  - {fileID: 11400000, guid: bd2069929f4854bc0b5e426a9933e2db, type: 2}
+  - {fileID: 11400000, guid: 176a4abe423a2427b9aa1cfa2bc41f07, type: 2}
   - {fileID: 11400000, guid: 11a1b2c3d4e5f60718293a4b5c6d7e80, type: 2}
   - {fileID: 11400000, guid: 16a1b2c3d4e5f60718293a4b5c6d7e85, type: 2}
   - {fileID: 11400000, guid: 13a1b2c3d4e5f60718293a4b5c6d7e82, type: 2}
@@ -241,46 +253,17 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 148972851df064183b4d240a7b88aac1, type: 2}
   - {fileID: 11400000, guid: 2bf50b94272134e5cab7a4a845a6f9f9, type: 2}
   - {fileID: 11400000, guid: 4c61d83685b20455cb2e96aef370164a, type: 2}
-  - {fileID: 11400000, guid: bba096073f12a444982baa76dbcf3e29, type: 2}
-  - {fileID: 11400000, guid: efec7763c9ab44d7683a38a25efd88a8, type: 2}
-  - {fileID: 11400000, guid: faa0624cb51d6448eaa572bd1b63b19c, type: 2}
-  - {fileID: 11400000, guid: be6a9c704298b4cdcb0ba99a962b52e1, type: 2}
-  - {fileID: 11400000, guid: d39cf80443cc1401eba0abcb2936ee9a, type: 2}
-  - {fileID: 11400000, guid: 64cf09950c82a424a9497db53e2a7ed6, type: 2}
-  - {fileID: 11400000, guid: a7e618973671745bfa33d91a7da7cd8b, type: 2}
-  - {fileID: 11400000, guid: 2f50779e54fd14a5db4d41c5117a955f, type: 2}
-  - {fileID: 11400000, guid: e2fffc2a9074b49c4954ddde3b54cebb, type: 2}
-  - {fileID: 11400000, guid: 751e6a2ba7b6d4749b063d90bc649dd6, type: 2}
-  - {fileID: 11400000, guid: bd2069929f4854bc0b5e426a9933e2db, type: 2}
-  - {fileID: 11400000, guid: 176a4abe423a2427b9aa1cfa2bc41f07, type: 2}
   mysteryItem: {fileID: 11400000, guid: 72f31f3fc3411456a8f71ebbb6b856c2, type: 2}
   defaultDress: {fileID: 11400000, guid: 128f9e0cd8ec84dd3b424ff548380195, type: 2}
   defaultHair: {fileID: 11400000, guid: 11a1b2c3d4e5f60718293a4b5c6d7e80, type: 2}
-  uiBg: {fileID: 21300000, guid: be50326f81a3b4e5f79146d57890123c, type: 3}
-  uiBgs:
-  - {fileID: 21300000, guid: 7a1c9e2b4d6f80a1b3c5d7e9f0123456, type: 3}
-  - {fileID: 21300000, guid: 8b2d0f3c5e7081b2c4d6e8f0a1324567, type: 3}
-  - {fileID: 21300000, guid: 9c3e104d6f8192c3d5e7f90b2435678a, type: 3}
-  - {fileID: 21300000, guid: ad4f215e7092a3d4e6f803c54678901b, type: 3}
-  - {fileID: 21300000, guid: be50326f81a3b4e5f79146d57890123c, type: 3}
-  uiBgIndex: 4
   uiBtnTeal: {fileID: 21300000, guid: 182e3c00242604cb2b52062d91b1bcd1, type: 3}
   uiBtnPink: {fileID: 21300000, guid: dd22867eafbf94814ba7559d573e6ced, type: 3}
   uiBtnWhite: {fileID: 21300000, guid: 212f15d78247140b0999adb48c23d07e, type: 3}
   uiCard: {fileID: 21300000, guid: a0f35454d5f0c4e4a9ceeef7556127e4, type: 3}
   uiCardOn: {fileID: 21300000, guid: c5b106587cdb94d77bb3f06d403c10d4, type: 3}
-  uiLane: {fileID: 21300000, guid: f38be128f59da4b9da2fc448a6050820, type: 3}
-  pageLoading: {fileID: 21300000, guid: eaccd657fd3d840f88adb7262861035e, type: 3}
-  iconBack: {fileID: 21300000, guid: 3a719f6a23e924fc5b52678d3f122dce, type: 3}
-  iconGear: {fileID: 21300000, guid: d9c04aa0e907b4211ae1e5d9b3890486, type: 3}
   iconLock: {fileID: 21300000, guid: 5a2c33d22a78c4617befc105348b4078, type: 3}
   iconCheck: {fileID: 21300000, guid: e80b348669eea4b12a3e9a51c9149841, type: 3}
-  iconUndo: {fileID: 21300000, guid: accb2d8465dc940cb91aa9512fcf2ea9, type: 3}
-  iconShuffle: {fileID: 21300000, guid: b211dd8c6413c4391aa47ffb44ba384b, type: 3}
-  iconEject: {fileID: 21300000, guid: c37008110b3fc493bbee7cb73b61eaaa, type: 3}
   iconHanger: {fileID: 21300000, guid: bfd038c053134a58b42229b2d02b879c, type: 3}
-  iconStar: {fileID: 21300000, guid: d5db78f0fc86440e2ab0d11c08d3c2e1, type: 3}
-  iconMystery: {fileID: 21300000, guid: 1d192031acb3248e1a7b8e655b115f5d, type: 3}
   btnHomeStart: {fileID: 21300000, guid: f4df3aee4d8cb4bb2ae42901c6061f08, type: 3}
   btnHomeDress: {fileID: 21300000, guid: 1a5a87bbea2c549a39cd7ea6a8d3dc4f, type: 3}
   iconHomeCircle: {fileID: 21300000, guid: 7c57add49c03e4e49a943d17afa4dba3, type: 3}
@@ -290,16 +273,8 @@ MonoBehaviour:
   iconHomeQuest: {fileID: 21300000, guid: 1016d9a01f4c446e28d57836ab99185d, type: 3}
   iconHomeEvent: {fileID: 21300000, guid: 93ce5b055bce94d0dacb1bb22c04a00a, type: 3}
   iconHomeEnergy: {fileID: 21300000, guid: 4f5323475fed4148ab9c44dcd3d00c11, type: 3}
-  labelHomeCircle: {fileID: 21300000, guid: 86f47ae48f5cc494696e3da6dde45eb0, type: 3}
-  labelHomeRank: {fileID: 21300000, guid: fa605ca8ed36745979b323b205a463eb, type: 3}
-  labelHomeCheckin: {fileID: 21300000, guid: 0f297e814e18047928acf8ca3141ed59, type: 3}
-  labelHomeWorkshop: {fileID: 21300000, guid: a1ea243e23c5e4316bb83c89da7b45e8, type: 3}
-  labelHomeQuest: {fileID: 21300000, guid: 165fc75009a45424583179f2b725be54, type: 3}
-  labelHomeEvent: {fileID: 21300000, guid: fad39a9f6c73f46e39dbcfd914a1e598, type: 3}
-  homeRedDot: {fileID: 21300000, guid: e09bd0b3c3f2a43feae58f1f7ab33bd9, type: 3}
   btnGameUndo: {fileID: 21300000, guid: 00b768715837447897b829f5a53c9adf, type: 3}
   btnGameShuffle: {fileID: 21300000, guid: d867468b00884896aac5c09763d89305, type: 3}
-  btnGameBack: {fileID: 21300000, guid: 0cb085eaf3e5439fa129a4d384a8f9fb, type: 3}
   btnGameSteps: {fileID: 21300000, guid: a97f5c125e2e642ed827aec47bfa5fc6, type: 3}
   btnGameGear: {fileID: 21300000, guid: 3106930b44684985a7554aa51dd5312f, type: 3}
   btnGameSwap: {fileID: 21300000, guid: 6b149154e2b52491eb0d6a0947d1de3b, type: 3}
@@ -313,26 +288,14 @@ MonoBehaviour:
   gameKey: {fileID: 21300000, guid: b1d23423582c44ec0856a249392db79b, type: 3}
   gameAlarm: {fileID: 21300000, guid: 74a3b888ef92544a38718552696c1a0f, type: 3}
   gameBubble: {fileID: 21300000, guid: f4ac1afc57bc74274aaf37575c706df8, type: 3}
-  gameGuidePointer: {fileID: 21300000, guid: acb4423d0cae344d8aeb1d7a0a3105a3, type: 3}
   socialBoardStar: {fileID: 21300000, guid: 51100b54bab8f4e0a891ca6487660af3, type: 3}
-  socialBoardStage: {fileID: 21300000, guid: 65ee7e7f1db784355b1b10e41bfac125, type: 3}
-  socialBoardBlue: {fileID: 21300000, guid: fcb76cdcd5ff94605b20ef0d57cc5ba6, type: 3}
   socialRibbonPink: {fileID: 21300000, guid: bf7508bd904d84edfa735413ef182f72, type: 3}
   socialRibbonRose: {fileID: 21300000, guid: 2e33f39da81a7482d81b6dc922470c60, type: 3}
   socialClose: {fileID: 21300000, guid: 8e2d329e494bb4f1f9ee37026882c6b6, type: 3}
   socialRowMine: {fileID: 21300000, guid: 821abc06114cd49a7a516b0e3ad23ee1, type: 3}
-  packBtn: {fileID: 21300000, guid: 36cb505d920bc42f9a559f55da1bff8b, type: 3}
-  packRefill: {fileID: 21300000, guid: abc0465c2f5754a6cae48f50d219ec52, type: 3}
   packLock: {fileID: 21300000, guid: 413aa1bd6a18d41349b2f69e38a09c4b, type: 3}
   packAd: {fileID: 21300000, guid: 9d9cd07d153f446f4b2d7f84cf24575e, type: 3}
   packCheck: {fileID: 21300000, guid: 8f010291bff5e42e5b8a74bfcfd2bacb, type: 3}
-  boardBgs:
-  - {fileID: 21300000, guid: 3c243db4f96044532811c237118f712c, type: 3}
-  - {fileID: 21300000, guid: b1b49005186e7458dbbe541558cb4948, type: 3}
-  - {fileID: 21300000, guid: 2d3993147704f458599a02e9b18fd418, type: 3}
-  - {fileID: 21300000, guid: a5993b87ef5da4fe49f40286c4d0c9d6, type: 3}
-  - {fileID: 21300000, guid: 456c0cae404104879a2f8c26ecb44fd1, type: 3}
-  - {fileID: 21300000, guid: a1b0c9ba8b0294adfa4e90e1fe58bd88, type: 3}
   boardHangers:
   - {fileID: 21300000, guid: bfd038c053134a58b42229b2d02b879c, type: 3}
   - {fileID: 21300000, guid: cdfc40dff44b34ca28dc852507b0e720, type: 3}
@@ -360,7 +323,6 @@ MonoBehaviour:
   craftBg: {fileID: 21300000, guid: 7c46e77507c9c4ddda9d78e24a713c18, type: 3}
   craftBtnMint: {fileID: 21300000, guid: 4ae473a40c7574dc0a99719b85d713fa, type: 3}
   adBtn: {fileID: 21300000, guid: 5b28d60a8797f4d6db50843141435819, type: 3}
-  rewardBg: {fileID: 21300000, guid: 40e8152284b8e4142b79f42eb26069f5, type: 3}
   rewardGiftClosed: {fileID: 21300000, guid: 1dbd471018d224c52bf0b1a1ce6620dd, type: 3}
   rewardGiftBase: {fileID: 21300000, guid: 61a5d95efc8764ab0814b9fad4f1c370, type: 3}
   rewardGiftLid: {fileID: 21300000, guid: 02e6b6b7d76234110899be331b7474a4, type: 3}
@@ -386,25 +348,8 @@ MonoBehaviour:
   boardPuff: {fileID: 21300000, guid: 4003b2c750baf4c578c1d574bda29155, type: 3}
   boardBurst: {fileID: 21300000, guid: 83dcbba105ab04d018b5aa7340a12db1, type: 3}
   boardBgBand: 20
-  dressupBg: {fileID: 21300000, guid: 6fafdd95148554c388cb878e6953cf1a, type: 3}
-  dressupTitle: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e802, type: 3}
-  dressupBack: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e803, type: 3}
   dressupSave: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e804, type: 3}
-  dressupPodium: {fileID: 0}
-  dressupShelf: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e805, type: 3}
-  dressupTray: {fileID: 21300000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f01, type: 3}
   dressupBtnCream: {fileID: 21300000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f02, type: 3}
   dressupBtnPeach: {fileID: 21300000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f03, type: 3}
   dressupCard: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e806, type: 3}
   dressupCardOn: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e807, type: 3}
-  dressupCardLock: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e808, type: 3}
-  dressupTabDressOn: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e809, type: 3}
-  dressupTabDressOff: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e80a, type: 3}
-  dressupTabHairOn: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e80b, type: 3}
-  dressupTabHairOff: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e80c, type: 3}
-  dressupTabWingsOn: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e80d, type: 3}
-  dressupTabWingsOff: {fileID: 21300000, guid: a11b2c3d4e5f60718293a4b5c6d7e80e, type: 3}
-  dressupPanel: {fileID: 21300000, guid: e65045b6fce5743c1aa29a033b0cbdc9, type: 3}
-  dressupTabTrack: {fileID: 21300000, guid: a97f5c125e2e642ed827aec47bfa5fc6, type: 3}
-  dressupTabOn: {fileID: 21300000, guid: 1c1e4e300a1334498835145398541d71, type: 3}
-  dressupStarChip: {fileID: 21300000, guid: e3a16d762be324d2c8e9bab0af79c484, type: 3}

@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_plush_matcha
   displayName: "\u62B9\u8336\u5C0F\u718A"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.7372549, g: 0.9098039, b: 0.65882355, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

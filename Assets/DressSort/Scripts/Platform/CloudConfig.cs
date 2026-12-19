@@ -8,10 +8,11 @@ namespace DressSort
     public static class CloudConfig
     {
         public const string GameKey = "dresssort";
-        public const string BaseUrl = "https://rosa-env-d7grf78r5dbd37323.service.tcloudbase.com";
+        public const string BaseUrl = Gp.PublishSdk.PublishSdkConfig.DefaultCloudBaseOrigin;
         const string Prefix = "/" + GameKey + "-api";
 
         public const string LoginPath = Prefix + "/login";
+        public const string WipePath = Prefix + "/save/wipe";
         public const string PullPath = Prefix + "/save/pull";
         public const string PushPath = Prefix + "/save/push";
         public const string RankSubmitPath = Prefix + "/rank/submit";
@@ -22,11 +23,20 @@ namespace DressSort
         public const int RequestTimeoutSec = 10;
         public const int SchemaVersion = 1;
 
-        public const string TokenKey = GameKey + "_token";
-        public const string AnonKey = GameKey + "_anon_id";
-        public const string SyncMetaKey = GameKey + "_cloud_meta";
-        public const string ProfileKey = GameKey + "_wx_profile";
-        public const string RankSentKey = GameKey + "_rank_sent";
+#if DOUYIN_MINIGAME
+        public const string Host = "dy";
+        public const string Platform = "douyin";
+        public const string Local = GameKey + "_tt";
+#else
+        public const string Host = "wx";
+        public const string Platform = "wechat";
+        public const string Local = GameKey;
+#endif
+        public const string TokenKey = Local + "_token";
+        public const string AnonKey = Local + "_anon_id";
+        public const string SyncMetaKey = Local + "_cloud_meta";
+        public const string ProfileKey = Local + "_" + Host + "_profile";
+        public const string RankSentKey = Local + "_rank_sent";
 
         public const float StartupTimeout = 2.2f;
         public const float Debounce = 1.5f;

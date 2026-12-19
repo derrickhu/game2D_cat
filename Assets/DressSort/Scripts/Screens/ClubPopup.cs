@@ -6,8 +6,7 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// Phase 1 3D 休闲游戏圈弹窗：
-    /// 完整保留微信原生透明游戏圈按钮叠加与发帖轮询逻辑。
+    /// 微信原生游戏圈按钮与每日发帖奖励。
     /// </summary>
     public class ClubPopup : PopupView
     {
@@ -23,7 +22,12 @@ namespace DressSort
 
         RectTransform rewardCard;
         Button refreshButton;
+        static ClubPopup buttonOwner;
+        Vector2Int screenSize;
+        Rect safeArea;
+        bool opened;
         string block;
+        bool needsSetting;
         int posts = -1;
         bool asking;
         bool shareBusy;
@@ -79,7 +83,6 @@ namespace DressSort
 
         protected override void OnOpen()
         {
-            WxBridge.EnsurePrivacy(null);
             if (goButton != null)
             {
                 goButton.onClick.RemoveAllListeners();
@@ -92,36 +95,53 @@ namespace DressSort
             }
             PaintReward();
             Refresh();
+        }
+
+        protected override void OnOpened()
+        {
+            opened = true;
+            PlaceClubButton();
             Ask();
-            if (WxBridge.CanUseClub) StartCoroutine(PlaceClubButton());
         }
 
         void OnEnable()
         {
             GameClubService.Hook();
             GameClubService.Shown += OnBack;
+            if (opened) PlaceClubButton();
         }
 
         void OnDisable()
         {
             GameClubService.Shown -= OnBack;
-        }
-
-        void OnDestroy()
-        {
+            if (poll != null) StopCoroutine(poll);
+            poll = null;
+            if (buttonOwner != this) return;
+            buttonOwner = null;
             WxBridge.HideClubButton();
         }
 
-        IEnumerator PlaceClubButton()
+        void LateUpdate()
         {
-            yield return null;
-            if (goButton == null) yield break;
-            WxBridge.ShowClubButton(WxBridge.ScreenRect((RectTransform)goButton.transform));
+            if (buttonOwner == this && (Screen.width != screenSize.x ||
+                Screen.height != screenSize.y || Screen.safeArea != safeArea))
+                PlaceClubButton();
+        }
+
+        bool PlaceClubButton()
+        {
+            if (!opened || !WxBridge.CanUseClub || !isActiveAndEnabled || goButton == null) return false;
+            Canvas.ForceUpdateCanvases();
+            screenSize = new Vector2Int(Screen.width, Screen.height);
+            safeArea = Screen.safeArea;
+            buttonOwner = this;
+            return WxBridge.ShowClubButton(WxBridge.ScreenRect((RectTransform)goButton.transform));
         }
 
         void OnBack()
         {
-            if (this == null) return;
+            if (!opened || !isActiveAndEnabled) return;
+            PlaceClubButton();
             if (poll != null) StopCoroutine(poll);
             poll = StartCoroutine(PollAfterShow());
         }
@@ -134,24 +154,29 @@ namespace DressSort
                 if (app.Wardrobe.ClubClaimedToday || posts > 0) yield break;
                 if (at > last) yield return new WaitForSecondsRealtime(at - last);
                 last = at;
-                Ask();
+                Ask(GameClubService.Query.Passive);
             }
         }
 
-        void Ask()
+        void Ask(GameClubService.Query mode = GameClubService.Query.Open)
         {
-            if (asking || app.Wardrobe.ClubClaimedToday) return;
+            if (asking || app.Wardrobe.ClubClaimedToday || posts > 0) return;
+            // Returning polls may recover transient network errors. They never ask for consent.
+            if (mode == GameClubService.Query.Passive && (needsSetting || !WxBridge.PrivacyAgreed)) return;
             asking = true;
-            GameClubService.DailyPosts((count, err) =>
+            GameClubService.DailyPosts(mode, () => this != null && isActiveAndEnabled, (count, err) =>
             {
-                asking = false;
                 if (this == null) return;
+                asking = false;
                 block = null;
+                needsSetting = err == WxBridge.ClubDenied;
                 if (err != null)
                 {
                     Debug.LogWarning("[GameClub] " + err);
-                    if (err.IndexOf("隐私", StringComparison.Ordinal) >= 0)
-                        block = "需同意隐私协议后才能同步发帖";
+                    if (err.Contains("errno 112")) block = "游戏圈信息暂不可用";
+                    else if (needsSetting) block = "授权游戏圈信息后可同步发帖";
+                    else if (err.Contains("隐私")) block = "需同意隐私协议后才能同步发帖";
+                    else block = "发帖记录同步失败，请重试";
                 }
                 else posts = Mathf.Max(posts, count);
                 Refresh();
@@ -164,7 +189,7 @@ namespace DressSort
             if (!claimed && posts <= 0 && !string.IsNullOrEmpty(block))
             {
                 if (taskLabel != null) taskLabel.text = block;
-                SetJellyState(claimButton, claimLabel, "领取", "atelier_tab_track", false, true);
+                SetJellyState(claimButton, claimLabel, needsSetting ? "去授权" : "重试", "soft_bar_lime", true, true);
                 return;
             }
             int done = claimed ? 1 : Mathf.Clamp(posts, 0, 1);
@@ -267,7 +292,8 @@ namespace DressSort
 
         void OnGo()
         {
-            Toast("游戏圈要在微信里打开");
+            if (!WxBridge.CanUseClub) { Toast("游戏圈要在微信里打开"); return; }
+            if (opened) Toast(PlaceClubButton() ? "请再点一次去游戏圈" : "游戏圈暂不可用，请重试");
         }
 
         void OnClaim()
@@ -275,9 +301,9 @@ namespace DressSort
             if (app.Wardrobe.ClubClaimedToday) { Sfx.Play(SfxId.Deny); Toast("今天已经领过了"); return; }
             if (posts <= 0)
             {
-                Sfx.Play(SfxId.Deny);
-                Toast(!string.IsNullOrEmpty(block) ? block : (asking ? "正在查询发帖记录…" : "先去游戏圈发一条帖子"));
-                if (!asking) Ask();
+                if (asking) { Toast("正在查询发帖记录…"); return; }
+                if (block == null) Toast("先去游戏圈发一条帖子");
+                Ask(needsSetting ? GameClubService.Query.Settings : GameClubService.Query.Open);
                 return;
             }
             WardrobeService.ClubOffer offer = app.Wardrobe.EnsureClubOffer();

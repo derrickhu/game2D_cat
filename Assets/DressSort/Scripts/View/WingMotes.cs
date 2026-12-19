@@ -46,7 +46,7 @@ namespace DressSort
 
         public void Play(ItemDef wing)
         {
-            string id = wing != null && wing.worn != null ? wing.id : null;
+            string id = wing != null && wing.slot == ItemSlot.Wings ? wing.id : null;
             if (id == playingId)
                 return;
             playingId = id;

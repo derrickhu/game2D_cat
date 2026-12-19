@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_ink
   displayName: "\u58A8\u91D1\u4E38\u5B50"
   slot: 2
-  icon: {fileID: 21300000, guid: 3921d57b2c4148b3a8bb66a652497a58, type: 3}
-  worn: {fileID: 21300000, guid: a1726ed42b164b38aee55104f61000eb, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

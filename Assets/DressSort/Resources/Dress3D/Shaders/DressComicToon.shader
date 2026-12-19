@@ -28,6 +28,7 @@ Shader "DressSort/ComicToon3D"
         _FaceExprST ("Expression Cell Scale(xy) Offset(zw)", Vector) = (0.5, 0.5, 0.0, 0.5)
         _FaceExprWeight ("Face Expression Blend", Range(0, 1)) = 0.0
         _HairRecolorWeight ("Hair-Only Mask Recolor Weight", Range(0, 1)) = 0.0
+        _WingFinish ("Wing Finish Group", Float) = 0
         _HairBaseLuma ("Hair Original Median Luma", Float) = 0.82
         _HairDyeColor ("Hair Dye Main Color", Color) = (1,1,1,1)
         _HairShadowColor ("Hair Dye Shadow Color", Color) = (0.75,0.65,0.72,1)
@@ -60,6 +61,7 @@ Shader "DressSort/ComicToon3D"
             float4 _LightDir;
             half4 _RoomFill, _SurfaceWeights;
             half4 _FloorFill;
+            half _WingFinish;
             float _IsFace;
             float _UseVertexAO;
             float _SoftWrap;
@@ -90,6 +92,7 @@ Shader "DressSort/ComicToon3D"
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
                 float2 uv2 : TEXCOORD1;
+                float3 bind : TEXCOORD2;
                 fixed4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -101,6 +104,7 @@ Shader "DressSort/ComicToon3D"
                 float3 worldN : TEXCOORD1;
                 float3 viewDir : TEXCOORD2;
                 float2 uv2 : TEXCOORD3;
+                float3 bind : TEXCOORD4;
                 fixed4 vcol : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -116,8 +120,76 @@ Shader "DressSort/ComicToon3D"
                 o.worldN = UnityObjectToWorldNormal(v.normal);
                 o.viewDir = normalize(_WorldSpaceCameraPos - worldPos);
                 o.uv2 = v.uv2;
+                o.bind = v.bind;
                 o.vcol = v.color;
                 return o;
+            }
+
+            // Stable rest coordinates keep the broad, curved locks attached during
+            // head turns and ponytail motion. Only the light moves across the hair.
+            half3 HairLight(float3 p, half3 dye, half3 n, half3 h, half nv, half nl, half ao)
+            {
+                float angle = atan2(p.x, -p.y + .00001);
+                float curve = angle + .083 * sin(10.0 * p.z + 2.0 * angle)
+                            + .16 * sin(3.0 * angle + 3.2 * p.z)
+                            + .085 * sin(5.0 * angle - 4.0 * p.z);
+                half spread = smoothstep(.005, .044, dot(p.xy, p.xy));
+                half ridge = cos(13.0 * curve);
+                half split = sin(21.0 * curve + .6 * ridge);
+                half strand = sin(43.0 * curve + 1.9 * split + 5.0 * p.z);
+                half relief = spread * (.46 * ridge + .34 * split + .20 * strand);
+                half key = smoothstep(-.42, .93, nl);
+                half edge = 1.0 - nv;
+                half depth = smoothstep(.56, 1.42, p.z);
+                half lum = dot(dye, half3(.299, .587, .114));
+                half dark = 1.0 - smoothstep(.14, .52, lum);
+                half3 base = saturate(lum + (dye - lum) * 1.05);
+                base *= half3(1.024, .974, .953);
+                half3 shade = base * half3(.678, .544, .586) + half3(.032, .017, .038);
+                half3 lit = lerp(shade, base * half3(1.01, .979, .963), .16 + .82 * key);
+                lit *= (.83 + .17 * ao) * (.967 + .033 * depth + .124 * relief);
+                // Broad satin and a broken, narrower catchlight. Keep dark dyes
+                // readable at the tips and avoid a white plastic cap on pale hair.
+                half band = n.y - h.y + .13 * n.x + .076 * relief;
+                half soft = saturate(1.0 - band * band * 7.0);
+                half fine = saturate(1.0 - band * band * 46.0);
+                half spec = (.092 * soft * soft + .126 * fine * fine * (.60 + .64 * relief));
+                half3 pearl = lerp(half3(1, .88, .77), .38 + .62 * base, .52);
+                lit += pearl * (spec * nv * ao * (.45 + .63 * key) * (1.0 + .12 * dark));
+                lit += _RoomFill.rgb * edge * edge * (.035 + .087 * key) * ao;
+                lit += _FloorFill.rgb * (.023 * dark + .022 * saturate(-n.y)) * ao;
+                return lit;
+            }
+
+            // Palette alpha encodes a continuous finish from brushed cloth
+            // through nacre and cut glass to polished hardware. Contact shadow
+            // is baked per vertex, so the two halves can move independently.
+            half3 WingLight(float3 p, half4 swatch, half3 n, half3 h, half nv, half nl, half ao)
+            {
+                half polish = swatch.a;
+                half gold = smoothstep(.87, .96, polish);
+                half glass = smoothstep(.65, .77, polish) * (1 - gold);
+                half key = smoothstep(-.68, .91, nl);
+                half rim = (1 - nv) * (1 - nv);
+                half shine = saturate(dot(n, h));
+                half gloss = pow(shine, 9 + 39 * polish);
+                half3 shade = lerp(half3(.73, .655, .735), half3(.86, .53, .29), gold);
+                half3 lit = swatch.rgb * lerp(shade, half3(1.008,.997,.988), key);
+                half3 reflection = lerp(half3(.65,.98,1), half3(1,.76,.97), saturate(.48 + n.y));
+                half glint = gloss * (.014 + polish * .41) + rim * (.055 + polish * .09);
+                lit += lerp(half3(1,.94,.92), half3(1,.87,.54), gold) * glint;
+                lit += reflection * (glass * (.12 * rim + .07 * key));
+                lit += gold * half3(.31,.19,.04) * smoothstep(.72,.93,abs(n.y));
+                lit += half3(.027,.024,.026) * saturate(abs(p.x)*1.6 + (p.z-.61)*.95);
+                // Fine flocking on the soft pieces. Filter in rest space at a
+                // distance so the grain cannot sparkle across moving silhouettes.
+                float2 q = p.xz * 196 + p.y * float2(33, 57);
+                half grain = frac(52.982 * frac(dot(floor(q), float2(.06711, .005837)))) - .5;
+                half soft = 1 - smoothstep(.20, .56, polish);
+                lit *= 1 + .075 * soft * grain * saturate(1.55 - length(fwidth(q)));
+                half band = .5 + .5 * sin(6 * n.y + 2 * n.x + p.z * 10.0);
+                lit += glass * (.083 * band - .045) * half3(.55,1,1);
+                return lit * lerp(.075,1,ao);
             }
 
             fixed4 frag(v2f i) : SV_Target
@@ -161,7 +233,7 @@ Shader "DressSort/ComicToon3D"
                     baseCol = lerp(baseCol, dyed, hairMask);
                 }
 
-                // 面部动态表情 UV2 无缝叠加（零额外网格、零外描边伪影、默认态 Weight=0 与原模 100% 像素一致！）
+                // 待机直接用模型原始贴图，眨眼和互动时叠加表情。
                 if (_FaceExprWeight > 0.001 && i.uv2.x > 0.002 && i.uv2.x < 0.998 && i.uv2.y > 0.002 && i.uv2.y < 0.998)
                 {
                     float2 safeUV = clamp(i.uv2, 0.004, 0.996);
@@ -176,6 +248,30 @@ Shader "DressSort/ComicToon3D"
                 float ndl = dot(N, L);
                 float ndv = max(0.0, dot(N, V));
                 float ao = lerp(1.0, saturate(i.vcol.a), step(0.5, _UseVertexAO));
+
+                // Legacy bundles have no UV3. Keep their old lighting until replaced.
+                if (i.bind.z > .05 && _SoftWrap > .01 && highlightGlow <= .001)
+                {
+                    if (_WingFinish > .5)
+                    {
+                        half3 wing = WingLight(i.bind, tex, N, normalize(L + V), ndv, ndl, ao);
+                        return fixed4(saturate(wing), 1);
+                    }
+                    // The two sewn ornaments reserve a negative expression UV.
+                    // Keep their colours independent of the seven hair dyes.
+                    if (_SurfaceWeights.x > .5 && i.uv2.x < -.5)
+                    {
+                        half light = saturate(.5h + .5h*ndl);
+                        half lobe = saturate(dot(N,normalize(L+V)));
+                        half3 relief = i.vcol.rgb * lerp(half3(.54,.43,.55), half3(1.09,1.04,1.01),light);
+                        return fixed4(saturate(relief + .19h*pow(lobe,12)),1);
+                    }
+                    if (_SurfaceWeights.x > .5 && tex.a > .98)
+                    {
+                        half3 hair = HairLight(i.bind, baseCol, N, normalize(L + V), ndv, ndl, ao);
+                        return fixed4(saturate(hair), 1);
+                    }
+                }
 
                 if (_SoftWrap > 0.01)
                 {
@@ -200,7 +296,7 @@ Shader "DressSort/ComicToon3D"
                     // 头发：去粉白雾气，加深温润焦糖栗棕层次与丝绸感（色相平衡不偏荧光橘）
                     if (isHairPx > 0.01)
                     {
-                        float3 richHair = pow(max(baseCol, float3(0.001, 0.001, 0.001)), float3(1.18, 1.20, 1.21));
+                        float3 richHair = pow(max(baseCol, float3(0.001, 0.001, 0.001)), float3(1.05, 1.16, 1.20));
                         float hL = dot(richHair, float3(0.299, 0.587, 0.114));
                         richHair = saturate(hL + (richHair - hL) * 1.18);
                         baseCol = lerp(baseCol, richHair, isHairPx);
@@ -211,11 +307,11 @@ Shader "DressSort/ComicToon3D"
                     {
                         float dyeWeight = isClothPx * (1.0 - isPureWhiteTrim);
                         float paleBoost = smoothstep(0.64, 0.90, preLuma) * smoothstep(0.08, 0.25, preSat);
-                        float gPow = 1.12 + 0.15 * paleBoost;
+                        float gPow = 1.08 + 0.13 * paleBoost;
                         float3 richCloth = pow(max(baseCol, float3(0.001, 0.001, 0.001)),
                             float3(gPow, gPow + 0.01 * paleBoost, gPow + 0.04 * paleBoost));
                         float cL = dot(richCloth, float3(0.299, 0.587, 0.114));
-                        richCloth = saturate(cL + (richCloth - cL) * (1.28 + 0.20 * paleBoost));
+                        richCloth = saturate(cL + (richCloth - cL) * (1.20 + 0.16 * paleBoost));
                         baseCol = lerp(baseCol, richCloth, dyeWeight);
                     }
 
@@ -234,7 +330,7 @@ Shader "DressSort/ComicToon3D"
                     clothShaded = lerp(clothShaded, baseCol * float3(0.79, 0.77, 0.83), isPureWhiteTrim);
 
                     // 头发自色相暖栗丝绸影（适配所有深浅/彩色发色）
-                    float3 hairShaded = pow(max(baseCol, float3(0.015, 0.015, 0.015)), float3(1.38, 1.42, 1.44)) * float3(0.70, 0.60, 0.58);
+                    float3 hairShaded = pow(max(baseCol, float3(0.015, 0.015, 0.015)), float3(1.38, 1.42, 1.44)) * float3(0.78, 0.62, 0.61);
 
                     // 瓷肌 & 肢体暖桃次表面阴影（彻底告别冷灰脖子与手臂）+ 漆皮鞋深焦糖影
                     float3 skinShaded = baseCol * lerp(float3(0.89, 0.76, 0.74), float3(0.91, 0.78, 0.76), isFacePx);
@@ -273,13 +369,13 @@ Shader "DressSort/ComicToon3D"
                     spec *= 1.0h - dot(_SurfaceWeights.xyz, half3(.35h, .0h, .28h)) - .82h * _SurfaceWeights.w;
                     lit += specCol * spec;
 
-                    // 4) 克制暖木地板反射 + 方向性左窗晨光轮廓（只照向光侧，绝不给暗部蒙白雾！）
+                    // 4) 克制环境反射 + 方向性左窗晨光轮廓（只照向光侧，绝不给暗部蒙白雾！）
                     float floorBounce = saturate(-N.y * 0.72 + 0.10) * _BounceStrength * ao;
-                    lit += baseCol * float3(0.08, 0.055, 0.040) * floorBounce;
+                    lit += baseCol * lerp(float3(0.08, 0.055, 0.040), _FloorFill.rgb * 0.074, saturate(_RoomFill.a)) * floorBounce;
 
                     float sunFacing = smoothstep(-0.15, 0.65, ndl);
                     float rim = pow(max(1e-4, saturate(1.0 - ndv)), 3.0) * saturate(N.y * 0.45 + 0.55) * sunFacing * ao;
-                    float3 rimCol = lerp(float3(1.0, 0.94, 0.85), saturate(baseCol * 0.55 + 0.45), clothK);
+                    float3 rimCol = lerp(lerp(float3(1.0, 0.94, 0.85), _RoomFill.rgb, saturate(_RoomFill.a)), saturate(baseCol * 0.55 + 0.45), clothK);
                     lit += rimCol * (rim * _RimStrength * lerp(0.85, 0.28, isSkinPx));
 
                     // 5) 实体手办重量感微调（暗部边缘微压深 + 头发缎光天使环 + 褶皱立体强化）
@@ -302,7 +398,7 @@ Shader "DressSort/ComicToon3D"
                         // 头发饱满弧面天使环光泽（仅作用于 isHairPx，面部绝不油亮！）
                         half band = N.y - 0.44h + 0.16h * N.x;
                         half shine = saturate(1.0h - band * band * 13.0h);
-                        lit += isHairPx * shine * shine * facing * ao * (0.04h + 0.11h * softKey) * half3(1.0h, 0.90h, 0.78h);
+                        lit += isHairPx * shine * shine * facing * ao * (0.055h + 0.12h * softKey) * half3(1.0h, 0.90h, 0.78h);
 
                         // 肌肤暖桃立体过渡（保留瓷肌温柔红晕，暗侧微微暖桃红不发灰）
                         half skinW = isSkinPx * smoothstep(0.45h, 0.76h, luma);

@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_coral_wings
   displayName: "\u73CA\u745A\u9B13\u7FFC"
   slot: 2
-  icon: {fileID: 21300000, guid: 5c823e4e7f0f447ba6357724c0c8380c, type: 3}
-  worn: {fileID: 21300000, guid: 9a67b8f7af584adeab410afdefa745ba, type: 3}
-  wornBack: {fileID: 21300000, guid: c9fc7933ad9c46a9aa53500c69ad0241, type: 3}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

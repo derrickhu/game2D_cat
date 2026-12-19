@@ -13,12 +13,8 @@ MonoBehaviour:
   m_Name: hair_maple_beret
   m_EditorClassIdentifier: 
   id: hair_maple_beret
-  displayName: "\u67AB\u53F6\u8D1D\u96F7"
+  displayName: "\u73E0\u82B1\u76D8\u53D1"
   slot: 2
-  icon: {fileID: 21300000, guid: 19e714b727439456abd12b42457c541c, type: 3}
-  worn: {fileID: 21300000, guid: 39ce648927a0d40d9b71203ebc04977c, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

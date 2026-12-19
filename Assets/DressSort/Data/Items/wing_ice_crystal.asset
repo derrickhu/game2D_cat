@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_ice_crystal
   displayName: "\u51B0\u7483\u96EA\u82B1\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.611765, g: 0.839216, b: 0.972549, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

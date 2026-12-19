@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_silk_azure
   displayName: "\u78A7\u9704\u4ED9\u7EEB"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.5803922, g: 0.84705883, b: 1, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

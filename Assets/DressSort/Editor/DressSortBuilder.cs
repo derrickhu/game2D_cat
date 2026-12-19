@@ -17,16 +17,6 @@ namespace DressSort.EditorTools
         const string ItemDir = DataDir + "/Items";
         const string DatabasePath = DataDir + "/GameDatabase.asset";
         const string ScenePath = Root + "/DressSort.unity";
-        const int DefaultBgIndex = 4;
-        static readonly string[] BgFiles =
-        {
-            "Ui/Bgs/bg_room",
-            "Ui/Bgs/bg_boutique",
-            "Ui/Bgs/bg_sky",
-            "Ui/Bgs/bg_garden",
-            "Ui/Bgs/bg_stage",
-        };
-
         struct DressInfo
         {
             public string id;
@@ -36,14 +26,6 @@ namespace DressSort.EditorTools
             public bool wardrobeOnly;
         }
 
-        // 游戏内资源只用短 id，对齐工具的长文件名不许进 Portraits / Icons。
-        // 裙子：Icons/dress_{id}.png
-        //       Portraits/body_{id}.png      无头身体，有这张就能换发
-        //       Portraits/portrait_{id}.png  未拆头的全身兜底
-        // 发型：Icons/hair_{key}.png
-        //       Portraits/head_{key}.png
-        //       Portraits/hairback_{key}.png 长发后片，没有就留空
-        // 翅膀：Wings/{id}.png
         // id 与中文名一一对应，见下面三张表。
         static readonly DressInfo[] Dresses =
         {
@@ -116,7 +98,7 @@ namespace DressSort.EditorTools
             new DressInfo { id = "cocoa_bow", label = "可可领结裙", accent = new Color32(0x8A, 0x5A, 0x3C, 0xFF), wardrobeOnly = true },
         };
 
-        /// <summary>身上穿着的这一头。杏橙、紫藤、雾蓝改到任务里领。奶茶长发给图纸，粉红马尾留给活动。</summary>
+        /// <summary>初始只穿戴奶茶棕。其余发色通过主线、工坊进阶或七日签到获得图纸。</summary>
         static readonly string[] StartHairs = { "hair_milktea" };
 
         static readonly (string id, string label)[] Wings =
@@ -136,12 +118,12 @@ namespace DressSort.EditorTools
             ("wing_cocoa", "可可圆点翼"),
         };
 
-        // 开局和任务里能拿到的放最前。华丽长发和原来的图纸发型交叉，新的靠前。
+        // 初始发型及其配色放在最前。华丽长发和原来的图纸发型交叉，新的靠前。
         static readonly (string id, string label)[] Hairs =
         {
             ("hair_milktea", "奶茶棕"),
-            ("hair_apricot", "杏橙"),
-            ("hair_caramel", "焦糖栗"),
+            ("hair_apricot", "薄荷青"),
+            ("hair_caramel", "莓果红"),
             ("hair_baguette", "奶油金"),
             ("hair_wisteria", "紫藤"),
             ("hair_denim", "雾蓝"),
@@ -163,7 +145,7 @@ namespace DressSort.EditorTools
             ("hair_tea_crown", "红茶花冠"),
             ("hair_jewel", "紫藤珠辫"),
             ("hair_mint_hook", "薄荷勾卷"),
-            ("hair_maple_beret", "枫叶贝雷"),
+            ("hair_maple_beret", "珠花盘发"),
             ("hair_lilac_streak", "紫藤挑染"),
             ("hair_peach_bun", "白桃丸子"),
             ("hair_cafe_tails", "咖啡双尾"),
@@ -202,10 +184,9 @@ namespace DressSort.EditorTools
             if (Application.isPlaying) return;
             if (LoadSprite("Ui/bg") == null) return;
             var database = AssetDatabase.LoadAssetAtPath<GameDatabase>(DatabasePath);
-            TryBindCatalog(database);
-            if (TryBindBackgrounds(database))
-                return;
-            if (database != null && database.uiBg != null) return;
+            if (database != null && (database.items == null || database.items.Count == 0))
+                TryBindCatalog(database);
+            if (database != null) return;
             RebuildAll();
         }
 
@@ -225,13 +206,9 @@ namespace DressSort.EditorTools
                 item.id = info.id;
                 item.displayName = info.label;
                 item.slot = ItemSlot.Dress;
-                item.icon = LoadSprite("Icons/dress_" + info.id);
-                Sprite body = TryLoadSprite("Portraits/body_" + info.id);
-                item.worn = body != null ? body : LoadSprite("Portraits/portrait_" + info.id);
                 item.accent = info.accent;
                 item.boardEligible = !info.wardrobeOnly;
                 item.unlockedFromStart = info.fromStart;
-                item.layeredWithHair = body != null;
                 EditorUtility.SetDirty(item);
                 items.Add(item);
                 byId[info.id] = item;
@@ -243,8 +220,6 @@ namespace DressSort.EditorTools
                 item.id = id;
                 item.displayName = label;
                 item.slot = ItemSlot.Wings;
-                item.icon = LoadSprite("Icons/ui_" + id);
-                item.worn = LoadSprite("Wings/" + id);
                 item.accent = Palette.Aqua;
                 item.boardEligible = false;
                 item.unlockedFromStart = false;
@@ -255,14 +230,10 @@ namespace DressSort.EditorTools
 
             foreach ((string id, string label) in Hairs)
             {
-                string key = HairKey(id);
                 ItemDef item = Upsert(id);
                 item.id = id;
                 item.displayName = label;
                 item.slot = ItemSlot.Hair;
-                item.icon = TryLoadSprite("Icons/hair_" + key);
-                item.worn = LoadSprite("Portraits/head_" + key);
-                item.wornBack = TryLoadSprite("Portraits/hairback_" + key);
                 item.accent = Palette.Lemon;
                 item.boardEligible = false;
                 item.unlockedFromStart = IsStartHair(id);
@@ -276,36 +247,38 @@ namespace DressSort.EditorTools
             mystery.id = "mystery";
             mystery.displayName = "神秘礼盒";
             mystery.slot = ItemSlot.Dress;
-            mystery.icon = LoadSprite("Icons/dress_mystery");
-            mystery.worn = null;
             mystery.boardEligible = false;
             mystery.unlockedFromStart = false;
             EditorUtility.SetDirty(mystery);
 
             var database = LoadOrCreate<GameDatabase>(DatabasePath);
-            database.items = items;
+            // Preserve the current catalogue order, including post-launch outfits
+            // which are defined by ItemDef assets outside the original seed tables.
+            var all = new List<ItemDef>();
+            var seen = new HashSet<string>();
+            void Add(ItemDef item)
+            {
+                if (item != null && item.id != "mystery" && seen.Add(item.id)) all.Add(item);
+            }
+            if (database.items != null) foreach (var item in database.items) Add(item);
+            foreach (var item in items) Add(item);
+            var files = Directory.GetFiles(ItemDir, "*.asset");
+            System.Array.Sort(files, System.StringComparer.Ordinal);
+            foreach (var file in files) Add(AssetDatabase.LoadAssetAtPath<ItemDef>(file));
+            database.items = all;
             database.mysteryItem = mystery;
             database.defaultDress = byId["teal_sailor"];
-            database.defaultHair = byId.ContainsKey("hair_milktea") && byId["hair_milktea"].worn != null
+            database.defaultHair = byId.ContainsKey("hair_milktea")
                 ? byId["hair_milktea"]
                 : byId["hair_apricot"];
-            BindBackgroundList(database, forceDefault: true);
             database.uiBtnTeal = LoadSprite("Ui/btn_teal");
             database.uiBtnPink = LoadSprite("Ui/btn_pink");
             database.uiBtnWhite = LoadSprite("Ui/btn_white");
             database.uiCard = LoadSprite("Ui/card");
             database.uiCardOn = LoadSprite("Ui/card_on");
-            database.uiLane = LoadSprite("Ui/lane");
-            database.iconBack = LoadSprite("Icons/ui_back");
-            database.iconGear = LoadSprite("Icons/ui_gear");
             database.iconLock = LoadSprite("Icons/ui_lock");
             database.iconCheck = LoadSprite("Icons/ui_check");
-            database.iconUndo = LoadSprite("Icons/ui_undo");
-            database.iconShuffle = LoadSprite("Icons/ui_shuffle");
-            database.iconEject = LoadSprite("Icons/ui_hanger");
-            database.iconHanger = LoadSprite("Icons/ui_hanger");
-            database.iconStar = LoadSprite("Icons/ui_star");
-            database.iconMystery = LoadSprite("Icons/dress_mystery");
+            database.iconHanger = LoadSprite("Ui/Game/hanger_closet");
             database.btnHomeStart = LoadSprite("Ui/Home/btn_home_start");
             database.btnHomeDress = LoadSprite("Ui/Home/btn_home_dress");
             database.iconHomeCircle = LoadSprite("Ui/Home/icon_home_circle");
@@ -315,19 +288,13 @@ namespace DressSort.EditorTools
             database.iconHomeQuest = LoadSprite("Ui/Home/icon_home_quest");
             database.iconHomeEvent = LoadSprite("Ui/Home/icon_home_event");
             database.iconHomeEnergy = LoadSprite("Ui/Home/icon_home_energy");
-            database.labelHomeCircle = LoadSprite("Ui/Home/label_home_circle");
-            database.labelHomeRank = LoadSprite("Ui/Home/label_home_rank");
-            database.labelHomeCheckin = LoadSprite("Ui/Home/label_home_checkin");
-            database.labelHomeWorkshop = LoadSprite("Ui/Home/label_home_workshop");
-            database.labelHomeQuest = LoadSprite("Ui/Home/label_home_quest");
-            database.labelHomeEvent = LoadSprite("Ui/Home/label_home_event");
             GamePrefabBuilder.BindGameSprites(database);
             DressUpPrefabBuilder.BindSprites(database);
             EditorUtility.SetDirty(database);
 
             AssetDatabase.SaveAssets();
             BuildScene(database);
-            Debug.Log($"[一裙又一裙] 重建完成：{items.Count} 件物品，{LevelCatalog.Count} 关");
+            Debug.Log($"[一裙又一裙] 重建完成：{database.items.Count} 件物品，{LevelCatalog.Count} 关");
         }
 
         [MenuItem("一裙又一裙/同步衣柜图", priority = 3)]
@@ -341,18 +308,6 @@ namespace DressSort.EditorTools
                 return;
             }
             Debug.Log("[一裙又一裙] 衣柜图已同步，" + database.items.Count + " 件");
-        }
-
-        [MenuItem("一裙又一裙/绑定背景", priority = 2)]
-        public static void BindBackgroundsMenu()
-        {
-            var database = AssetDatabase.LoadAssetAtPath<GameDatabase>(DatabasePath);
-            if (!TryBindBackgrounds(database))
-            {
-                Debug.LogWarning("[一裙又一裙] 还没有背景图，确认 Assets/DressSort/Art/Ui/Bgs/ 里有 bg_stage");
-                return;
-            }
-            Debug.Log("[一裙又一裙] 已绑定五套背景，当前用秀台");
         }
 
         [MenuItem("一裙又一裙/打开场景", priority = 1)]
@@ -420,7 +375,6 @@ namespace DressSort.EditorTools
         static bool TryBindCatalog(GameDatabase database)
         {
             if (database == null) return false;
-            if (LoadSprite("Portraits/head_apricot") == null) return false;
 
             if (database.items == null)
                 database.items = new List<ItemDef>();
@@ -431,11 +385,7 @@ namespace DressSort.EditorTools
                 item.id = info.id;
                 item.displayName = info.label;
                 item.slot = ItemSlot.Dress;
-                item.icon = LoadSprite("Icons/dress_" + info.id);
-                Sprite body = TryLoadSprite("Portraits/body_" + info.id);
-                item.worn = body != null ? body : LoadSprite("Portraits/portrait_" + info.id);
                 item.accent = info.accent;
-                item.layeredWithHair = body != null;
                 item.boardEligible = !info.wardrobeOnly;
                 item.unlockedFromStart = info.fromStart;
                 EditorUtility.SetDirty(item);
@@ -446,7 +396,6 @@ namespace DressSort.EditorTools
             ItemDef mystery = Upsert("mystery");
             mystery.id = "mystery";
             mystery.displayName = "神秘礼盒";
-            mystery.icon = LoadSprite("Icons/dress_mystery");
             EditorUtility.SetDirty(mystery);
             database.mysteryItem = mystery;
 
@@ -456,8 +405,6 @@ namespace DressSort.EditorTools
                 item.id = id;
                 item.displayName = label;
                 item.slot = ItemSlot.Wings;
-                item.icon = TryLoadSprite("Icons/ui_" + id);
-                item.worn = TryLoadSprite("Wings/" + id);
                 item.boardEligible = false;
                 item.unlockedFromStart = false;
                 EditorUtility.SetDirty(item);
@@ -469,14 +416,10 @@ namespace DressSort.EditorTools
             for (int i = 0; i < Hairs.Length; i++)
             {
                 (string id, string label) = Hairs[i];
-                string key = HairKey(id);
                 ItemDef item = Upsert(id);
                 item.id = id;
                 item.displayName = label;
                 item.slot = ItemSlot.Hair;
-                item.icon = TryLoadSprite("Icons/hair_" + key);
-                item.worn = LoadSprite("Portraits/head_" + key);
-                item.wornBack = TryLoadSprite("Portraits/hairback_" + key);
                 item.accent = Palette.Lemon;
                 item.boardEligible = false;
                 item.unlockedFromStart = IsStartHair(id);
@@ -490,7 +433,7 @@ namespace DressSort.EditorTools
             OrderHairs(database);
 
             ItemDef milktea = database.Find("hair_milktea");
-            database.defaultHair = milktea != null && milktea.worn != null ? milktea : apricot;
+            database.defaultHair = milktea != null ? milktea : apricot;
             if (database.defaultDress == null)
                 database.defaultDress = database.Find("teal_sailor");
 
@@ -525,48 +468,6 @@ namespace DressSort.EditorTools
             for (int i = 0; i < StartHairs.Length; i++)
                 if (StartHairs[i] == id) return true;
             return false;
-        }
-
-        static string HairKey(string id) =>
-            id != null && id.StartsWith("hair_") ? id.Substring(5) : id;
-
-        static bool TryBindBackgrounds(GameDatabase database)
-        {
-            if (database == null) return false;
-            if (LoadSprite(BgFiles[DefaultBgIndex]) == null) return false;
-            bool dirty = database.uiBgs == null || database.uiBgs.Count != BgFiles.Length
-                || database.uiBg == null
-                || database.uiBg.name == "bg";
-            if (database.pageLoading == null)
-            {
-                database.pageLoading = LoadSprite("Loading/page_yellow");
-                if (database.pageLoading != null)
-                    dirty = true;
-            }
-            BindBackgroundList(database, forceDefault: dirty);
-            if (dirty)
-            {
-                EditorUtility.SetDirty(database);
-                AssetDatabase.SaveAssets();
-            }
-            return true;
-        }
-
-        static void BindBackgroundList(GameDatabase database, bool forceDefault = true)
-        {
-            var list = new List<Sprite>(BgFiles.Length);
-            for (int i = 0; i < BgFiles.Length; i++)
-                list.Add(LoadSprite(BgFiles[i]));
-            database.uiBgs = list;
-            if (forceDefault || database.uiBg == null || database.uiBg.name == "bg")
-            {
-                database.uiBgIndex = DefaultBgIndex;
-                database.uiBg = list[DefaultBgIndex] != null ? list[DefaultBgIndex] : LoadSprite("Ui/bg");
-                return;
-            }
-
-            if (database.uiBgIndex >= 0 && database.uiBgIndex < list.Count && list[database.uiBgIndex] != null)
-                database.uiBg = list[database.uiBgIndex];
         }
 
         static Sprite TryLoadSprite(string relative)

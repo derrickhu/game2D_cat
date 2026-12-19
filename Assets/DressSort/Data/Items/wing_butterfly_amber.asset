@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_butterfly_amber
   displayName: "\u7425\u73C0\u8776\u62AB"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.933333, g: 0.690196, b: 0.290196, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

@@ -7,6 +7,7 @@ namespace DressSort
         Dress,
         Wings,
         Hair,
+        Shoes,
     }
 
     /// <summary>一件可收集的装扮。</summary>
@@ -17,16 +18,10 @@ namespace DressSort
         public string displayName;
         public ItemSlot slot = ItemSlot.Dress;
 
-        [Tooltip("棋盘和衣柜格子里用的小图，带白描边")]
-        public Sprite icon;
-
-        public Sprite ResolveIcon() => BoardDress25DCache.Resolve(this);
-
-        [Tooltip("裙子用身体层，发型用头和前发，翅膀用背后那层")]
-        public Sprite worn;
-
-        [Tooltip("长发后片，夹在翅膀和身体之间。短发留空")]
-        public Sprite wornBack;
+        public Sprite ResolveIcon() => id == "mystery"
+            ? Ui3DKits.GetSprite("berry_gift")
+            : StudioCatalog.Index(id) >= 0 ? StudioArt.Get(StudioCatalog.Base(StudioCatalog.Index(id)))
+            : WardrobeIcons.Find(GameDatabase.CanonicalId(id));
 
         [Tooltip("关掉之后这件只能在衣柜收藏，不会出现在棋盘上")]
         public bool boardEligible = true;
@@ -35,8 +30,5 @@ namespace DressSort
         public Color accent = new Color(1f, 0.24f, 0.55f);
 
         public bool unlockedFromStart;
-
-        [Tooltip("立绘是无头身体，换装时再叠发型层")]
-        public bool layeredWithHair;
     }
 }

@@ -15,10 +15,6 @@ MonoBehaviour:
   id: lolita_mint_lace
   displayName: "\u8584\u8377\u857E\u4E1D\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.101961, g: 0.752941, b: 0.580392, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

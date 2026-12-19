@@ -15,10 +15,6 @@ MonoBehaviour:
   id: gown_sun_amber
   displayName: "\u7425\u73C0\u91D1\u9633\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.949020, g: 0.713725, b: 0.266667, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

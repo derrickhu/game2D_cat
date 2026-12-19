@@ -15,10 +15,6 @@ MonoBehaviour:
   id: gown_sakura_ball
   displayName: "\u6A31\u82B1\u821E\u4F1A\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.972549, g: 0.329412, b: 0.564706, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

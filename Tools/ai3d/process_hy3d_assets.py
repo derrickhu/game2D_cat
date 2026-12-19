@@ -9,7 +9,7 @@
    - 自动保存 Tools/ai3d/out_hy3d/hero_base_rig.blend 与 hero_landmarks.json 作为全游戏换装空间锚点！
 2. head_{id}_raw.glb → 自动匹配 hero_landmarks 头部尺寸与球关节颈部锚点，长发后半段自动平滑赋权至 HairBack.1/2，
    输出 Models/hair_{id}.fbx + Textures/hair_{id}.png！
-3. wing_{id}_raw.glb → 自动对齐背部肩胛锚点、左右翼赋权 Wing.L / Wing.R，输出 Models/wing_{id}.fbx + Textures/wing_{id}.png！
+3. wing_{id}_raw.glb → 仅供对照，输出到 tmp/wing-studies。正式穿戴件由 build_jewel_wings.py 生成。
 4. dress_{id}_raw.glb → 「一模三用」单次推理产出 3 份高颜值资产：
    - Board25D/dress_{id}.png  （512x512 20° 轻俯视 2.5D 立体棋盘精灵，带可可棕外描边 + 贴纸白边）
    - BoardModels/mini_{id}.fbx（~1,800 tris 轻量 3D 飞行翻面迷你裙，embed_textures=False）
@@ -1185,7 +1185,9 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.context.view_layer.update()
 
-    albedo = extract_pastel_albedo(obj, TEX_DIR / f"wing_{wing_id}.png", target_size=1024, sharpen=0.85, sigma_c=0.068)
+    study = ROOT / "tmp" / "wing-studies" / "starter"
+    study.mkdir(parents=True, exist_ok=True)
+    albedo = extract_pastel_albedo(obj, study / f"wing_{wing_id}.png", target_size=1024, sharpen=0.85, sigma_c=0.068)
     qa_strip = render_4views_strip([obj], albedo, frame_size=qa_frame)
     tris = decimate_smooth_and_vcol(obj, 1600, outline_alpha=1.0)
     bake_figurine_vertex_ao(obj, "wing")
@@ -1206,7 +1208,7 @@ def process_wing(wing_id: str, glb_path: Path, yaw_deg: float, lm: Dict[str, flo
     mod.object = arm_obj
     obj.parent = arm_obj
 
-    kb = export_rigged_fbx(arm_obj, [obj], MODELS_DIR / f"wing_{wing_id}.fbx")
+    kb = export_rigged_fbx(arm_obj, [obj], study / f"wing_{wing_id}.fbx")
     print(f"📦 [wing_{wing_id}.fbx] {tris} tris ({kb} KB)")
     return qa_strip
 

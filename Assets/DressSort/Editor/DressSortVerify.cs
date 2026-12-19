@@ -282,16 +282,9 @@ namespace DressSort.EditorTools
                     prints++;
                 }
 
-                var shortage = new int[CraftCatalog.MatCount];
-                foreach (var (id, _) in waiting)
-                {
-                    int[] need = CraftCatalog.RecipeOf(BaseId(id));
-                    for (int m = 0; m < CraftCatalog.MatCount; m++) shortage[m] += need[m];
-                }
-                for (int m = 0; m < CraftCatalog.MatCount; m++) shortage[m] = Mathf.Max(0, shortage[m] - stock[m]);
-
-                int[] drop = CraftCatalog.MaterialsFor(index, shortage, padContent);
-                for (int m = 0; m < CraftCatalog.MatCount; m++) stock[m] += drop[m];
+                int[] drop = CraftCatalog.MaterialsFor(index);
+                for (int m = 0; m < CraftCatalog.MatCount; m++)
+                    stock[m] = Mathf.Min(CraftCatalog.Capacity(m), stock[m] + drop[m]);
 
                 for (int w = 0; w < waiting.Count; w++)
                 {

@@ -11,7 +11,7 @@ namespace DressSort
     /// 自动适配 720x1280 与 1170x2532 双分辨率安全区（彻底告别旧 2D 预制体与暗紫死灰框）。
     /// 保留原有公开字段以确保编辑器 SocialPrefabBuilder 零报错兼容。
     /// </summary>
-    public class PopupView : MonoBehaviour
+    public abstract class PopupView : MonoBehaviour
     {
         public RectTransform board;
         public Button closeButton;
@@ -38,24 +38,10 @@ namespace DressSort
 
             if (!view.BuildUi3D())
             {
-                // 兼容未迁移至 BuildUi3D 的旧预制弹窗
+                Debug.LogError("[一裙又一裙] 弹窗组装失败 " + prefabName);
                 if (Application.isPlaying) Destroy(go);
                 else DestroyImmediate(go);
-
-                GameObject prefab = Resources.Load<GameObject>("Prefabs/" + prefabName);
-                if (prefab == null)
-                {
-                    Debug.LogError("[一裙又一裙] 缺少弹窗预制 Resources/Prefabs/" + prefabName);
-                    return null;
-                }
-                go = Instantiate(prefab, layer);
-                go.name = prefabName;
-                rect = (RectTransform)go.transform;
-                Ui3DKits.Stretch(rect);
-                rect.SetAsLastSibling();
-                view = go.GetComponent<T>();
-                view.app = app;
-                view.changed = changed;
+                return null;
             }
 
             if (view.closeButton != null)
@@ -72,8 +58,7 @@ namespace DressSort
             return view;
         }
 
-        /// <summary>子类覆盖并返回 true 即跳过旧 2D 预制，以全 3D 休闲糖果风在代码中构建。</summary>
-        protected virtual bool BuildUi3D() => false;
+        protected abstract bool BuildUi3D();
 
         protected RectTransform BuildShell(string title, Vector2 boardSize, string ribbonKey)
         {
@@ -89,13 +74,14 @@ namespace DressSort
             var mid = Vector2.one * .5f;
             var layer = UiKit.Stretch(transform, "Shell");
             var shade = layer.gameObject.AddComponent<Image>();
-            shade.color = new Color32(46, 28, 26, 158);
+            shade.color = new Color32(24, 40, 100, 150);
             shade.raycastTarget = true;
             board = UiKit.Rect(layer, "Board", mid, Vector2.zero, size);
             var frame = UiKit.Icon(board, "Frame", Ui3DKits.GetSprite("salon_frame"), mid,
-                new Vector2(0, -10), size + new Vector2(92, 144));
+                new Vector2(0, -10), size + new Vector2(78, 104));
             frame.preserveAspect = false;
-            Ui3DKits.AddSoftShadow(frame, new Vector2(0, -14), new Color(0.24f, 0.13f, 0.12f, 0.34f));
+            frame.type = Image.Type.Sliced;
+            Ui3DKits.AddSoftShadow(frame, new Vector2(0, -14), new Color(0.10f, 0.17f, 0.42f, 0.34f));
             var top = new Vector2(.5f, 1);
             var hero = UiKit.Icon(board, "Hero", Ui3DKits.GetSprite(art), top,
                 new Vector2(0, 146), Vector2.one * 236);
@@ -104,7 +90,7 @@ namespace DressSort
             headerRibbon = UiKit.Icon(board, "Title", Ui3DKits.GetSprite(ribbonKey), top,
                 new Vector2(0, -10), new Vector2(620, 192));
             headerRibbon.preserveAspect = true;
-            Ui3DKits.AddSoftShadow(headerRibbon, new Vector2(0, -8), new Color(0.28f, 0.14f, 0.12f, 0.30f));
+            Ui3DKits.AddSoftShadow(headerRibbon, new Vector2(0, -8), new Color(0.10f, 0.17f, 0.42f, 0.30f));
             Ui3DKits.ResolveCandyTextStyle(ribbonKey, out Color barStroke, out Color barGradBot);
             headerTitle = Ui3DKits.MakeText(headerRibbon.transform, "Caption", title, mid,
                 new Vector2(0, 18), new Vector2(420, 86), 54, Color.white,
@@ -132,11 +118,11 @@ namespace DressSort
             return board;
         }
 
-        protected static readonly Color Ink = new Color32(78, 46, 43, 255);
+        protected static readonly Color Ink = Ui3DKits.HudInk;
 
         void PlayOpenPop()
         {
-            if (!Application.isPlaying || board == null) return;
+            if (!Application.isPlaying || board == null) { OnOpened(); return; }
             StartCoroutine(OpenPopRoutine());
         }
 
@@ -153,8 +139,14 @@ namespace DressSort
                 board.localScale = goal * Mathf.Max(0.01f, s);
                 yield return null;
             }
-            if (board != null)
-                board.localScale = goal;
+            if (board == null) yield break;
+            board.localScale = goal;
+            OnOpened();
+        }
+
+        // Native overlays must measure the final transform, after the overshoot.
+        protected virtual void OnOpened()
+        {
         }
 
         protected virtual void OnOpen()

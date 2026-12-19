@@ -28,6 +28,25 @@ namespace DressSort.EditorTools
 
         void OnPreprocessTexture()
         {
+            if (assetPath == "Assets/DressSort/Resources/WardrobeIcons.png" || assetPath == "Assets/DressSort/Resources/AtelierLaunch.jpg")
+            {
+                var atlas = (TextureImporter)assetImporter;
+                atlas.textureType = TextureImporterType.Default;
+                if (assetPath == "Assets/DressSort/Resources/AtelierLaunch.jpg") atlas.npotScale = TextureImporterNPOTScale.None;
+                atlas.mipmapEnabled = false;
+                atlas.alphaIsTransparency = true;
+                atlas.isReadable = false;
+                atlas.filterMode = FilterMode.Bilinear;
+                atlas.wrapMode = TextureWrapMode.Clamp;
+                atlas.maxTextureSize = 2048;
+                var wx = atlas.GetPlatformTextureSettings("WeixinMiniGame");
+                wx.overridden = true;
+                wx.maxTextureSize = atlas.maxTextureSize;
+                wx.format = TextureImporterFormat.ASTC_4x4;
+                wx.compressionQuality = 100;
+                atlas.SetPlatformTextureSettings(wx);
+                return;
+            }
             bool isUi3D = assetPath.StartsWith(Ui3DSourcesRoot, StringComparison.Ordinal);
             bool packRes = assetPath.StartsWith(PackRes, StringComparison.Ordinal);
             if (!isUi3D && !assetPath.StartsWith(ArtRoot, StringComparison.Ordinal)
@@ -58,7 +77,6 @@ namespace DressSort.EditorTools
                 return;
             }
 
-            bool portrait = assetPath.Contains("/Portraits/");
             bool chrome = assetPath.Contains("/Art/Ui/") || packRes;
             bool sceneBg = assetPath.Contains("/Art/Ui/Bgs/")
                 || (packRes && assetPath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
@@ -66,10 +84,8 @@ namespace DressSort.EditorTools
                 || assetPath.Contains("/Art/Ui/Reward/bg_")
                 || assetPath.Contains("/Art/Loading/")
                 || assetPath.EndsWith("/bg.png", StringComparison.OrdinalIgnoreCase);
-            // 立绘高清在云上。包里只留一档小图，免得没网时人偶是空的；
             // 背景长边收到 1024，贴图体积大约变成原来的四分之一。
             importer.maxTextureSize = sceneBg ? 1024
-                : portrait ? 256
                 : chrome ? 1024
                 : 512;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
@@ -100,8 +116,6 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(72f, 70f, 72f, 64f);
             else if (assetPath.EndsWith("/DressUp/tab_track.png"))
                 importer.spriteBorder = new Vector4(94f, 94f, 94f, 94f);
-            else if (assetPath.EndsWith("/DressUp/tab_on.png"))
-                importer.spriteBorder = new Vector4(88f, 88f, 88f, 88f);
             else if (assetPath.EndsWith("/DressUp/btn_save.png"))
                 importer.spriteBorder = new Vector4(92f, 92f, 92f, 92f);
             else if (assetPath.EndsWith("/Reward/btn_gold.png") || assetPath.EndsWith("/Workshop/btn_mint.png"))
@@ -112,8 +126,6 @@ namespace DressSort.EditorTools
                 importer.spriteBorder = new Vector4(120f, 115f, 120f, 115f);
             else if (assetPath.EndsWith("/DressUp/btn_peach.png") || assetPath.EndsWith("/DressUp/btn_cream.png"))
                 importer.spriteBorder = new Vector4(165f, 150f, 165f, 150f);
-            else if (assetPath.EndsWith("/DressUp/star_chip.png"))
-                importer.spriteBorder = new Vector4(140f, 72f, 72f, 72f);
         }
 
         static void ApplyUi3DDefaultSliceBorder(TextureImporter importer, string path)
@@ -134,19 +146,19 @@ namespace DressSort.EditorTools
             }
             if (file == "atelier_rail")
             {
-                // 418x72 satin-gold brass rod with bulbous finials
-                importer.spriteBorder = new Vector4(68f, 0f, 68f, 0f);
+                // 608 × 72 蜂蜜黄衣杆。两端整颗圆珠和接缝保留原比例。
+                importer.spriteBorder = new Vector4(86f, 0f, 86f, 0f);
                 return;
             }
             if (file == "sunlit_level_plaque" || file == "soft_counter")
             {
-                // 360x112 纯正暖奶白 3D 磨砂瓷顶栏胶囊（水平 3-Slice 完美等比）
+                // 360x112 冷白瓷 3D 磨砂瓷顶栏胶囊（水平 3-Slice 完美等比）
                 importer.spriteBorder = new Vector4(62f, 0f, 62f, 0f);
                 return;
             }
             if (file == "hud_currency_tray")
             {
-                // 448x128 纯正暖奶白 3D 磨砂瓷货币栏（水平 3-Slice 完美等比）
+                // 448x128 冷白瓷 3D 磨砂瓷货币栏（水平 3-Slice 完美等比）
                 importer.spriteBorder = new Vector4(72f, 0f, 72f, 0f);
                 return;
             }
@@ -163,6 +175,7 @@ namespace DressSort.EditorTools
                 || file == "btn_plus_emerald" || file == "btn_close_rose" || file == "soft_blue"
                 || file == "modal_ribbon_rose" || file == "modal_ribbon_aqua" || file == "modal_ribbon_gold"
                 || file == "fx_vfx_beam" || file == "fx_vfx_starburst" || file == "fx_vfx_trail" || file == "fx_vfx_puff"
+                || file == "cloud_sky" || file == "cloud_kitten"
                 || file == "lane_chevron"
                 || file == "booster_base_emerald" || file == "booster_base_blue" || file == "booster_base_purple"
                 || file == "wardrobe_hanger" || file == "wipe_quilt_tile" || file == "sunlit_hook_card")
@@ -186,6 +199,11 @@ namespace DressSort.EditorTools
             {
                 // 256x84 纯正深海皇家蓝 3D 磨砂瓷标签（水平 3-Slice 完美等比）
                 importer.spriteBorder = new Vector4(46f, 0f, 46f, 0f);
+                return;
+            }
+            if (file == "salon_frame")
+            {
+                importer.spriteBorder = new Vector4(130, 172, 130, 172);
                 return;
             }
             if (file == "lobby_panel" || file == "lobby_slot")
@@ -235,7 +253,8 @@ namespace DressSort.EditorTools
             }
             if (file == "atelier_cover")
             {
-                importer.spriteBorder = new Vector4(0, 30, 0, 112);
+                // 256 × 480，圆领、蝴蝶结与底部包边保持原比例，只延长拉链。
+                importer.spriteBorder = new Vector4(0, 84, 0, 144);
                 return;
             }
             if (file == "stage_key")

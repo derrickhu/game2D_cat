@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_berry
   displayName: "\u8349\u8393\u4E38\u5B50"
   slot: 2
-  icon: {fileID: 21300000, guid: 50b7c831cfaf4802959f84d9a9f3dda5, type: 3}
-  worn: {fileID: 21300000, guid: 6016ef350027488f9138d37559157cf4, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

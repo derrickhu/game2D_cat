@@ -18,7 +18,7 @@ MonoBehaviour:
     CDN: https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/dresssort/StreamingAssets
     assetLoadType: 0
     compressDataPackage: 1
-    VideoUrl: images/loading.mp4
+    VideoUrl:
     relativeDST: wechat-minigame
     DST: /Users/rosa/rosa_games/game2D_cat/wechat-minigame
     StreamCDN: 
@@ -27,7 +27,7 @@ MonoBehaviour:
     bundleExcludeExtensions: json;
     AssetsUrl: 
     MemorySize: 256
-    HideAfterCallMain: 1
+    HideAfterCallMain: 0
     preloadFiles: 
     Orientation: 0
     bgImageSrc: Assets/DressSort/Art/Loading/loading.jpg
@@ -37,7 +37,7 @@ MonoBehaviour:
     texturesHashLength: 8
     texturesPath: Assets/Textures
     needCacheTextures: 1
-    loadingBarWidth: 800
+    loadingBarWidth: 384
     needCheckUpdate: 0
     disableHighPerformanceFallback: 0
     IOSDevicePixelRatio: 0

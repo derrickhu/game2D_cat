@@ -96,7 +96,7 @@ namespace DressSort
 
         void FlyEnergy()
         {
-            Sprite sprite = Ui3DKits.GetSpriteOr(Ui3DKits.Keys.IcoEnergy,
+            Sprite sprite = Ui3DKits.GetSpriteOr("lobby_energy",
                 app.Database != null ? app.Database.iconHomeEnergy : null, out _);
             Vector3 world = watchButton != null ? watchButton.transform.position : transform.position;
             RewardFly.Play(this, new[]

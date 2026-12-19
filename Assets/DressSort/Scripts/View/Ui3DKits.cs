@@ -28,12 +28,12 @@ namespace DressSort
         public const float MinTouchSize = 56f;
 
         // ------------------------------------------------------------ 统一 3D 休闲糖果色板（严禁纯黑 #000000）
-        public static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
-        public static readonly Color CocoaSoft = new Color32(0x6D, 0x42, 0x49, 0xFF);
-        public static readonly Color CocoaMuted = new Color32(0x7A, 0x4D, 0x55, 0xFF);
-        public static readonly Color CreamLight = new Color32(0xFF, 0xF9, 0xF2, 0xFF);
-        public static readonly Color CreamWarm = new Color32(0xFD, 0xF1, 0xE3, 0xFF);
-        public static readonly Color Champagne = new Color32(0xE8, 0xC9, 0x9B, 0xFF);
+        public static readonly Color Cocoa = new Color32(0x24, 0x36, 0x6D, 0xFF);
+        public static readonly Color CocoaSoft = new Color32(0x43, 0x55, 0x9A, 0xFF);
+        public static readonly Color CocoaMuted = new Color32(0x59, 0x68, 0x99, 0xFF);
+        public static readonly Color CreamLight = new Color32(0xF9, 0xFA, 0xFF, 0xFF);
+        public static readonly Color CreamWarm = new Color32(0xEE, 0xF0, 0xFF, 0xFF);
+        public static readonly Color Champagne = new Color32(0xB6, 0xC6, 0xF4, 0xFF);
         public static readonly Color Mint = new Color32(0x24, 0xC7, 0x96, 0xFF);
         public static readonly Color Rose = new Color32(0xFF, 0x5A, 0x8A, 0xFF);
         public static readonly Color RosePink = new Color32(0xFF, 0x5A, 0x8A, 0xFF);
@@ -43,9 +43,9 @@ namespace DressSort
         public static readonly Color PlumBadge = new Color32(0xC8, 0x28, 0x5E, 0xFF);
         public static readonly Color RubyDot = new Color32(0xFF, 0x38, 0x5C, 0xFF);
         public static readonly Color AmberWarn = new Color32(0xFF, 0xE0, 0x4A, 0xFF);
-        public static readonly Color CocoaOutline = new Color32(0x4A, 0x26, 0x2C, 0xE8);
-        public static readonly Color CocoaShadow = new Color32(0x4A, 0x26, 0x2C, 0x6B);
-        public static readonly Color CreamOutline = new Color32(0xFF, 0xF9, 0xF2, 0xF2);
+        public static readonly Color CocoaOutline = new Color32(0x24, 0x36, 0x6D, 0xE8);
+        public static readonly Color CocoaShadow = new Color32(0x24, 0x36, 0x6D, 0x6B);
+        public static readonly Color CreamOutline = new Color32(0xF9, 0xFA, 0xFF, 0xF2);
         public static readonly Color ModalDim = new Color32(0x2A, 0x15, 0x1B, 0x92);
 
         // ------------------------------------------------------------ 26 枚 P0 精灵键名常量
@@ -170,6 +170,9 @@ namespace DressSort
         }
 
         static SpriteAtlas Atlas => LoadAtlas(false);
+
+        public static Sprite WardrobeLock =>
+            GetSprite("atelier_lock");
 
         /// <summary>
         /// 按键名从 Ui3DCore SpriteAtlas 取精灵（带缓存）。
@@ -401,13 +404,13 @@ namespace DressSort
 
         // ------------------------------------------------------------ 字体与可读性规范（12 向圆周描边 + 色彩协调）
 
-        public static readonly Color HudInk        = new Color32(0x26, 0x3B, 0x66, 0xFF);
+        public static readonly Color HudInk        = new Color32(0x21, 0x35, 0x74, 0xFF);
         public static readonly Color StrokeEmerald = new Color32(0x14, 0x5B, 0x18, 0xFF);
         public static readonly Color StrokeTeal    = new Color32(0x10, 0x44, 0x8F, 0xFF);
         public static readonly Color StrokeBerry   = new Color32(0x96, 0x1F, 0x3A, 0xFF);
         public static readonly Color StrokeAmber   = new Color32(0x9A, 0x46, 0x05, 0xFF);
         public static readonly Color StrokeSlate   = new Color32(0x36, 0x47, 0x62, 0xFF);
-        public static readonly Color StrokeCocoa   = new Color32(0x3D, 0x20, 0x1A, 0xFF);
+        public static readonly Color StrokeCocoa   = new Color32(0x19, 0x2B, 0x62, 0xFF);
 
         /// <summary>将弹窗配色键统一映射到专属手绘香槟金丝绸折耳标题丝带（绝不再拿按钮胶囊冒充弹窗标题）。</summary>
         public static string ResolveModalRibbonKey(string barOrRibbonKey)
@@ -850,7 +853,7 @@ namespace DressSort
             boardHit.color = new Color(1f, 1f, 1f, 0f);
             boardHit.raycastTarget = true;
 
-            // 统一使用阳光蜜桃精品屋珍珠金边橡木画框（salon_frame），与签到/任务/排行/游戏圈 100% 同源！
+            // 弹窗共用白瓷蓝边九宫格。
             Sprite salonSp = GetSprite("salon_frame", false);
             Image frameImg;
             if (salonSp != null)
@@ -858,8 +861,9 @@ namespace DressSort
                 frameImg = UiKit.Icon(board, "Frame", salonSp, new Vector2(0.5f, 0.5f), Vector2.zero,
                     boardSize + new Vector2(68f, 76f));
                 frameImg.preserveAspect = false;
+                frameImg.type = Image.Type.Sliced;
                 frameImg.raycastTarget = false;
-                AddSoftShadow(frameImg, new Vector2(0f, -12f), new Color(0.24f, 0.13f, 0.12f, 0.36f));
+                AddSoftShadow(frameImg, new Vector2(0f, -12f), new Color(0.10f, 0.17f, 0.42f, 0.34f));
             }
             else
             {
@@ -912,43 +916,6 @@ namespace DressSort
             return board;
         }
 
-        /// <summary>
-        /// 零白闪绑定 ArtCdn/Props/&lt;propId&gt;/&lt;propId&gt;_ui.png 或 Resources/Dress3D/Board25D/&lt;propId&gt;，
-        /// 统一走 ArtPackLoader.BindPropUiSprite（支持 Editor 0ms 直读、ForceAssetBundlesInEditor 与 WeChat WebGL 按需包 0.18s 淡入），
-        /// 离线/缺图时安全回退 Ui3DCore。
-        /// </summary>
-        public static Image MakeHeroPropAccent(Transform parent, string name, Vector2 anchor, Vector2 offset,
-            Vector2 size, string propId, string packId = "props_meta", string fallbackUiKey = null)
-        {
-            Sprite fallback = !string.IsNullOrEmpty(fallbackUiKey) ? GetSprite(fallbackUiKey, false) : null;
-            Image img = UiKit.Icon(parent, name, fallback, anchor, offset, size);
-            img.preserveAspect = true;
-            img.raycastTarget = false;
-            AddSoftShadow(img, new Vector2(0f, -5f), new Color(0.29f, 0.15f, 0.17f, 0.30f));
-
-            if (!string.IsNullOrEmpty(propId))
-                ArtPackLoader.BindPropUiSprite(img, propId, fallback);
-            return img;
-        }
-
-        /// <summary>绑定 ArtCdn 图标（头模/翅膀/裙子 256² 棚拍图）到已有 Image，绝不闪白块。</summary>
-        public static void BindArtCdnIcon(Image target, string packId, string spriteName,
-            string editorAssetPath, Sprite immediateFallback)
-        {
-            if (target == null) return;
-            string lookup = !string.IsNullOrEmpty(spriteName) ? spriteName : editorAssetPath;
-            ArtPackLoader.BindSpriteZeroFlash(target, packId, lookup, immediateFallback);
-        }
-
-        public static Sprite LoadArtCdnSpriteEditor(string assetPath)
-        {
-#if UNITY_EDITOR
-            if (!string.IsNullOrEmpty(assetPath))
-                return UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
-#endif
-            return null;
-        }
-
         /// <summary>构建试衣间双排发型选择器第 2 排的 3D 糖果发色珠（立体高光珠 + 选中耀金光环 + 锁态小徽章）。</summary>
         public static Button MakeColorBead(Transform parent, string name, Vector2 anchor, Vector2 offset,
             float beadSize, Color swatchColor, out Image activeRing, out Image swatchFill, out Image lockBadge)
@@ -986,7 +953,7 @@ namespace DressSort
             gloss.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 24f);
             gloss.raycastTarget = false;
 
-            Sprite lockSp = Resources.Load<Sprite>("Dress3D/Board25D/prop_gold_lock");
+            Sprite lockSp = WardrobeLock;
             lockBadge = UiKit.Icon(root, "Lock", lockSp != null ? lockSp : FallbackCircle,
                 new Vector2(1f, 0f), new Vector2(-12f, 12f), new Vector2(30f, 30f));
             lockBadge.color = lockSp != null ? Color.white : Cocoa;

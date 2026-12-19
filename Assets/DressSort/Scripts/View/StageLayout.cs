@@ -15,25 +15,24 @@ namespace DressSort
         {
             Columns = Mathf.Max(1, columns);
             rows = Mathf.Max(1, rows);
-            Pitch = Mathf.Min(Columns == 3 ? 248f : Columns == 4 ? 216f : Columns == 5 ? 182f : 280f, 944f / Columns);
-            // Scheme A Sunlit Atelier: reserve top ~22.5% for live 3D Boutique Hero stage,
-            // anchor the butter-oak wardrobe cabinet cleanly below it, and keep generous breathing
-            // space above the plush velvet pedestal and bottom naked 3D boosters on the oak floor.
+            Pitch = Mathf.Min(Columns == 3 ? 258f : Columns == 4 ? 222f : Columns == 5 ? 182f : 280f, 944f / Columns);
+            // Keep the live character room and dock stable. Spend extra height
+            // on larger garments up to the lane width, then on row spacing.
             float heightScale = Mathf.Clamp(availableHeight / 2161f, 0.80f, 1.0f);
             float ratio = Mathf.Lerp(0.92f, 1.0f, (heightScale - 0.80f) / 0.20f);
             HoldY = Mathf.Clamp(availableHeight * .168f, 300f, 368f);
             float topZone = Mathf.Clamp(availableHeight * .224f, 362f, 484f);
-            float colCap = Columns <= 3 ? 150f
-                : Columns == 4 ? 140f
-                : Columns == 5 ? 128f
-                : Columns == 6 ? 118f
-                : Columns == 7 ? 112f
+            float colCap = Columns <= 3 ? 177f
+                : Columns == 4 ? 160f
+                : Columns == 5 ? 146f
+                : Columns == 6 ? 132f
+                : Columns == 7 ? 120f
                 : 109f;
             float ceiling = Mathf.Min(colCap * ratio, Pitch - 14.2f);
             float airGap = Mathf.Clamp(availableHeight * .076f, 142f, 168f);
             float room = Mathf.Max(1f, availableHeight - HoldY - (92f + airGap) - topZone - PinHeight);
             Size = Mathf.Min(ceiling, room / (1f + (rows - 1) * 1.03f));
-            Step = Mathf.Min(Size * 1.045f, (room - Size) / Mathf.Max(1, rows - 1));
+            Step = Mathf.Min(Size * 1.09f, (room - Size) / Mathf.Max(1, rows - 1));
             HeldSize = Mathf.Clamp(Size * 1.44f, 152f, 184f);
             LaneWidth = Mathf.Min(Pitch - 10f, Size + 14f);
             RailY = topZone;

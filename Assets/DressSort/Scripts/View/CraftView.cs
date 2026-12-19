@@ -19,6 +19,26 @@ namespace DressSort
             return db.craftMats[mat];
         }
 
+        /// <summary>关卡和专车结算共用。奖励悬在开箱光束上，格子只留给可操作的库存。</summary>
+        public static Text BuildReward(RectTransform slot, Sprite sprite, int received)
+        {
+            bool full = received == 0;
+            float side = Mathf.Min(slot.rect.width, slot.rect.height);
+            Image icon = UiKit.Icon(slot, "MatIcon", sprite, new Vector2(.5f, .59f),
+                Vector2.zero, Vector2.one * (side * .94f));
+            icon.enabled = sprite != null;
+            if (full) icon.color = new Color32(189, 195, 219, 255);
+            Ui3DKits.AddSoftShadow(icon, Vector2.down * (side * .032f), new Color32(32, 18, 66, 102));
+
+            int size = Mathf.Clamp(Mathf.RoundToInt(side * .22f), 32, 58);
+            Text count = Ui3DKits.MakeText(slot, "Count", full ? "已满" : "×" + received,
+                new Vector2(.5f, 0), Vector2.zero, new Vector2(side, size * 1.45f), size, Color.white);
+            Ui3DKits.ApplyCandyText(count, new Color32(38, 26, 76, 255), size * .077f,
+                useGradient: true, topColor: Color.white,
+                bottomColor: full ? new Color32(185, 201, 239, 255) : new Color32(255, 235, 173, 255));
+            return count;
+        }
+
         /// <summary>一排「图标 ×数量」，居中排在 parent 里，返回整排宽度。</summary>
         public static float BuildRow(RectTransform parent, GameDatabase db, int[] mats, float iconSize, int fontSize)
         {

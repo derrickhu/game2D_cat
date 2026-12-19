@@ -15,10 +15,6 @@ MonoBehaviour:
   id: lolita_moon_pearl
   displayName: "\u6708\u5149\u73CD\u73E0\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.831373, g: 0.752941, b: 0.964706, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

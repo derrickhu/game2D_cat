@@ -6,13 +6,14 @@ using UnityEngine.UI;
 
 namespace DressSort
 {
-    public class HomePanel : Panel
+    public partial class HomePanel : Panel
     {
         HomeHud hud;
         PaperDoll doll;
         Coroutine toastRoutine;
-        static readonly ItemSlot[] GmSlots = { ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings };
-        static readonly string[] GmSlotNames = { "裙子", "发型", "翅膀" };
+        PackLimitPopup packLimit;
+        static readonly ItemSlot[] GmSlots = { ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings, ItemSlot.Shoes };
+        static readonly string[] GmSlotNames = { "裙子", "发型", "翅膀", "鞋子" };
 
         GameObject gmLayer;
         GameObject gmUnlock;
@@ -33,7 +34,7 @@ namespace DressSort
             }
 
             hud.ApplyChromeLayout();
-            hud.Wire(OnStart, () => app.Show(ScreenId.DressUp), OnEnergyPlus, OnWipe, OpenGm, OnSide);
+            hud.Wire(OnStart, () => app.Show(ScreenId.DressUp), OnEnergyPlus, TapVersion, OpenGm, OnSide);
             hud.RefreshGm();
 
             if (root.parent is RectTransform frame)
@@ -48,26 +49,43 @@ namespace DressSort
                 doll = PaperDoll.Create(root, new Vector2(0.5f, 0.5f), Vector2.zero,
                     new Vector2(640f, 780f), ScreenId.Home, true);
             }
+            doll.TapAction = hud.OnDollTapped;
         }
 
         public void RefreshGm()
         {
             if (hud != null) hud.RefreshGm();
+            if (gmLayer != null && accessAtOpen != AccessMask && !wiping) CloseGm();
+        }
+
+        int badgeDay;
+        float nextDayCheck;
+
+        void Update()
+        {
+            if (Time.unscaledTime < nextDayCheck) return;
+            nextDayCheck = Time.unscaledTime + 1f;
+            if (badgeDay != 0 && badgeDay != WardrobeService.TaskDay) OnShow();
         }
 
         public override void OnShow()
         {
-            ArtPackLoader.PrewarmUiIcons();
+            if (DouyinBridge.IsDouyin)
+            {
+                DouyinBridge.StateChanged -= RefreshDouyin;
+                DouyinBridge.StateChanged += RefreshDouyin;
+                RefreshDouyin();
+            }
+            badgeDay = WardrobeService.TaskDay;
             RefreshGm();
-            if (app != null && app.HeroStage != null)
-                app.HeroStage.SetRoomSkin(app.Wardrobe.EquippedBg);
             if (doll != null)
                 doll.Show(app.Wardrobe.EquippedDress, app.Wardrobe.EquippedWings,
-                    app.Wardrobe.EquippedHair);
+                    app.Wardrobe.EquippedHair, app.Wardrobe.EquippedShoes);
             if (hud != null)
             {
                 hud.SetEnergy(app.Wardrobe.RecoverEnergy(), WardrobeService.MaxEnergy);
-                hud.SetStars(app.Wardrobe.Stars);
+                hud.SetButtonBalance(app.Wardrobe.ButtonBalance);
+                if(app.Wardrobe.Pulls==0)hud.HighlightStudio();
             }
             if (hud != null && hud.progressLabel != null)
                 hud.progressLabel.text = $"{app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
@@ -81,10 +99,11 @@ namespace DressSort
                 hud.SetSideBadge("quest", w.AnyTaskReady);
                 hud.SetSideBadge("workshop", w.AnyCraftReady);
                 int packLeft = w.PackPlaysLeft;
-                hud.SetSideBadge("event", packLeft > 0, packLeft > 0 ? packLeft + "/" + WardrobeService.PackPlaysPerDay : null);
+                string badge = w.HasPackInProgress ? "继续" : packLeft > 0
+                    ? packLeft + "/" + WardrobeService.PackPlaysPerDay : w.CanWatchForPack ? "加赛" : null;
+                hud.SetSideBadge("event", badge != null, badge);
                 hud.SetSideBadge("circle", false);
                 hud.SetSideBadge("rank", false);
-                hud.SetDressBadge(w.ShareReady);
             }
             if (!string.IsNullOrEmpty(app.Notice))
             {
@@ -96,10 +115,46 @@ namespace DressSort
                 app.OfferEnergyAd = false;
                 OpenEnergy(null);
             }
+            // A day rollover or imported save may have changed the offer while it was visible.
+            if (packLimit != null && !packLimit.IsCurrent) packLimit.Close(false);
+            if (app.ShowPackLimitOnReturn)
+            {
+                app.ShowPackLimitOnReturn = false;
+                if (!app.Wardrobe.HasPackInProgress && app.Wardrobe.PackPlaysLeft == 0)
+                    OpenPackLimit();
+            }
+        }
+
+        void RefreshDouyin()
+        {
+            if (!hud || !app) return;
+            hud.SyncDouyinEntries();
+            hud.SetSideBadge("sidebar", app.Wardrobe.CanClaimDouyin(true));
+            hud.SetSideBadge("desktop", app.Wardrobe.CanClaimDouyin(false));
+        }
+
+        void OnDestroy() => DouyinBridge.StateChanged -= RefreshDouyin;
+
+        public override void OnHide()
+        {
+            DouyinBridge.StateChanged -= RefreshDouyin;
+            CloseGm();
+            taps.Reset();
+            if (diagnostic != null) diagnostic.Close();
+            if (hud != null) hud.ResetStudioIcon();
+            if (packLimit != null) packLimit.Close(false);
+            packLimit = null;
+        }
+
+        void OpenPackLimit()
+        {
+            if (packLimit == null)
+                packLimit = PopupView.Open<PackLimitPopup>("PackLimit", (RectTransform)transform, app, OnShow);
         }
 
         void OnStart()
         {
+            if (app.PageCovered) return;
             LevelDef next = app.NextLevel;
             if (next == null)
             {
@@ -128,69 +183,9 @@ namespace DressSort
                 popup.Follow = follow;
         }
 
-        void OnWipe()
-        {
-            if (!WxBridge.AllowGm) return;
-            app.Wardrobe.Wipe();
-            OnShow();
-        }
-
-        void OpenGm()
-        {
-            if (!WxBridge.AllowGm || gmLayer != null) return;
-            LevelDef next = app.NextLevel;
-            gmPick = next != null ? next.index : 1;
-            RectTransform layer = root.parent as RectTransform ?? root;
-            var go = new GameObject("GmJump", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(layer, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            rect.SetAsLastSibling();
-            var dim = go.GetComponent<Image>();
-            dim.sprite = UiKit.SoftRect;
-            dim.type = Image.Type.Sliced;
-            dim.color = new Color(0.2f, 0.12f, 0.14f, 0.45f);
-            dim.raycastTarget = true;
-            gmLayer = go;
-
-            Sprite gmBoardSprite = app.Database != null && app.Database.socialBoardStar != null
-                ? app.Database.socialBoardStar : UiKit.Rounded;
-            Image board = UiKit.Slice(go.transform, "Board", gmBoardSprite, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(740f, 840f),
-                app.Database != null && app.Database.socialBoardStar != null ? Color.white : new Color(1f, 0.97f, 0.93f, 1f));
-            board.raycastTarget = true;
-
-            UiKit.Label(board.transform, "Title", "指定关卡", new Vector2(0.5f, 1f),
-                new Vector2(0f, -96f), new Vector2(400f, 56f), 36, Palette.Ink);
-            gmNumber = UiKit.Label(board.transform, "Number", "", new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 36f), new Vector2(280f, 72f), 48, Palette.Ink);
-            PaintGmNumber();
-
-            int[] steps = { -100, -10, -1, 1, 10, 100 };
-            for (int i = 0; i < steps.Length; i++)
-            {
-                int step = steps[i];
-                float x = -250f + i * 100f;
-                string caption = step > 0 ? "+" + step : step.ToString();
-                UiKit.Button(board.transform, caption, new Vector2(0.5f, 0.5f),
-                    new Vector2(x, -50f), new Vector2(92f, 64f), Chip.White, 26, () => ShiftGm(step));
-            }
-
-            UiKit.Button(board.transform, "解锁装饰", new Vector2(0.5f, 0f),
-                new Vector2(0f, 236f), new Vector2(440f, 72f), Chip.Teal, 32, OpenUnlock);
-            UiKit.Button(board.transform, "开放工坊", new Vector2(0.5f, 0f),
-                new Vector2(0f, 148f), new Vector2(440f, 72f), Chip.Pink, 32, OpenWorkshop);
-            UiKit.Button(board.transform, "进入", new Vector2(0.5f, 0f),
-                new Vector2(-120f, 56f), new Vector2(200f, 72f), Chip.Teal, 32, EnterGm);
-            UiKit.Button(board.transform, "关闭", new Vector2(0.5f, 0f),
-                new Vector2(120f, 56f), new Vector2(200f, 72f), Chip.White, 32, CloseGm);
-        }
-
         void ShiftGm(int step)
         {
+            if (!GmAccess.Levels || wiping) return;
             gmPick = Mathf.Clamp(gmPick + step, 1, app.LevelCount);
             PaintGmNumber();
         }
@@ -203,6 +198,7 @@ namespace DressSort
 
         void EnterGm()
         {
+            if (!GmAccess.Levels || wiping) return;
             LevelDef level = app.LevelAt(gmPick);
             if (level == null)
             {
@@ -215,6 +211,7 @@ namespace DressSort
 
         void OpenWorkshop()
         {
+            if (!GmAccess.Grants || wiping) return;
             app.Wardrobe.UnlockWorkshop();
             CloseGm();
             app.Show(ScreenId.Workshop);
@@ -222,7 +219,8 @@ namespace DressSort
 
         void OpenUnlock()
         {
-            if (gmUnlock != null) return;
+            if (!GmAccess.Grants || wiping) return;
+            if (gmUnlock != null || gmLayer == null) return;
             RectTransform layer = root.parent as RectTransform ?? root;
             var go = new GameObject("GmUnlock", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(layer, false);
@@ -239,20 +237,15 @@ namespace DressSort
             dim.raycastTarget = true;
             gmUnlock = go;
 
-            Sprite unlockBoardSprite = app.Database != null && app.Database.socialBoardStar != null
-                ? app.Database.socialBoardStar : UiKit.Rounded;
-            Image board = UiKit.Slice(go.transform, "Board", unlockBoardSprite, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(900f, 1340f),
-                app.Database != null && app.Database.socialBoardStar != null ? Color.white : new Color(1f, 0.97f, 0.93f, 1f));
-            board.raycastTarget = true;
-
-            UiKit.Label(board.transform, "Title", "解锁装饰", new Vector2(0.5f, 1f),
-                new Vector2(0f, -96f), new Vector2(400f, 64f), 40, Palette.Ink);
+            var sheet = Ui3DKits.MakeModalShell(rect,"ItemsPanel","解锁装扮",new Vector2(900,1340),
+                "lobby_blue",out Button xButton,out _,out _,out _,out _);
+            Sfx.BindClick(xButton,CloseUnlock);
+            var board = sheet.GetComponent<Image>();
             for (int i = 0; i < GmSlotNames.Length; i++)
             {
                 int index = i;
                 UiKit.Button(board.transform, GmSlotNames[i], new Vector2(0.5f, 1f),
-                    new Vector2((i - 1) * 220f, -150f), new Vector2(200f, 64f), Chip.White, 28,
+                    new Vector2((i - 1.5f) * 195f, -150f), new Vector2(183f, 66f), Chip.White, 28,
                     () => ShowUnlockSlot(index));
             }
             UiKit.Button(board.transform, "本页全解锁", new Vector2(0.5f, 1f),
@@ -288,6 +281,7 @@ namespace DressSort
 
         void ShowUnlockSlot(int index)
         {
+            if (!GmAccess.Grants || wiping) return;
             gmSlot = Mathf.Clamp(index, 0, GmSlots.Length - 1);
             RebuildUnlockRows();
         }
@@ -297,7 +291,7 @@ namespace DressSort
             if (gmRows == null) return;
             for (int i = gmRows.childCount - 1; i >= 0; i--)
                 UiKit.Discard(gmRows.GetChild(i));
-            List<ItemDef> list = app.Database.ItemsInSlot(GmSlots[gmSlot]);
+            List<ItemDef> list = GmItems(app.Database,GmSlots[gmSlot]);
             const float rowH = 76f;
             for (int i = 0; i < list.Count; i++)
             {
@@ -322,24 +316,37 @@ namespace DressSort
 
         void UnlockOne(ItemDef item)
         {
+            if (!GmAccess.Grants || wiping || !gmUnlock) return;
             if (item == null || !app.Wardrobe.Unlock(item)) return;
             PaintUnlockCount();
             RebuildUnlockRows();
-            Toast("已解锁「" + item.displayName + "」");
+            gmStatus.text = "已解锁「" + item.displayName + "」";
         }
 
         void UnlockPage()
         {
-            int added = app.Wardrobe.GrantUnlocked(app.Database.ItemsInSlot(GmSlots[gmSlot]));
+            if (!GmAccess.Grants || wiping || !gmUnlock) return;
+            int added = app.Wardrobe.GrantUnlocked(GmItems(app.Database,GmSlots[gmSlot]));
             PaintUnlockCount();
             RebuildUnlockRows();
-            Toast(added == 0 ? "本页都已解锁" : "解锁了 " + added + " 件");
+            gmStatus.text = added == 0 ? "本页都已解锁" : "解锁了 " + added + " 件";
         }
 
         void PaintUnlockCount()
         {
-            if (hud != null && hud.progressLabel != null)
-                hud.progressLabel.text = $"{app.Wardrobe.UnlockedCount} / {app.Wardrobe.TotalCount}";
+            var w = app.Wardrobe;
+            if (hud != null)
+            {
+                if (hud.progressLabel != null) hud.progressLabel.text = $"{w.UnlockedCount} / {w.TotalCount}";
+                hud.SetSideBadge("workshop", w.AnyCraftReady);
+            }
+            if (!allOutfits) return;
+            bool complete = w.UnlockedCount == w.TotalCount;
+            allOutfits.interactable = !complete;
+            Ui3DKits.ApplySprite((Image)allOutfits.targetGraphic, complete ? "soft_bar_slate" : "soft_bar_blue",
+                ((RectTransform)allOutfits.transform).rect.size);
+            allOutfits.GetComponentInChildren<Text>().text = complete
+                ? $"已拥有全部装扮  {w.UnlockedCount}/{w.TotalCount}" : "一键拥有全部装扮";
         }
 
         void CloseUnlock()
@@ -353,13 +360,32 @@ namespace DressSort
         void CloseGm()
         {
             CloseUnlock();
+            if (gmLayer != null) gmLayer.SetActive(false);
             if (gmLayer == null) return;
             if (Application.isPlaying)
                 Destroy(gmLayer);
             else
                 DestroyImmediate(gmLayer);
             gmLayer = null;
+            allOutfits = null;
             gmNumber = null;
+        }
+
+        internal RectTransform ButtonTarget => hud?.ButtonTarget;
+
+        public void OpenQuests() => OnSide("quest", "每日任务");
+
+        public void GoDaily(TaskCatalog.Goal goal)
+        {
+            switch (goal)
+            {
+                case TaskCatalog.Goal.Clear:
+                case TaskCatalog.Goal.Tool: OnStart(); break;
+                case TaskCatalog.Goal.Pack:
+                case TaskCatalog.Goal.Dispatch: OnSide("event", "活动"); break;
+                case TaskCatalog.Goal.Dress: app.Show(ScreenId.DressUp); break;
+                case TaskCatalog.Goal.CheckIn: OnSide("checkin", "签到"); break;
+            }
         }
 
         void OnSide(string id, string title)
@@ -367,18 +393,34 @@ namespace DressSort
             RectTransform layer = root.parent as RectTransform ?? root;
             switch (id)
             {
+                case "studio": app.Show(ScreenId.Studio); break;
                 case "checkin":
                     PopupView.Open<CheckInPopup>("CheckInPopup", layer, app, OnShow);
                     break;
                 case "rank":
+                    if (DouyinBridge.IsDouyin)
+                    {
+                        if (!DouyinBridge.ShowRank()) Toast("当前客户端暂时无法打开排行榜");
+                        break;
+                    }
                     PopupView.Open<RankPopup>("RankPopup", layer, app, OnShow);
                     break;
+                case "sidebar":
+                    if (DouyinBridge.IsDouyin && DouyinBridge.SidebarSupported)
+                        PopupView.Open<SidebarPopup>("Sidebar", layer, app, OnShow);
+                    break;
+                case "desktop":
+                    if (DouyinBridge.IsDouyin)
+                        PopupView.Open<DesktopPopup>("Desktop", layer, app, OnShow);
+                    break;
                 case "circle":
+                    if (DouyinBridge.IsDouyin) break;
                     PopupView.Open<ClubPopup>("ClubPopup", layer, app, OnShow);
                     break;
                 case "event":
-                    if (app.Wardrobe.PackPlaysLeft <= 0)
-                        Toast("今天的两次用完了，明天再来");
+                    if (app.PageCovered || packLimit != null) break;
+                    if (!app.Wardrobe.HasPackInProgress && app.Wardrobe.PackPlaysLeft <= 0)
+                        OpenPackLimit();
                     else
                         app.Show(ScreenId.Pack);
                     break;

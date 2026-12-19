@@ -1,0 +1,35 @@
+{
+  "name": "DressSort",
+  "rootNamespace": "DressSort",
+  "references": [
+    "UnityEngine.UI",
+    "Gp.PublishSdk",
+    "Gp.PublishSdk.WeChat",
+    "Wx"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.qq.weixin.minigame",
+      "expression": "",
+      "define": "WECHAT_WASM_SDK"
+    },
+    {
+      "name": "com.bytedance.ttsdk",
+      "expression": "",
+      "define": "DOUYIN_MINIGAME"
+    },
+    {
+      "name": "com.bytedance.starksdk",
+      "expression": "",
+      "define": "DOUYIN_MINIGAME"
+    }
+  ],
+  "noEngineReferences": false
+}

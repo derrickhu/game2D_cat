@@ -472,7 +472,8 @@ def main() -> int:
         print(f"No raw UI3D inputs found in {args.raw_dir}. Waiting for image-generator sheets.", flush=True)
         return 1
 
-    ordered = [n for n in ASSETS.keys() if n in raw_cells]
+    # The video clapper now uses a standalone transparent toy sprite.
+    ordered = [n for n in ASSETS if n in raw_cells and n != "ico_ad_play"]
     needs_birefnet = any(not ASSETS[n].closed_light_frame for n in ordered)
     session = None
     t0 = time.time()

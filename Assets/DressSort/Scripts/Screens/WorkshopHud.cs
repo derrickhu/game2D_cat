@@ -22,29 +22,29 @@ namespace DressSort
         const float CabinetW = 1012f;
 
         const float TabTrackY = -66f;
-        const float TabW = 296f;
+        const float TabW = 222f;
         const float TabH = 72f;
-        const float TabPitch = 304f;
+        const float TabPitch = 230f;
 
         const float SummaryY = -138f;
         const float WellTopInset = 168f;
         const float WellBottomInset = 212f;
         const float WellW = 944f;
 
-        public static readonly string[] TabNames = { "裙子", "发型", "翅膀" };
+        public static readonly string[] TabNames = { "裙子", "发型·发色", "翅膀", "鞋子" };
 
-        public static readonly Color CocoaInk = new Color32(0x4E, 0x2E, 0x2B, 0xFF);
-        public static readonly Color PlumMuted = new Color32(0x7A, 0x52, 0x4A, 0xFF);
-        public static readonly Color PlumDim = new Color32(0xB4, 0x9B, 0x90, 0xFF);
+        public static readonly Color CocoaInk = Ui3DKits.HudInk;
+        public static readonly Color PlumMuted = Ui3DKits.CocoaSoft;
+        public static readonly Color PlumDim = new Color32(0x7E, 0x8D, 0xBC, 0xFF);
         public static readonly Color MintOk = new Color32(0x18, 0x86, 0x52, 0xFF);
-        public static readonly Color CoralShort = new Color32(0xD6, 0x3E, 0x55, 0xFF);
+        public static readonly Color CoralShort = new Color32(0xBA, 0x21, 0x49, 0xFF);
 
         public Button backButton;
-        public Button[] tabButtons = new Button[3];
-        public Image[] tabFaces = new Image[3];
-        public Text[] tabLabels = new Text[3];
-        public Sprite[] tabOn = new Sprite[3];
-        public Sprite[] tabOff = new Sprite[3];
+        public Button[] tabButtons = new Button[TabNames.Length];
+        public Image[] tabFaces = new Image[TabNames.Length];
+        public Text[] tabLabels = new Text[TabNames.Length];
+        public Sprite[] tabOn = new Sprite[TabNames.Length];
+        public Sprite[] tabOff = new Sprite[TabNames.Length];
         public ScrollRect scroll;
         public RectTransform content;
         public Text emptyLabel;
@@ -59,7 +59,7 @@ namespace DressSort
         Text summaryTotalLabel;
         Text summaryReadyLabel;
         Image summaryReadyBadge;
-        Image[] tabDots = new Image[3];
+        Image[] tabDots = new Image[TabNames.Length];
         Button[] stockButtons = new Button[CraftCatalog.MatCount];
         Image toastPlate;
         UnityAction<int> stockTapHandler;
@@ -101,14 +101,14 @@ namespace DressSort
 
             Image titlePlaque = Art(transform, "Title", "sunlit_level_plaque", new Vector2(0.5f, 1f),
                 new Vector2(0f, TopBarY), new Vector2(466f, 112f));
-            Ui3DKits.AddSoftShadow(titlePlaque, new Vector2(0f, -5f), new Color(0.38f, 0.22f, 0.18f, 0.24f));
+            Ui3DKits.AddSoftShadow(titlePlaque, new Vector2(0f, -5f), new Color(0.10f, 0.17f, 0.42f, 0.24f));
             Art(titlePlaque.transform, "Machine", "lobby_workshop", Center,
                 new Vector2(-146f, 4f), new Vector2(106f, 106f), preserveAspect: true);
             Ui3DKits.MakeText(titlePlaque.transform, "Title", "图纸工坊", Center,
                 new Vector2(36f, 2f), new Vector2(260f, 72f), 46, CocoaInk,
                 TextAnchor.MiddleCenter, withOutline: false);
 
-            // 2. 主体一体化香槟奶油陈列柜（上下自适应伸缩，左右保留 34px 透出两侧法式布卷木架）
+            // 2. 白瓷陈列柜，左右保留房间背景。
             var cabGo = new GameObject("AtelierCabinet", typeof(RectTransform), typeof(Image));
             cabGo.transform.SetParent(transform, false);
             cabinet = (RectTransform)cabGo.transform;
@@ -131,7 +131,7 @@ namespace DressSort
                 var btnGo = new GameObject("Tab_" + i, typeof(RectTransform), typeof(Image), typeof(Button));
                 btnGo.transform.SetParent(tabTrack.transform, false);
                 var rt = (RectTransform)btnGo.transform;
-                Ui3DKits.Place(rt, Center, new Vector2((i - 1) * TabPitch, 0f), new Vector2(TabW, TabH));
+                Ui3DKits.Place(rt, Center, new Vector2((i - 1.5f) * TabPitch, 0f), new Vector2(TabW, TabH));
                 var face = btnGo.GetComponent<Image>();
                 face.raycastTarget = true;
                 var btn = btnGo.GetComponent<Button>();
@@ -160,8 +160,8 @@ namespace DressSort
             }
             ApplyTabs();
 
-            // 2b. 轻盈收集摘要带（左：已收图纸总数 / 右：可制作徽章）
-            summaryTotalLabel = Ui3DKits.MakeText(cabinet, "SummaryTotal", "已收图纸 0 张",
+            // 左侧统计各分类待制作图纸，右侧显示材料已齐的数量。
+            summaryTotalLabel = Ui3DKits.MakeText(cabinet, "SummaryTotal", "待制作图纸 0 张",
                 new Vector2(0f, 1f), new Vector2(216f, SummaryY), new Vector2(360f, 44f),
                 28, PlumMuted, TextAnchor.MiddleLeft, withOutline: false);
 
@@ -314,10 +314,10 @@ namespace DressSort
                 summaryTotalLabel.text = text;
         }
 
-        public void SetSummaryCounts(int totalPrints, int craftableCount)
+        public void SetSummaryCounts(int pendingCount, int craftableCount)
         {
             if (summaryTotalLabel != null)
-                summaryTotalLabel.text = "已收图纸 " + totalPrints + " 张";
+                summaryTotalLabel.text = "待制作图纸 " + pendingCount + " 张";
             if (summaryReadyLabel != null)
             {
                 summaryReadyLabel.text = craftableCount > 0
@@ -362,7 +362,7 @@ namespace DressSort
                 rect.anchorMax = Center;
                 rect.pivot = Center;
                 rect.sizeDelta = new Vector2(TabW, TabH);
-                rect.anchoredPosition = new Vector2((i - 1) * TabPitch, 0f);
+                rect.anchoredPosition = new Vector2((i - 1.5f) * TabPitch, 0f);
                 rect.localScale = Vector3.one;
                 Text label = tabLabels != null && i < tabLabels.Length ? tabLabels[i] : null;
                 if (label == null) continue;
@@ -381,16 +381,9 @@ namespace DressSort
                 bool on = i == index;
                 if (tabFaces[i] != null)
                 {
-                    if (on)
-                    {
-                        Ui3DKits.ApplySprite(tabFaces[i], "soft_bar_rose", new Vector2(TabW, TabH), null, preserveAspect: false);
-                        tabFaces[i].color = Color.white;
-                    }
-                    else
-                    {
-                        tabFaces[i].sprite = null;
-                        tabFaces[i].color = new Color(1f, 1f, 1f, 0.004f);
-                    }
+                    Ui3DKits.ApplySprite(tabFaces[i], on ? "soft_bar_rose" : "atelier_tab_track",
+                        new Vector2(TabW, TabH), null, preserveAspect: false);
+                    tabFaces[i].color = Color.white;
                     tabFaces[i].rectTransform.localScale = Vector3.one;
                 }
                 if (tabLabels != null && i < tabLabels.Length && tabLabels[i] != null)

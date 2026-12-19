@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_angel_gold
   displayName: "\u91D1\u9633\u5929\u4F7F\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.956863, g: 0.811765, b: 0.454902, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0
