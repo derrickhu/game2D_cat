@@ -1,0 +1,81 @@
+一裙又一裙 1.0.53 | 2026-12-15 | 团结引擎 QA
+
+BERRY layout + palette + sound PASS
+BELL atlas PASS 34
+BELL PASS All240Items_HaveStudio3DIconSource_NoFlat2DFallback
+BELL PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+BELL PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+BELL PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+BERRY PASS original face
+BERRY PASS reaction
+BERRY PASS reaction back to original
+BERRY PASS covered
+BERRY PASS cloud atlas + shader and opacity
+BERRY PASS level 11 playable
+BERRY PASS fabric applied to 24 items and excluded 1 parcels
+BERRY PASS move
+BERRY PASS fabric hand
+BERRY PASS undo
+BERRY PASS undo colors 0
+BERRY PASS undo colors 1
+BERRY PASS undo colors 2
+BERRY PASS undo colors 3
+BERRY PASS undo colors 4
+BERRY PASS back home
+BERRY PASS interrupt cover
+BERRY PASS boutique direct
+BERRY PASS lesson
+BERRY PASS wrapped column exists
+BERRY PASS wrapped colors
+BERRY PASS reveal 1
+BERRY PASS reveal 2
+BERRY PASS reveal 3
+BERRY PASS parcel reveal
+BERRY PASS move
+BERRY PASS re-wrap after undo
+BERRY PASS resume
+BERRY PASS reward overlay
+BERRY PASS next level
+BERRY END errors=0 frames=167
+
+固定五色关卡采样，依次列出中心 x、y、像素数、原色 RGB、调色后 RGB
+红 191 980 1499 255 8 31 212 13 32
+绿 386 803 1500 0 212 105 12 195 103
+紫 780 803 1500 156 33 255 133 34 213
+黄 977 977 1500 250 180 0 219 161 15
+黑 188 1500 1493 20 20 23 24 25 32
+领 185 911 915 254 250 238 237 234 222
+
+微信小游戏导出
+[一裙又一裙][PASS] Ui3DCore.spriteatlas 已打包 172 张 3D UI 精灵（目标=MiniGame，Mode=AlwaysOnAtlas）。
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [已核对]，data.bin 解压体积 61.67 MiB / 96.00 MiB (PASS)
+Exiting batchmode successfully now!
+使用 WXGameKit 适配脚本校验实际 framework.js、WASM 及导入表。独立上传目录校验结果如下。
+════════════ 工作室通用小游戏 4 层上传前自测门禁 ════════════
+
+=== [Layer 1/4] .jslib Emscripten 链接完整性静态审计 ===
+  ✅ 未发现自定义 WebGL .jslib（跳过）
+
+=== [Layer 2/4] 小游戏包结构 & UnityPlugin 契约审计 ===
+  ✅ 平台识别: 微信 (appid=[已核对])
+  ✅ packOptions.ignore 符号表过滤正常
+  ✅ WASM 二进制存在: wasmcode/734379d89346c9ee.wasm.br (4.78 MB)
+
+=== [Layer 3/4] 真实 WASM 解压与 WebAssembly.Module 编译 ===
+  ✅ WASM 编译通过 (21.69 MB, imports=768)
+
+=== [Layer 4/4] webgl.framework.js ABI 对齐、树摇防呆与启动沙盒验证 ===
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+
+CDN 文件标识、HTTP 状态、远程字节数、本地字节数
+523713a8b543ec5c.data.bin.br 200 54417852 54417852
+523713a8b543ec5c.data.bin 200 54417852 54417852
+ArtPacks/ArtPackManifest.json 200 36921 36921
+
+微信上传回执
+✅ 上传成功！版本 1.0.53 已推送至微信公众平台「版本管理 → 开发版本」
+   微信实传包体: TOTAL=8.44 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.78 MB
+  📋 已自动同步体验版 v1.0.53 到经分版本管理中心

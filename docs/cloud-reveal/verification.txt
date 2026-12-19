@@ -1,0 +1,159 @@
+1.0.54  团结引擎定向回归
+BERRY layout + palette + sound PASS
+BELL atlas PASS 34
+BELL PASS All240Items_HaveStudio3DIconSource_NoFlat2DFallback
+BELL PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+BELL PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+BELL PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+BERRY PASS original face
+BERRY PASS reaction
+BERRY PASS reaction back to original
+BERRY PASS covered
+BERRY PASS cloud atlas + shader and opacity
+BERRY PASS opaque at handover
+BERRY PASS outward reveal 24 frames
+BERRY PASS level 11 playable
+BERRY PASS fabric applied to 24 items and excluded 1 parcels
+BERRY PASS move
+BERRY PASS fabric hand
+BERRY PASS undo
+BERRY PASS undo colors 0
+BERRY PASS undo colors 1
+BERRY PASS undo colors 2
+BERRY PASS undo colors 3
+BERRY PASS undo colors 4
+BERRY PASS back home
+BERRY PASS next transition resets
+BERRY PASS interrupt mid-reveal
+BERRY PASS interrupt cover
+BERRY PASS boutique direct
+BERRY PASS lesson cloth matches rack, gift unchanged
+BERRY PASS lesson
+BERRY PASS wrapped column exists
+BERRY PASS wrapped colors
+BERRY PASS reveal 1
+BERRY PASS reveal 2
+BERRY PASS reveal 3
+BERRY PASS parcel reveal
+BERRY PASS move
+BERRY PASS re-wrap after undo
+BERRY PASS resume
+BERRY PASS reward overlay
+BERRY PASS next level
+BERRY PASS find lesson Cover
+BERRY PASS demo Cover
+BERRY PASS find lesson Target
+BERRY PASS demo Target
+BERRY PASS target match
+BERRY PASS find lesson Alarm
+BERRY PASS demo Alarm
+BERRY PASS alarm cloth
+BERRY PASS find lesson Lock
+BERRY PASS demo Lock
+BERRY END errors=0 frames=354
+
+1170 × 2532 固定五色。各项依次是取样区域中心 x、y，变化像素数，前后 RGB 中位数。白领排除原色至少一个通道不足 195 的像素。
+红 191 980 1500 212 13 32 210 56 77
+绿 386 803 1500 12 195 103 72 171 133
+紫 780 803 1500 133 34 213 151 104 210
+黄 977 977 1500 219 161 15 228 159 58
+黑 188 1500 1499 24 25 32 33 35 47
+领 185 911 908 237 234 222 230 228 221
+
+旧版分区，按总进度 56 至 98 取样，各列从中心到外围。退场从总进度 50 起算。
+720 home identical true
+720 dress identical true
+720 cover identical true
+56 [ 94.9, 89.6, 79.8, 45.7 ]
+62 [ 88, 88.4, 79.8, 45.7 ]
+68 [ 76.3, 86.8, 79.8, 44.2 ]
+74 [ 70.5, 86.5, 77.9, 25 ]
+80 [ 69.4, 84.7, 44.7, 2.3 ]
+86 [ 67.7, 48.3, 4.4, 0 ]
+92 [ 30, 4.6, 0, 0 ]
+98 [ 0.3, 0, 0, 0 ]
+clear order [ 7, 7, 6, 5 ]
+exact at 96% false
+1170 home identical true
+1170 dress identical true
+1170 cover identical true
+56 [ 95, 90.1, 80.1, 46.5 ]
+62 [ 88.3, 89.1, 80.1, 46.5 ]
+68 [ 76.7, 87.8, 80.1, 45.2 ]
+74 [ 70.1, 87.4, 78.1, 25.8 ]
+80 [ 68.3, 85.7, 44.6, 2.3 ]
+86 [ 66.7, 48.9, 4.4, 0 ]
+92 [ 29.7, 4.6, 0, 0 ]
+98 [ 0.3, 0, 0, 0 ]
+clear order [ 7, 7, 6, 5 ]
+exact at 96% false
+
+新版分区与六组棋盘的变化像素饱和度对照。
+720 home identical true
+720 dress identical true
+720 cover identical true
+56 [ 78.8, 83.5, 78.6, 45.7 ]
+62 [ 49.6, 79.2, 78.6, 45.7 ]
+68 [ 5.7, 50.6, 77.2, 45.7 ]
+74 [ 0, 10.4, 57.3, 45.5 ]
+80 [ 0, 0, 17.1, 35.6 ]
+86 [ 0, 0, 0.7, 11.9 ]
+92 [ 0, 0, 0, 0.7 ]
+98 [ 0, 0, 0, 0 ]
+clear order [ 3, 4, 5, 6 ]
+720 palette n 118197 mean HSV S 58.4 42.9 S>85% 38.3 0.2 fixed margins true
+720 first n 73285 mean HSV S 63.9 50.1 S>85% 44.5 0.0 fixed margins true
+720 board n 115486 mean HSV S 58.4 42.8 S>85% 25.6 0.2 fixed margins true
+720 dense n 141244 mean HSV S 55.2 42.1 S>85% 31.7 0.3 fixed margins true
+720 blueberry n 111303 mean HSV S 63.2 44.4 S>85% 38.0 0.2 fixed margins true
+720 coral_sun n 116466 mean HSV S 58.9 44.2 S>85% 39.3 0.2 fixed margins true
+1170 home identical true
+1170 dress identical true
+1170 cover identical true
+56 [ 78.8, 84.7, 79, 46.5 ]
+62 [ 45.4, 80.4, 79, 46.5 ]
+68 [ 4.2, 50.6, 78.2, 46.5 ]
+74 [ 0, 9.6, 58.3, 46.4 ]
+80 [ 0, 0.1, 16.4, 37.3 ]
+86 [ 0, 0, 0.6, 12.1 ]
+92 [ 0, 0, 0, 0.7 ]
+98 [ 0, 0, 0, 0 ]
+clear order [ 3, 4, 5, 6 ]
+1170 palette n 343627 mean HSV S 58.3 42.9 S>85% 38.2 0.2 fixed margins true
+1170 first n 212038 mean HSV S 63.8 50.0 S>85% 44.2 0.0 fixed margins true
+1170 board n 335670 mean HSV S 58.4 42.8 S>85% 25.8 0.2 fixed margins true
+1170 dense n 375824 mean HSV S 55.3 42.1 S>85% 31.8 0.3 fixed margins true
+1170 blueberry n 323915 mean HSV S 63.3 44.4 S>85% 38.0 0.3 fixed margins true
+1170 coral_sun n 338515 mean HSV S 58.8 44.1 S>85% 39.3 0.3 fixed margins true
+
+微信导出与 WXGameKit 适配核验
+[一裙又一裙][PASS] Ui3DCore.spriteatlas 已打包 172 张 3D UI 精灵（目标=MiniGame，Mode=AlwaysOnAtlas）。
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [已核对]，data.bin 解压体积 61.67 MiB / 96.00 MiB (PASS)
+Exiting batchmode successfully now!
+════════════ 工作室通用小游戏 4 层上传前自测门禁 ════════════
+
+=== [Layer 1/4] .jslib Emscripten 链接完整性静态审计 ===
+  ✅ 未发现自定义 WebGL .jslib（跳过）
+
+=== [Layer 2/4] 小游戏包结构 & UnityPlugin 契约审计 ===
+  ✅ 平台识别: 微信 (appid=[已核对])
+  ✅ packOptions.ignore 符号表过滤正常
+  ✅ WASM 二进制存在: wasmcode/49d3289a443a40c0.wasm.br (4.78 MB)
+
+=== [Layer 3/4] 真实 WASM 解压与 WebAssembly.Module 编译 ===
+  ✅ WASM 编译通过 (21.69 MB, imports=768)
+
+=== [Layer 4/4] webgl.framework.js ABI 对齐、树摇防呆与启动沙盒验证 ===
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+CDN，文件标识、HTTP 状态、远程与本地字节数
+5240c3aa3ae84283.data.bin.br 200 54419782 54419782
+5240c3aa3ae84283.data.bin 200 54419782 54419782
+ArtPacks/ArtPackManifest.json 200 36921 36921
+
+微信上传回执
+✅ 上传成功！版本 1.0.54 已推送至微信公众平台「版本管理 → 开发版本」
+   微信实传包体: TOTAL=8.44 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.78 MB
+  📋 已自动同步体验版 v1.0.54 到经分版本管理中心

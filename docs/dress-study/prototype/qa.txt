@@ -1,0 +1,89 @@
+Tuanjie 2022.3.62t8 | Editor Play Mode | rendered at a fixed 30 Hz for capture, no device benchmark
+
+base720
+WEAVE PASS start 2
+WEAVE PASS level 2 playable
+WEAVE PASS start 5
+WEAVE PASS level 5 playable
+WEAVE PASS start 7
+WEAVE PASS level 7 playable
+WEAVE PASS start 9
+WEAVE PASS level 9 playable
+WEAVE END errors=0 frames=0
+
+base1170
+WEAVE PASS start 2
+WEAVE PASS level 2 playable
+WEAVE PASS start 5
+WEAVE PASS level 5 playable
+WEAVE PASS start 7
+WEAVE PASS level 7 playable
+WEAVE PASS start 9
+WEAVE PASS level 9 playable
+WEAVE END errors=0 frames=0
+
+motion720b
+WEAVE PASS start 2
+WEAVE PASS level 2 playable
+SEEN 16 dresses and 1 gifts
+WEAVE PASS start 5
+CLIP 5 0
+WEAVE PASS level 5 playable
+SEEN 25 dresses and 1 gifts
+DRAG 5 (360.00, 243.43) to (481.33, 679.97) at frame 114
+WEAVE PASS move count and textures
+REVEALED 0
+WEAVE PASS level 5 solved
+WEAVE PASS start 7
+WEAVE PASS level 7 playable
+SEEN 24 dresses and 7 gifts
+WEAVE PASS start 9
+CLIP 9 344
+WEAVE PASS level 9 playable
+SEEN 31 dresses and 6 gifts
+DRAG 9 (360.00, 247.07) to (517.33, 703.68) at frame 447
+WEAVE PASS move count and textures
+REVEALED 1
+WEAVE PASS level 9 solved
+WEAVE END errors=0 frames=623
+
+motion1170
+WEAVE PASS start 2
+WEAVE PASS level 2 playable
+SEEN 16 dresses and 1 gifts
+WEAVE PASS start 5
+WEAVE PASS level 5 playable
+SEEN 25 dresses and 1 gifts
+DRAG 5 (585.00, 497.14) to (782.17, 1371.45) at frame 0
+WEAVE PASS move count and textures
+REVEALED 0
+WEAVE PASS level 5 solved
+WEAVE PASS start 7
+WEAVE PASS level 7 playable
+SEEN 24 dresses and 7 gifts
+WEAVE PASS start 9
+WEAVE PASS level 9 playable
+SEEN 31 dresses and 6 gifts
+DRAG 9 (585.00, 507.18) to (840.67, 1412.09) at frame 0
+WEAVE PASS move count and textures
+REVEALED 1
+WEAVE PASS level 9 solved
+WEAVE END errors=0 frames=0
+
+closeup
+WEAVE PASS deforming mesh 1680 idle 12
+WEAVE PASS settled 0
+WEAVE PASS deforming mesh 1680 idle 12
+WEAVE PASS settled 1
+WEAVE PASS deforming mesh 1680 idle 12
+WEAVE PASS settled 2
+WEAVE END errors=0 frames=435
+
+SHA256
+1debce0d4740bd88c2d6cbb760bae4e65b435b90b68401bb692a16707a5bdbe2  Assets/DressSort/Scripts/View/BoardView.cs
+1fab78294bf594460db78a51cabaf7129cb3bb341fd4373c0ff99708f3d03a76  Assets/DressSort/Scripts/Data/LevelCatalog.cs
+bbc68ebf12cc2432ea492eb4eb6b13c713290d066e17e681603280c575013679  Assets/DressSort/Scripts/Data/BoardFabric.cs
+9319767aab278f24a89f53cbe73508f3f208ee74dcf6f425fe34216394beb002  docs/balance/levels.csv
+298485f08a4c6624391d4722e1271d16c2d547771351b9d86782117aa6aba2b5  docs/dress-study/atelier.png
+a1642ac2f33cd4d6f48688844085016fb1f6dd4c771c7f60ae79a6ce4d9fe6f7  docs/dress-study/try-on.mp4
+a5af356cfe30eb6d0bc5eea99cbbc37860a84949cdc5e63fdc1c3323a3cdf561  docs/dress-study/drape.mp4

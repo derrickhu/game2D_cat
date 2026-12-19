@@ -1,0 +1,16 @@
+{
+  "counts": {
+    "retired": 886,
+    "packed": 921,
+    "manifest": 207,
+    "requested": 6,
+    "required": 181
+  },
+  "unchecked": [],
+  "issues": {
+    "packed": [],
+    "manifest": [],
+    "requested": [],
+    "missing": []
+  }
+}

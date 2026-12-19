@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>纽扣扭蛋 · 离线交互样机</title>
+<link rel="preload" as="image" href="boutique.png">
+<link rel="preload" as="image" href="styles.png">
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="screen">
+  <main id="app"></main>
+  <div id="layer"></div>
+  <div id="notice" aria-live="polite"></div>
+</div>
+<aside>
+  <h1>纽扣扭蛋</h1><p>离线交互样机</p>
+  <nav><button data-do="home">首页入口</button><button data-do="stage">扭蛋机</button><button data-do="bag">碎片背包</button><button data-do="shop">兑换小铺</button><button data-do="work">图纸工坊</button></nav>
+  <p>点击首页左下的扭蛋机，试试十连。<br>仅模拟余额和广告，刷新即重置。</p>
+  <nav><button data-do="next">模拟次日</button><button data-do="reset">重置演示</button></nav>
+</aside>
+<audio preload="auto" id="clickFX" src="ui/wardrobe_clip.wav"></audio>
+<audio preload="auto" id="landFX" src="ui/atelier_pin.wav"></audio>
+<audio preload="auto" id="openFX" src="ui/gift_pop.wav"></audio>
+<audio preload="auto" id="endFX" src="ui/atelier_reveal.wav"></audio>
+<script src="game.js"></script><script src="ui.js"></script>
+</body></html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 纽扣扭蛋体验记录</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6ff;color:#272455;font:16px/1.6 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}
+main{width:min(1100px,94vw);margin:38px auto 64px}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-1px;line-height:1.12;margin:14px 0}
+h2{font-size:24px;margin:1.4em 0 .4em}
+p{margin:9px 0 16px;color:#56547b}
+b{color:#a62665}
+button{border:0;font:inherit;font-weight:600;background:#e4e6f9;color:#383771;border-radius:17px;padding:9px 17px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#433b98}
+nav{display:flex;gap:7px;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:#f6f6fff5;padding:12px 0}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+figure{min-width:0;margin:0}
+img,video{display:block;width:100%;border-radius:22px;box-shadow:0 9px 21px #2221611a}
+video{background:#201d4a}
+figcaption{margin-top:10px;text-align:center;font-weight:600;font-size:17px}
+a{color:#33378b}
+[data-before]{grid-template-columns:1fr 1fr;max-width:735px}
+@media(max-width:680px){section{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:5px 4px 19px;gap:12px}figure{flex:0 0 min(77vw,38vh);scroll-snap-align:start}button{font-size:14px}main{margin-top:20px}}
+</style>
+<main>
+<b>一裙又一裙　/　微信 1.0.104</b>
+<h1>纽扣扭蛋</h1>
+<p>在首页点猫耳扭蛋机或纽扣余额即可进入。以下画面来自团结引擎隔离存档，余额与集齐进度为测试数据。点击截图可放大。十连视频为无声画面回放。</p>
+<p><a href="looks.html">查看 27 双鞋与 13 款翅膀的试穿对比 ›</a></p>
+<nav><button aria-pressed="true" data-size="720">720 × 1280</button><button aria-pressed="false" data-size="1170">1170 × 2532</button><button id="compare">查看改造前后</button></nav>
+<div id="capture"></div>
+<footer><h2>验证范围</h2>
+<p>两种尺寸分别检查 29 次按钮命中，覆盖单抽、十连、跳过、未读结果恢复、重复换券、刷新、兑换、制作和试穿。广告采用测试回调，移动端性能和真实广告需在微信中复核。</p>
+<a href="results.json">查看收集节奏模拟数据</a></footer>
+</main>
+<script>
+const sizes=[...document.querySelectorAll('[data-size]')],box=document.querySelector('#capture'),compare=document.querySelector('#compare')
+let width=720,mode=false
+const groups=[
+ ['抽取与揭晓','machine 扭蛋机与主题','movie 十连演出 · 720 宽','ten 实际支出与返券'],
+ ['切换主题与单抽','bay 人鱼海湾','night 月夜花园','single 单抽反馈'],
+ ['还差几片','bag 碎片背包','inspect 单款进度与上架时间','rules 获取规则'],
+ ['每天的兑换','shop 今日货架','exchange 视频加开与兑换反馈','poor 余额不足'],
+ ['主题集齐','gift 最后一抽与异色奖励','pair 新图纸入工坊','full 本主题已停抽'],
+ ['穿到角色身上','work 工坊制作','wear 鞋子试穿','bunny 薄荷雪兔与甜心天使'],
+ ['老图纸也有纸底','otherwork 主线图纸与关卡预告','newhome 迎新鞋保存回首页','bag0 未抽取时的背包']
+]
+const old=[['首页','before-home 改造前','home 新增独立入口'],['工坊','before-work 改造前','otherwork 图纸与预告统一'],['装扮','before-wear 改造前','wear 新增鞋子分类']]
+function draw(){
+ for(const b of sizes)b.setAttribute('aria-pressed',Number(b.dataset.size)===width)
+ compare.textContent=mode?'返回扭蛋流程':'查看改造前后'
+ box.innerHTML=(mode?old:groups).map(([title,...files])=>'<h2>'+title+'</h2><section '+(mode?'data-before':'')+'>'+files.map(t=>{
+ const [name,label]=t.split(' '),file=width+'-'+name+'.jpg'
+ return '<figure>'+(name==='movie'?'<video muted controls loop playsinline poster="feature.jpg" preload="metadata" src="ten.mp4"></video>':'<a href="'+file+'"><img loading="lazy" width="720" style="aspect-ratio:'+width+'/'+(width===720?1280:2532)+'" alt="'+label+'" src="'+file+'"></a>')+'<figcaption>'+t.slice(name.length)+'</figcaption></figure>'
+ }).join('')+'</section>').join('')
+}
+sizes.forEach(b=>b.onclick=()=>{width=Number(b.dataset.size);draw()})
+compare.onclick=()=>{mode=!mode;draw();scrollTo(0,0)}
+draw()
+</script>
+</html>

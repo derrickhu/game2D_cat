@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>柠檬衬衫裙 · 一裙又一裙 1.0.96</title>
+<style>
+*{box-sizing:border-box}body{background:#fffbef;color:#353420;font:16px/1.75 "PingFang SC","Microsoft YaHei",sans-serif;margin:0}
+main{width:min(1060px,92%);margin:36px auto 80px}header{padding:14px 0}small{font-weight:700;color:#86600b;letter-spacing:.08em}
+h1,h2{color:#224e3b;line-height:1.2;margin:.5em 0}h1{font-size:clamp(34px,6vw,60px)}h2{font-size:24px;margin-top:1.8em}p{max-width:48em}a{color:#206448;text-underline-offset:4px}figure{margin:0}figcaption{font-size:14px;color:#625634;text-align:center;padding:.6em 0}
+img,video{display:block;width:100%;height:auto;border-radius:16px}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sheet{border-block:1px dashed #cba742;padding:1em 0}
+ul{padding-left:1.25em}li{margin:.6em 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:16px}
+table{border-collapse:collapse;width:100%;background:#fffef9;border-block:2px solid #e6c462}th,td{text-align:left;vertical-align:top;padding:14px 12px;border-bottom:1px solid #ebdfbf}th{color:#225740;white-space:nowrap}
+@media(max-width:620px){.flow{grid-template-columns:1fr 1fr}.film{grid-column:span 2;grid-row:1;width:min(75%,300px);margin:auto}td,th{padding:10px 5px;font-size:14px}main{margin-top:15px}}
+</style>
+<main>
+<header>
+<small>一裙又一裙　/　微信开发版 1.0.96　/　2026.12.18</small>
+<h1>柠檬衬衫裙</h1>
+<p>首关做出的第一条裙子。正面保留小图里的泡泡袖、奶油白翻领、四颗珍珠扣和三颗柠檬。把花枝铺到侧面和背面，转身时能看到后腰花心蝴蝶结和两条会摆动的缎带。</p>
+</header>
+<figure><a href="look.png"><img src="look.png" alt="原版、新版正面与新版背面"></a><figcaption>原版实穿　 /　 新版正面　 /　 新版背面</figcaption></figure>
+<h2>从工坊到首页</h2>
+<p>左图为沿用的工坊奖励小图。视频从微信导出的美术分包加载新裙，在团结引擎播放模式下录制，包含试穿、保存和回首页转身。点击静帧可看原图。</p>
+<div class="flow">
+<figure><a href="workshop.png"><img src="workshop.png" alt="工坊制作成功时展示的裙子"></a><figcaption>原工坊小图</figcaption></figure>
+<figure class="film"><video controls playsinline preload="none" poster="fit20.png" src="turn.mp4"></video><figcaption><a href="turn.mp4">试穿和转身 · 7.57 秒，无声</a></figcaption></figure>
+<figure><a href="home.png"><img src="home.png" alt="保存后穿着新裙的首页"></a><figcaption><a href="save.png">保存搭配</a> 后回到首页</figcaption></figure>
+<h2>上身后调整了哪些细节</h2>
+<figure><a href="detail.png"><img src="detail.png" loading="lazy" alt="领袖、腰结与波浪裙边近景"></a><figcaption>原版　 /　 新版正面　 /　 新版斜侧面</figcaption></figure>
+<ul class="sheet">
+<li>原版直袖和两颗金扣与小图差距最大。衣肩重新收褶，袖口加包边，翻领加金色针脚，腰带下的两颗珍珠扣随裙面倾斜，避免被裙褶遮住。</li>
+<li>原来的果子看起来像三颗圆球。新版收尖柠檬两端，调整朝向，补上带叶脉的绿叶和白花。裙摆下沿做出波浪、双线滚边和镂空衬边。</li>
+<li>侧面检查时发现后腰飘带根部悬空，侧腰花结易被抬臂带歪。调整缎带贴合位置，把缝合点固定到腰胯，保留末端摆动。复看试穿抬手、侧身和旋转。</li>
+</ul>
+<h2>装扮页与首页对照</h2>
+<div class="grid">
+<figure><a href="dress720.png"><img loading="lazy" src="dress720.png" alt="常规屏装扮页四张对照"></a><figcaption>720 × 1280　装扮</figcaption></figure>
+<figure><a href="home720.png"><img loading="lazy" src="home720.png" alt="常规屏首页和背面"></a><figcaption>720 × 1280　首页和转身</figcaption></figure>
+<figure><a href="dress1170.png"><img loading="lazy" src="dress1170.png" alt="长屏装扮页四张对照"></a><figcaption>1170 × 2532　装扮</figcaption></figure>
+<figure><a href="home1170.png"><img loading="lazy" src="home1170.png" alt="长屏首页和背面"></a><figcaption>1170 × 2532　首页和转身</figcaption></figure>
+</div>
+<h2>验证记录</h2>
+<table>
+<tr><th>流程</th><td>隔离存档下检查首通制作、选中试穿、保存、首页转身。两种画布的改前、改后和额外的微信分包试穿均无运行时异常。微信分包测试只加载了所穿裙子的分包。截图包含编辑器调试入口。</td></tr>
+<tr><th>兼容</th><td>原物品编号、图纸、染料用量与存档字段均保留。通过 120 款裙装检查、新手引导 4 项、综合回归 45 项和音频检查 65 项。</td></tr>
+<tr><th>模型</th><td>实穿网格从 8,752 增至 24,626 个三角面。仍为单个蒙皮渲染器、一个材质，沿用现有面料着色器。其余 119 款裙装未重制。</td></tr>
+<tr><th>下载</th><td>与 1.0.95 对照，29 个美术分包中仅 atelier_05 变化，从 1,570,637 增至 1,836,217 字节，增加 259.36 KiB。包内 8 个资源路径不变。全部分包合计 54,262,080 字节。新清单不再引用旧文件。腾讯云清单与本地匹配，取回新包后逐字节比对通过。</td></tr>
+<tr><th>微信启动</th><td>首包数据压缩后 42,464,754 字节（40.50 MiB），减少 1,931 字节，解压后仍为 52,084,692 字节。没有新增首包美术。4 层导出测试共 7 项通过，771 项 WASM 导入匹配。从腾讯云分 22 段下载，模拟一次中断后恢复，解压结果与本地完全一致。</td></tr>
+<tr><th>上传回执</th><td>12 月 18 日 22:56 微信公众平台收到开发版本 1.0.96，代码包实传 7.28 MB，主包 2.49 MB，WASM 分包 4.79 MB。腾讯云复检待传 0 项。未切换体验版指向，未提审或上线。</td></tr>
+</table>
+<h2>真机待复核</h2>
+<p>当前实拍来自团结引擎。仍需在微信真机复核弱网首次换装、带旧缓存更新后重新穿戴，以及低端手机转身时的帧率、细线闪烁和长发遮挡。</p>
+</main>
+</html>

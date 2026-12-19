@@ -1,0 +1,332 @@
+LOOM PASS FixedLevels_NoFreeToolsNeeded_AndNoStockBasedReroll
+LOOM PASS Crafting_AllRecipesFit_AndDyesMatchGreenAndLegacyVariants
+LOOM PASS AllGrantSources_RespectCapacity_OldStockAndFirstClear
+LOOM PASS Video_NoFallbackOrDuplicateSettlement
+LOOM PASS GameDatabase_HasFullPhase1CatalogCounts_AndZeroArtCdnIconLeaks
+LOOM PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+LOOM PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+LOOM PASS TaskCatalog_Has30Tiers_PreservesLegacyIndices_AndValidReferences
+LOOM PASS WardrobeService_MigratesLegacyV2Save_WithoutBreakingProgressOrTasks
+LOOM PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+LOOM PASS event cloud reload x2
+LOOM PASS WeeklyOrders_NoAdSolutionAtEveryCheckpoint
+LOOM PASS DailyRescue_OnlyOnBlock_ReplaysAndExpiresAtRetry
+LOOM PASS BothFixedTrips_WinWithoutAds_AndResumeExactly
+LOOM PASS Delivery_TripClaimsAreOrderedCappedAndPersistent
+LOOM PASS PackUiSprites_AllBerryKeysExistInUi3DCore
+LOOM PASS PackingDesk_TopItemStaysAbovePile_AndBinsDoNotOverlap
+
+720 · 153
+TRIP PASS home -> event
+TRIP PASS daily route
+TRIP PASS bin 0
+TRIP PASS revealed top 0
+TRIP PASS bin 1
+TRIP PASS revealed top 1
+TRIP PASS bin 2
+TRIP PASS revealed top 2
+TRIP PASS bin 3
+TRIP PASS bin 4
+TRIP PASS bin 5
+TRIP PASS bin 6
+TRIP PASS rule text visible 0
+TRIP PASS rule text visible 2
+TRIP PASS rule text visible 4
+TRIP PASS rule text visible 6
+TRIP PASS rule text visible 8
+TRIP PASS rule text visible 10
+TRIP PASS rule text visible 12
+TRIP PASS ad bin requested
+TRIP PASS ad cancelled without reward
+TRIP PASS ad retry
+TRIP PASS ad opened once
+TRIP PASS restart same play
+TRIP PASS select free, empty bin is marked
+TRIP PASS move costs 1
+TRIP PASS refill costs 1
+TRIP PASS exit checkpoint
+TRIP PASS resume
+TRIP PASS no steps
+TRIP PASS no premature grant
+TRIP PASS cancel returns to choice
+TRIP PASS eight steps once
+TRIP PASS blocked board
+TRIP PASS delay rescue ad
+TRIP PASS error returns to decision
+TRIP PASS delayed ad rescue
+TRIP PASS second blockage
+TRIP PASS delayed clothing return once
+TRIP PASS low steps + blocked one video
+TRIP PASS free retry
+TRIP PASS UI replay r
+TRIP PASS UI replay j
+TRIP PASS UI replay b
+TRIP PASS UI replay c
+TRIP PASS UI replay h
+TRIP PASS UI replay j
+TRIP PASS UI replay w
+TRIP PASS UI replay k
+TRIP PASS UI replay j
+TRIP PASS UI replay R
+TRIP PASS UI replay v
+TRIP PASS UI replay k
+TRIP PASS UI replay B
+TRIP PASS UI replay R
+TRIP PASS ready 0/0
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS mark on full bin
+TRIP PASS right material 0
+TRIP PASS reward pending
+TRIP PASS credit once 0/0
+TRIP PASS new car resets
+TRIP PASS car checkpoint
+TRIP PASS retry only current car
+TRIP PASS replay no reward
+TRIP PASS ready 0/1
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS mark on full bin
+TRIP PASS right material 1
+TRIP PASS credit once 0/1
+TRIP PASS new car resets
+TRIP PASS ready 0/2
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS mark on full bin
+TRIP PASS mark on full bin
+TRIP PASS right material 3
+TRIP PASS no video full
+TRIP PASS credit once 0/2
+TRIP PASS new car resets
+TRIP PASS ready 0/3
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS seat 7
+TRIP PASS seat 8
+TRIP PASS mark on full bin
+TRIP PASS right material 4
+TRIP PASS no video one slot
+TRIP PASS credit once 0/3
+TRIP PASS end receipt
+TRIP PASS double and full receipts
+TRIP PASS second trip
+TRIP PASS last trip resume from home
+TRIP PASS ready 1/0
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS mark on full bin
+TRIP PASS right material 2
+TRIP PASS credit once 1/0
+TRIP PASS new car resets
+TRIP PASS ready 1/1
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS mark on full bin
+TRIP PASS right material 5
+TRIP PASS credit once 1/1
+TRIP PASS new car resets
+TRIP PASS ready 1/2
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS mark on full bin
+TRIP PASS right material 6
+TRIP PASS credit once 1/2
+TRIP PASS new car resets
+TRIP PASS ready 1/3
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS seat 7
+TRIP PASS mark on full bin
+TRIP PASS mark on full bin
+TRIP PASS right material 7
+TRIP PASS credit once 1/3
+TRIP PASS end receipt
+TRIP PASS no third trip
+TRIP END errors=0 frames=0
+
+1170 · 153
+TRIP PASS home -> event
+TRIP PASS daily route
+TRIP PASS bin 0
+TRIP PASS revealed top 0
+TRIP PASS bin 1
+TRIP PASS revealed top 1
+TRIP PASS bin 2
+TRIP PASS revealed top 2
+TRIP PASS bin 3
+TRIP PASS bin 4
+TRIP PASS bin 5
+TRIP PASS bin 6
+TRIP PASS rule text visible 0
+TRIP PASS rule text visible 2
+TRIP PASS rule text visible 4
+TRIP PASS rule text visible 6
+TRIP PASS rule text visible 8
+TRIP PASS rule text visible 10
+TRIP PASS rule text visible 12
+TRIP PASS ad bin requested
+TRIP PASS ad cancelled without reward
+TRIP PASS ad retry
+TRIP PASS ad opened once
+TRIP PASS restart same play
+TRIP PASS select free, empty bin is marked
+TRIP PASS move costs 1
+TRIP PASS refill costs 1
+TRIP PASS exit checkpoint
+TRIP PASS resume
+TRIP PASS no steps
+TRIP PASS no premature grant
+TRIP PASS cancel returns to choice
+TRIP PASS eight steps once
+TRIP PASS blocked board
+TRIP PASS delay rescue ad
+TRIP PASS error returns to decision
+TRIP PASS delayed ad rescue
+TRIP PASS second blockage
+TRIP PASS delayed clothing return once
+TRIP PASS low steps + blocked one video
+TRIP PASS free retry
+TRIP PASS UI replay r
+TRIP PASS UI replay j
+TRIP PASS UI replay b
+TRIP PASS UI replay c
+TRIP PASS UI replay h
+TRIP PASS UI replay j
+TRIP PASS UI replay w
+TRIP PASS UI replay k
+TRIP PASS UI replay j
+TRIP PASS UI replay R
+TRIP PASS UI replay v
+TRIP PASS UI replay k
+TRIP PASS UI replay B
+TRIP PASS UI replay R
+TRIP PASS ready 0/0
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS mark on full bin
+TRIP PASS right material 0
+TRIP PASS reward pending
+TRIP PASS credit once 0/0
+TRIP PASS new car resets
+TRIP PASS car checkpoint
+TRIP PASS retry only current car
+TRIP PASS replay no reward
+TRIP PASS ready 0/1
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS mark on full bin
+TRIP PASS right material 1
+TRIP PASS credit once 0/1
+TRIP PASS new car resets
+TRIP PASS ready 0/2
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS mark on full bin
+TRIP PASS mark on full bin
+TRIP PASS right material 3
+TRIP PASS no video full
+TRIP PASS credit once 0/2
+TRIP PASS new car resets
+TRIP PASS ready 0/3
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS seat 7
+TRIP PASS seat 8
+TRIP PASS mark on full bin
+TRIP PASS right material 4
+TRIP PASS no video one slot
+TRIP PASS credit once 0/3
+TRIP PASS end receipt
+TRIP PASS double and full receipts
+TRIP PASS second trip
+TRIP PASS last trip resume from home
+TRIP PASS ready 1/0
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS mark on full bin
+TRIP PASS right material 2
+TRIP PASS credit once 1/0
+TRIP PASS new car resets
+TRIP PASS ready 1/1
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS mark on full bin
+TRIP PASS right material 5
+TRIP PASS credit once 1/1
+TRIP PASS new car resets
+TRIP PASS ready 1/2
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS mark on full bin
+TRIP PASS right material 6
+TRIP PASS credit once 1/2
+TRIP PASS new car resets
+TRIP PASS ready 1/3
+TRIP PASS seat 0
+TRIP PASS seat 1
+TRIP PASS seat 2
+TRIP PASS seat 3
+TRIP PASS seat 4
+TRIP PASS seat 5
+TRIP PASS seat 6
+TRIP PASS seat 7
+TRIP PASS mark on full bin
+TRIP PASS mark on full bin
+TRIP PASS right material 7
+TRIP PASS credit once 1/3
+TRIP PASS end receipt
+TRIP PASS no third trip
+TRIP END errors=0 frames=0
+levels identical to pre-week export
+recipes identical to pre-week export
+tasks identical to pre-week export

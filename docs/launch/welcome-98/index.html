@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>衣橱焕新 · 一裙又一裙 1.0.98</title>
+<style>
+*{box-sizing:border-box}body{background:#fff9f7;color:#353420;font:16px/1.75 "PingFang SC","Microsoft YaHei",sans-serif;margin:0}
+main{width:min(1060px,92%);margin:36px auto 80px}header{padding:14px 0}small{font-weight:700;color:#86600b;letter-spacing:.08em}
+h1,h2{color:#92234c;line-height:1.2;margin:.5em 0}h1{font-size:clamp(34px,6vw,60px)}h2{font-size:24px;margin-top:1.8em}p{max-width:48em}a{color:#206448;text-underline-offset:4px}figure{margin:0}figcaption{font-size:14px;color:#625634;text-align:center;padding:.6em 0}
+img,video{display:block;width:100%;height:auto;border-radius:16px}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sheet{border-block:1px dashed #cba742;padding:1em 0}
+ul{padding-left:1.25em}li{margin:.6em 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:16px}
+table{border-collapse:collapse;width:100%;background:#fffef9;border-block:2px solid #e6c462}th,td{text-align:left;vertical-align:top;padding:14px 12px;border-bottom:1px solid #ebdfbf}th{color:#225740;white-space:nowrap}
+@media(max-width:620px){.flow{grid-template-columns:1fr 1fr}.film{grid-column:span 2;grid-row:1;width:min(75%,300px);margin:auto}td,th{padding:10px 5px;font-size:14px}main{margin-top:15px}}
+</style>
+<main>
+<small>一裙又一裙　/　微信 1.0.98　/　2026.12.18</small>
+<h1>老玩家首次进入 3D 衣橱</h1>
+<p>只让识别到旧版存档的玩家选择。确认后关卡、穿搭、图纸、物品、签到、任务和活动进度重置，四种染料各得 5 份。首关仍按正常规则扣 1 体力。保留旧档退出，下次继续提示。</p>
+<div class="flow"><figure><a href="prompt.png"><img src="prompt.png" alt="旧档登录时先确认"></a><figcaption>旧档登录时先确认</figcaption></figure><figure><a href="restart.png"><img src="restart.png" alt="从第 1 关重新开始"></a><figcaption>从第 1 关重新开始</figcaption></figure><figure><a href="home.png"><img src="home.png" alt="制裙、穿戴、保存后回首页"></a><figcaption>制裙、穿戴、保存后回首页</figcaption></figure></div>
+<p>其他分支　<a href="cancel.png">保留旧档</a>　<a href="first.png">新玩家首关</a>　<a href="resume.png">已确认玩家重启</a>　<a href="long.png">长屏弹窗</a>　<a href="../lemon-97/index.html">奶黄裙对照与转身视频</a></p>
+<h2>两种尺寸的实拍</h2>
+<p>使用同一份模拟的 38 关旧档。左起依次为更新前自动进入首页、更新后登录提示、确认后首关和保存穿搭后的首页。截图来自团结引擎，包含编辑器调试按钮。</p>
+<a href="welcome720.png"><img loading="lazy" src="welcome720.png" alt="720 × 1280 对照"></a><br>
+<a href="welcome1170.png"><img loading="lazy" src="welcome1170.png" alt="1170 × 2532 对照"></a>
+<h2>验收记录</h2><table>
+<tr><th>识别</th><td>两代客户端共用本机存档键。先识别旧工具、初始发放等字段，排除带有 3D 图纸、发色或首套引导等字段的存档。仅有通关数、空档或存档键本身都不会触发重置。</td></tr>
+<tr><th>操作</th><td>两种画布均通过 43 项检查。提示出现前未创建关卡或首页，模拟保留退出后存档逐字节不变。确认时连续点击，只领取一次。首关后完成制作，四种染料各剩 5 份。再次进入时保留通关与穿戴记录。新玩家分支另通过 32 项检查。</td></tr>
+<tr><th>保护措施</th><td>第一轮评审发现按钮间距较小，已拉开。原读档会自动补发图纸、恢复体力并写盘，现先判断来源再创建衣柜。微信空档或旧档要先读云档，无法连接可重试。确认时用读取到的版本提交新档和补偿，云端成功后再替换本机进度。若其他设备已确认，则优先接续其 3D 存档。</td></tr>
+<tr><th>隔离</th><td>新云档只写 meta3D 字段，旧 meta 留作旧版兼容和回退，不合并旧物品。玩家不可在 3D 版内撤回。昵称、头像、设置和独立排行榜历史分保留。未执行数据库批量删档或云函数部署。</td></tr>
+<tr><th>云档验证</th><td>用模拟响应跑实际客户端协程，并将客户端请求交给使用内存数据库的项目 save.js。验证云端旧档导入、超时保护、重复请求冲突、另一设备先确认与旧客户端随后上行。未调用生产玩家接口。账号级并发写入仍需真机和独立测试账号验证。</td></tr>
+<tr><th>回归</th><td>4 项迁移测试、2 项活动云档回归、4 项首套引导、120 款服装、65 项音频和 45 项综合回归通过。弹窗相关 133 个字符在两种字重中均齐全。</td></tr>
+<tr><th>微信构建</th><td>首次增量编译的缓存未包含弹窗，构建器自动更新依赖后重新编译成功。编译产物包含弹窗、旧档判断和新云存档字段。美术分包 29 个，共 54,261,685 字节，内容不变。首包压缩后 42,470,403 字节，比 1.0.97 增加 3,157 字节，解压后 52,090,394 字节。微信导出 7 项检查通过，腾讯云首包 22 段模拟中断续传并逐字节核对通过。</td></tr>
+<tr><th>交付</th><td id="receipt">微信开发版本 1.0.98 已上传并核对回执，代码包实传 7.29 MB，主包 2.49 MB，WASM 分包 4.80 MB。未切换体验版指向、未提审或上线。未向独立经分版本中心上报。</td></tr>
+</table>
+<h2>上线前复核</h2>
+<ul><li>使用测试账号在微信端验证保留退出、再次进入、离线重试、确认后立即切后台、同账号两台设备并发确认。检查旧版客户端随后存档与 3D 版重登。</li>
+<li>在不同安全区验证弹窗字号和按钮。检查真机授权、后台恢复、激励广告和跨日任务。新账号及已有 3D 进度的账号均不应收到老玩家补偿。</li>
+<li>项目通用静态检查默认目录没有覆盖业务脚本。指向实际目录复查，改前和改后均为 5/12。已有的 SDK 接入、身份、双槽备份、通用防回档、远程管理、隐私和设置检查尚未通过。专用迁移已测试，尚需单独补齐通用保护。</li></ul></main></html>

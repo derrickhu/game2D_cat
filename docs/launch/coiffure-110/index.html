@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一裙又一裙 · 发型与领口实穿对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 12px 56px;background:#f9f5f0;color:#392e34;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:724px;margin:auto}nav,.bar,.row{display:flex;flex-wrap:wrap;align-items:center;gap:7px}nav{justify-content:space-between;margin-bottom:22px;font-size:14px}a{color:#17675f;text-underline-offset:4px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,5vw,32px);letter-spacing:1px}h2{font-size:22px;margin:26px 0 8px}p{margin:5px 0 14px;color:#735d58}
+button,select{appearance:none;font:inherit;font-weight:600;border:1px solid #e4d8d0;color:#64534d;background:#fffdf9;padding:6px 12px;border-radius:24px;cursor:pointer;font-size:14px}button:hover,select:hover{border-color:#338577}button[aria-pressed=true]{color:white;background:#13685d;border-color:#13685d}
+.bar{margin:14px 0}#board{padding:14px;background:#fffcf7;border:1px solid #e7d9cd;border-radius:20px;--sheet:url(style0.webp)}
+.cols,.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;text-align:center}
+.cols{color:#806962;font-weight:650;font-size:14px;letter-spacing:1px}.cols span:last-child{color:#116458}
+h3{font-size:17px;margin:14px 0 6px;display:flex;align-items:center;gap:12px}
+h3:after{content:"";height:1px;background:#eddfd7;flex:1}h3 small{font-weight:400;color:#78645f;font-size:14px}
+.pair i{aspect-ratio:1;border-radius:13px;background-image:var(--sheet);background-size:200% 300%;background-position:0% var(--y);background-repeat:no-repeat}
+.pair i+i{background-position:100% var(--y)}
+video,img{display:block;width:100%;border-radius:12px}video{background:#211a20}
+.row{justify-content:space-between;margin-bottom:12px;flex-wrap:nowrap}select{flex:1;min-width:0;border-radius:10px;text-align:center}
+#zoom,#closet{--src:url(collars0.webp)}.crop{aspect-ratio:340/102;border-radius:10px;background-image:var(--src);background-size:600% 2000%;background-position:var(--x) var(--y);background-repeat:no-repeat;position:relative}
+.crop:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid white}
+#zoom{margin:6px 0 12px}
+summary{font-weight:650;cursor:pointer;padding:10px 0}#closet{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#closet button{border-radius:12px;padding:5px;background:#fffdf9}#closet button:focus-visible{outline:3px solid teal}
+footer{margin-top:26px;border-top:1px solid #e5dad3;padding-top:12px;font-size:13px;color:#725f59}
+@media(max-width:540px){body{padding:15px 9px}#board{padding:8px}.pair,.cols{gap:5px}.cols{font-size:12px}.bar{gap:5px}button,select{font-size:13px;padding:6px 9px}h3{font-size:15px;gap:6px}h3 small{font-size:12px}#closet{grid-template-columns:1fr}}
+</style>
+<main>
+<nav><b>一裙又一裙　/　1.0.110</b><a href="#turn">转身实拍</a><a href="#neck">120 款领口</a></nav>
+<h1>发型与领口实穿对照</h1>
+<p>切换角度看发束、发饰和领口。左右使用相同的搭配、光照与动作。</p>
+<div class="bar" id="views" aria-label="拍摄角度和动作"></div>
+<section id="board">
+<div class="cols"><span>调整前　1.0.109</span><span>调整后　1.0.110</span></div>
+<h3>甜心双尾 · 奶白 <small>蓬松卷束与缎带结</small></h3>
+<div class="pair" style="--y:0%"><i></i><i></i></div>
+<h3>香鬓双丸 · 墨黑 <small>盘发、玉珠与粉穗</small></h3>
+<div class="pair" style="--y:50%"><i></i><i></i></div>
+<h3>波浪双结 × 紫藤花舞裙 <small>领口穿插修复</small></h3>
+<div class="pair" style="--y:100%"><i></i><i></i></div>
+</section>
+<h2 id="turn">换个角度看</h2>
+<video controls playsinline preload="metadata" src="turn.mp4"></video>
+<p>前两段为奶白双尾和墨黑双丸，后四段为不同发色与紫藤花舞裙的搭配。</p>
+<a href="colours.jpg"><img src="colours.jpg" alt="波浪双结、甜心双尾、香鬓双丸各七色实穿"></a>
+<p>从上到下依次为波浪双结、甜心双尾、香鬓双丸。点击可查看大图。</p>
+<div class="bar"><a href="stage720.png">720 × 1280 装扮与首页</a>　<a href="stage1170.png">1170 × 2532 装扮与首页</a></div>
+<h2 id="neck">120 款裙子的领口</h2>
+<p>固定使用第三张照片里的波浪双结。选裙子和姿势，查看同一处领边在新旧分包中的表现。</p>
+<div class="bar" id="poses"></div>
+<div class="row"><button id="prev">上一款</button><select id="dress" aria-label="选择裙子"></select><button id="next">下一款</button></div>
+<div class="cols"><span>调整前　1.0.109</span><span>调整后　1.0.110</span></div>
+<div class="crop" id="zoom"></div>
+<details><summary>展开全部 120 款对照</summary><div id="closet"></div></details>
+<footer>实拍来自团结引擎编辑器。发型对照默认使用 1170 × 2532，可切换至 720 × 1280。领口取自 720 × 1280 的微信分包加载测试画面。照片未作调色。</footer>
+</main>
+<script>
+const names=["泳池水手裙","黑裙白结","粉格蛋糕裙","柠檬衬衫裙","橙子背心裙","象牙蕾丝裙","草莓开衫裙","葡萄校服","薄荷蝴蝶结裙","天空波点裙","樱桃红裙","海军条纹裙","蜜桃泡泡裙","丁香蕾丝裙","抹茶背带裙","珊瑚太阳裙","可可格纹裙","薰衣草星星裙","奶油云朵裙","蓝莓背心裙","玫瑰丝绒裙","蜂蜜蝴蝶结裙","苹果牛仔裙","草莓奶油裙","墨金礼服","山茶红裙","草莓糖裙","蓝莓糖裙","葡萄汽水裙","珊瑚珍珠裙","奶油猫裙","绣球对半裙","灯笼万寿菊裙","抹茶樱裙","芒果树莓裙","西瓜糖裙","李子杏橙裙","冰川金星裙","蜂蜜琥珀裙","象牙珍珠裙","柠檬马卡龙裙","开心果马卡龙裙","天空可可裙","薄荷拿铁裙","酒红玫瑰裙","红宝石心裙","樱花绽放裙","蓝宝石星裙","海沫珊瑚裙","海军橘子裙","海玻璃蜜桃裙","向日葵裙","紫藤珠宝裙","栗棕大衣","山楂背带","雪白大衣","松绿丝绒","驼色披肩","柠檬雨衣","白桃舞裙","薄荷围裙","网球裙","海星沙滩裙","夜空礼服","奶油领裙","可可领结裙","奶油莓果裙","薄荷蕾丝裙","天空蝴蝶裙","葡萄丝绒裙","蜂蜜蛋糕裙","焦糖丝带裙","樱桃甜心裙","月光珍珠裙","墨夜玫瑰裙","蓝空牛仔裙","草莓格纹裙","柠檬阳光裙","可可拿铁裙","紫藤猫猫裙","珊瑚蜜桃裙","松绿格纹裙","藏蓝校园裙","玫瑰奶糖裙","薄荷汽水裙","樱粉网球裙","柠黄活力裙","海浪天空裙","葡萄气泡裙","珊瑚红阳裙","奶油象牙裙","海军星光裙","抹茶新叶裙","樱花舞会裙","冰雪星光裙","紫藤花舞裙","琥珀金阳裙","海波绿珠裙","红珠星芒裙","象牙云丝裙","星夜金丝裙","蜜桃花瓣裙","莓红绒披裙","白雪奶绒裙","焦糖枫叶裙","冰蓝雪绒裙","松绿绒披裙","李紫星绒裙","蜂蜜驼绒裙","樱粉甜绒裙","墨黑金边裙","红云绣花裙","荷绿丝绣裙","金灯绣花裙","蓝花丝绣裙","樱瓣丝绒裙","紫藤雾花裙","月白珠绣裙","墨黑金绣裙","珊瑚花绣裙"];
+const el=id=>document.getElementById(id);
+function tabs(target,labels,change){
+ const root=el(target);
+ labels.forEach((text,n)=>{
+  const b=document.createElement('button');
+  b.textContent=text;b.setAttribute('aria-pressed',n===0);
+  b.onclick=()=>{ for(const item of root.children)item.setAttribute('aria-pressed',item===b);change(n) };
+  root.append(b);
+ });
+}
+tabs('views',['正面','43°','88°','165°','245°','317°','动作一','动作二','动作三','小屏'],n=>el('board').style.setProperty('--sheet','url(style'+n+'.webp)'));
+tabs('poses',['正面','转身 21°','转身 −29°'],n=>{for(const id of ['closet','zoom'])el(id).style.setProperty('--src','url(collars'+n+'.webp)')});
+function frame(node,i){node.style.setProperty('--x',20*(i%6)+'%');node.style.setProperty('--y',Math.floor(i/6)*100/19+'%')}
+function show(i){const n=(i+names.length)%names.length;el('dress').selectedIndex=n;frame(el('zoom'),n)}
+names.forEach((name,i)=>{
+ const label=String(i+1).padStart(3,'0')+'　'+name;
+ el('dress').add(new Option(label,i));
+ const card=document.createElement('button'),crop=document.createElement('div');
+ crop.className='crop';frame(crop,i);card.append(crop,label);card.onclick=()=>{show(i);el('neck').scrollIntoView()};
+ el('closet').append(card);
+});
+el('dress').onchange=e=>show(e.target.selectedIndex);
+el('prev').onclick=()=>show(el('dress').selectedIndex-1);
+el('next').onclick=()=>show(el('dress').selectedIndex+1);
+show(names.indexOf('紫藤花舞裙'));
+</script>
+</html>

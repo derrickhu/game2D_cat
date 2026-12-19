@@ -1,0 +1,30 @@
+1.0.55 · 相同操作策略，卡住后模拟救援
+trip=1 first block car=2 loaded=5 moves=27 refills=8 trace=B..RB.RB.BR.....BR....B.B...R......B.BR...RR
+trip=1 won=True moves=197 ads=6 [moves 4 refills 2 ad 0] [moves 29 refills 9 ad 2] [moves 101 refills 15 ad 4] [moves 197 refills 23 ad 6]
+trip=2 first block car=2 loaded=5 moves=30 refills=8 trace=B..BR..BRB.R.......BR...B.B...R.....B..B.R...RR
+trip=2 won=True moves=208 ads=5 [moves 4 refills 2 ad 0] [moves 36 refills 8 ad 1] [moves 107 refills 13 ad 3] [moves 208 refills 20 ad 5]
+1.0.56 · 相同操作策略
+trip=1 won=True moves=97 ads=0 [moves 12 refills 2 ad 0] [moves 29 refills 6 ad 0] [moves 59 refills 11 ad 0] [moves 97 refills 18 ad 0]
+trip=2 won=True moves=84 ads=0 [moves 4 refills 2 ad 0] [moves 16 refills 6 ad 0] [moves 42 refills 11 ad 0] [moves 84 refills 18 ad 0]
+1.0.55 · 禁用视频道具
+trip=1 policy=Random runs=100 cars=65/0/0/0 timeouts=0
+trip=1 policy=EarlyRefill runs=100 cars=96/15/0/0 timeouts=0
+trip=1 policy=MergeFirst runs=100 cars=100/23/0/0 timeouts=0
+trip=1 moves=27 refills=8 won=False
+trip=1 policy=Reference runs=1 cars=1/0/0/0 timeouts=0
+trip=2 policy=Random runs=100 cars=73/0/0/0 timeouts=0
+trip=2 policy=EarlyRefill runs=100 cars=100/14/0/0 timeouts=0
+trip=2 policy=MergeFirst runs=100 cars=100/26/4/0 timeouts=0
+trip=2 moves=30 refills=8 won=False
+trip=2 policy=Reference runs=1 cars=1/0/0/0 timeouts=0
+1.0.56 · 禁用视频道具
+trip=1 policy=Random runs=100 cars=14/0/0/0 timeouts=0
+trip=1 policy=EarlyRefill runs=100 cars=82/54/29/11 timeouts=0
+trip=1 policy=MergeFirst runs=100 cars=100/100/100/99 timeouts=0
+trip=1 moves=97 refills=18 won=True
+trip=1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0
+trip=2 policy=Random runs=100 cars=47/0/0/0 timeouts=0
+trip=2 policy=EarlyRefill runs=100 cars=94/57/33/13 timeouts=0
+trip=2 policy=MergeFirst runs=100 cars=100/100/97/69 timeouts=0
+trip=2 moves=84 refills=18 won=True
+trip=2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0

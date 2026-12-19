@@ -1,0 +1,22 @@
+using System.IO;
+using UnityEngine;
+namespace DressSort {
+ public static class DressStudySprites {
+ static Texture2D sheet;
+ public static void BindFelt(string file){
+   sheet=new Texture2D(2,2,TextureFormat.RGBA32,true,false){filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp};
+   if (!sheet.LoadImage(File.ReadAllBytes(file)) || sheet.width != 1086 || sheet.height != 1448) throw new InvalidDataException("Expected atlas 1086x1448");
+   string[] ids={"teal_sailor","strawberry","honey_bow","grape_school","black_ribbon","cherry_red","sky_dot","matcha_pinafore","ivory_lace","navy_stripe","mint_bow","orange_slice"};
+   int[,] rects={{28,55,335,323},{376,54,335,323},{727,54,330,322},
+     {24,391,340,323},{373,391,338,323},{721,391,343,320},
+     {16,727,349,330},{370,728,344,329},{719,727,351,330},
+     {19,1072,346,336},{369,1073,341,335},{713,1071,358,340}};
+   BoardView.FeltSamples.Clear();
+   for(int i=0;i<ids.Length;i++){
+    var rect=new Rect(rects[i,0],sheet.height-rects[i,1]-rects[i,3],rects[i,2],rects[i,3]);
+    var s=Sprite.Create(sheet,rect,Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+    s.name="Felt_"+ids[i];BoardView.FeltSamples[ids[i]]=s;
+   }
+ }
+ }
+}

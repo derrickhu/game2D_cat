@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 绿纽扣</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#192d56;background:#f2f5ff;font:16px/1.8 system-ui,"PingFang SC",sans-serif}
+main{max-width:1070px;margin:auto;padding:36px 20px 66px}header{display:grid;grid-template-columns:minmax(215px,30%) 1fr;gap:clamp(24px,5vw,64px);align-items:center}
+video{border-radius:20px;display:block;width:100%;box-shadow:0 16px 42px #223d7a30}
+small{color:#155994;font-weight:bold;letter-spacing:.09em}h1{font-size:clamp(28px,4vw,42px);line-height:1.3;margin:12px 0}h2{margin:42px 0 12px}
+p{max-width:44em;margin:10px 0}strong{color:#06734e}dl{display:grid;grid-template-columns:repeat(4,1fr);margin:22px 0 12px;background:#fff;padding:18px 12px;border-radius:18px;text-align:center}
+dt{font-size:14px}dd{margin:0;font-size:clamp(22px,3vw,34px);font-weight:750;color:#087452;line-height:1.25}
+img{display:block;width:100%;margin:16px 0;border-radius:14px}a{color:#244984}
+@media(max-width:620px){header{display:flex;flex-direction:column-reverse}video{max-width:280px}main{padding:22px 14px 40px}dt{font-size:12px}}
+</style>
+<main>
+<header>
+<video controls loop muted playsinline preload="metadata" src="settlement.mp4"></video>
+<section>
+<small>一裙又一裙　/　主线奖励　·　微信开发版 1.0.100</small>
+<h1>一列一枚绿纽扣</h1>
+<p>凑齐一列，点亮关卡标题下的一枚纽扣。整关首次通关后，纽扣依次飞向缎带上方的余额栏。<strong>白色托盘显示新余额，右侧绿色加号标出本关所得。</strong>回首页后，在体力右侧能看到相同的余额。</p>
+<p>视频从第 21 关的最后一次操作开始。测试存档原有 11 枚，收齐 8 列，结算后余额为 19 枚。</p>
+<dl><div><dt>前 5 关</dt><dd>21</dd></div><div><dt>前 10 关</dt><dd>48</dd></div><div><dt>前 30 关</dt><dd>175</dd></div><div><dt>全部千关</dt><dd>6893</dd></div></dl>
+<p>从零开始逐关首通的累计产出。当前只开放主线获得和余额展示，其他玩法、兑换和抽奖尚未接入。</p>
+</section>
+</header>
+<h2>怎么结算</h2>
+<p>绿纽扣跟通关进度一起保存。跳过演出、重进页面、重复回调都不再发放。未通关离场、失败、GM 选关预览无收入。材料满仓不影响纽扣，广告只翻倍材料。已有 3D 存档保留进度，绿纽扣从 0 开始，历史星数不转换。</p>
+<h2>首页和首关结算</h2>
+<p>蓝色白加号打开补充体力弹窗，绿色圆纽扣标识余额。两个区域可以直接通过颜色和外形区分。</p>
+<img style="max-width:560px" src="header.png" alt="体力栏的蓝色加号和绿纽扣余额">
+<p>两种比例分别用团结引擎运行截图对照。首关固定发 3 枚，图纸和两种材料保留原来的展示位置。点击图片可看原图。</p>
+<a href="wallet-720.png"><img src="wallet-720.png" alt="720 × 1280 首页及首关前后对照"></a>
+<a href="wallet-1170.png"><img src="wallet-1170.png" alt="1170 × 2532 首页及首关前后对照"></a>
+<h2>第 21 关的八枚纽扣</h2>
+<a href="deposit-720.png"><img loading="lazy" src="deposit-720.png" alt="标准屏的飞入、累加与结算"></a>
+<a href="deposit-1170.png"><img loading="lazy" src="deposit-1170.png" alt="长屏的飞入、累加与结算"></a>
+<p>测试使用隔离存档和模拟广告回调，视频为引擎逐帧采样，无声音。尚未验证真机切后台及双设备云端写入冲突。</p>
+</main>
+</html>

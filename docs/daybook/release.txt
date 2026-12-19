@@ -1,0 +1,14 @@
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [app]，data.bin 解压体积 64.09 MiB / 96.00 MiB (PASS)
+[CDN 预检结果] CdnManifest 通过: 110/110，ArtPacks 待传: 1，首包待传: 2，总计新增/更新: 3
+dd7813a1ebf37f00.data.bin.br 200 56692360 56692360
+dd7813a1ebf37f00.data.bin 200 56692360 56692360
+ArtPacks/ArtPackManifest.json 200 36921 36921
+  目标版本     : 1.0.60 | 备注: 每日任务替代闯关里程碑，四项目标分档领图纸和体力，进度每日刷新
+✅ 上传成功！版本 1.0.60 已推送至微信公众平台「版本管理 → 开发版本」
+   备注: 每日任务替代闯关里程碑，四项目标分档领图纸和体力，进度每日刷新
+   微信实传包体: TOTAL=8.45 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.79 MB
+  📋 已自动同步体验版 v1.0.60 到经分版本管理中心
+  ✅ WASM 编译通过 (21.72 MB, imports=768)
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！

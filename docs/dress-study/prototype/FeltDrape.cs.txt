@@ -1,0 +1,116 @@
+// Editor prototype. The source art is a front projection on a pleated half-bell.
+// The shoulder is fixed; three spring-coupled rings lag behind the waistband.
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DressSort
+{
+    [DisallowMultipleComponent]
+    public sealed class FeltDrape : BaseMeshEffect
+    {
+        const int Segments = 20, Rows = 7;
+        const float Belt = .428f;
+        struct Ring
+        {
+            public Vector3 pos, vel;
+            public void Step(Vector3 target, float h, float k, float drag)
+            {
+                vel += (k * (target - pos) - drag * vel) * h;
+                pos += vel * h;
+            }
+        }
+        Ring hip, fold, hem;
+        Vector3 wind;
+        float ttl;
+
+        public static bool IsStudy(Sprite s) => s != null && s.name.StartsWith("Felt_", System.StringComparison.Ordinal);
+
+        public static void Pull(RectTransform r, float side, float lift, float twist)
+        {
+            if (!r || !r.TryGetComponent<FeltDrape>(out var d) || !IsStudy(((Image)d.graphic).sprite)) return;
+            d.wind = new Vector3(Mathf.Clamp(side, -1f, 1f), Mathf.Clamp(lift, -.75f, 1f), Mathf.Clamp(twist,-1,1));
+            d.ttl = .05f;
+            d.enabled = true;
+        }
+
+        protected override void OnDisable()
+        {
+            hip = fold = hem = default;
+            wind = Vector3.zero;
+            base.OnDisable();
+        }
+        void LateUpdate()
+        {
+            float dt = Mathf.Min(Time.deltaTime,.06f);
+            if (dt <= 0) return;
+            int steps = Mathf.CeilToInt(dt*150);
+            float h=dt/steps;
+            for(int i=0;i<steps;i++)
+            {
+                ttl -= h;
+                if(ttl<0) wind=Vector3.zero;
+                hip.Step(wind,h,1550f,56f);
+                fold.Step(hip.pos,h,950f,35f);
+                hem.Step(fold.pos,h,485f,18.5f);
+            }
+            if (ttl < -.15f && hip.pos.sqrMagnitude + fold.pos.sqrMagnitude + hem.pos.sqrMagnitude +
+                hem.vel.sqrMagnitude*.001f < .00008f)
+            {
+                enabled=false; return;
+            }
+            graphic.SetVerticesDirty();
+        }
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || vh.currentVertCount!=4 || !IsStudy(((Image)graphic).sprite)) return;
+            UIVertex bl=default,tr=default;
+            vh.PopulateUIVertex(ref bl,0);
+            vh.PopulateUIVertex(ref tr,2);
+            float w=tr.position.x-bl.position.x, height=tr.position.y-bl.position.y;
+            if (w<=0 || height<=0) return;
+            vh.Clear();
+            // The collar and sleeves remain on an unmoving yoke.
+            Vector3 waist = new Vector3((tr.position.x+bl.position.x)*.5f,tr.position.y-height*Belt,0);
+            Color tint=bl.color;
+            for(int j=0;j<=Rows;j++)
+            {
+                float t=Mathf.Max(0,(j-1f)/(Rows-1));
+                float v=j==0?0:Belt+t*(1-Belt);
+                Vector3 state=t<=.33334f?Vector3.Lerp(Vector3.zero,hip.pos,t*3):
+                              t<=.66667f?Vector3.Lerp(hip.pos,fold.pos,t*3-1):
+                              Vector3.Lerp(fold.pos,hem.pos,t*3-2);
+                float swing=state.x*.23f*t;
+                float turn=state.z*.31f*t;
+                float flare=state.y*t;
+                float length=(v-Belt)*height;
+                Quaternion rot=Quaternion.Euler(-8*flare,turn*Mathf.Rad2Deg,swing*Mathf.Rad2Deg);
+                for(int i=0;i<=Segments;i++)
+                {
+                    float f=i/(float)Segments;
+                    float a=(f-.5f)*2.42f;
+                    float c=Mathf.Cos(a), u=Mathf.Sin(a)/.935616f;
+                    float ridge=Mathf.Cos(12*a), edge = u*u;
+                    float radius=w*(.27f+.23f*t);
+                    float depth=-(c-.353f)*radius*.73f - radius*(.04f+.067f*t)*ridge;
+                    float widen=1+.105f*flare;
+                    Vector3 p=new Vector3(u*w*.5f*widen, -length+height*flare*(.034f+.048f*edge+.013f*ridge), j<1?0:depth);
+                    Vector3 xyz=rot*p;
+                    xyz.x+=turn*radius*(-.42f);
+                    xyz.y-=swing*w*.21f*u;
+                    float m=1 - Mathf.Clamp(.09f*turn*u + .22f*turn*Mathf.Sin(12*a)+.055f*flare*(1-ridge),0,.14f);
+                    var vert=bl;
+                    vert.position=waist+xyz;
+                    vert.uv0=new Vector2(Mathf.Lerp(bl.uv0.x,tr.uv0.x,.5f+.5f*u),Mathf.Lerp(tr.uv0.y,bl.uv0.y,v));
+                    vert.color=new Color(tint.r*m,tint.g*m,tint.b*m,tint.a);
+                    int index=vh.currentVertCount;
+                    vh.AddVert(vert);
+                    if(i==0 || j==0)continue;
+                    int prev=index-(Segments+1);
+                    vh.AddTriangle(prev-1,prev,index);
+                    vh.AddTriangle(prev-1,index,index-1);
+                }
+            }
+        }
+    }
+}

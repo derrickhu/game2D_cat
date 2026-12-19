@@ -1,0 +1,103 @@
+--- a/Assets/DressSort/Scripts/View/BoardView.cs
++++ b/Assets/DressSort/Scripts/View/BoardView.cs
+@@ -606,7 +606,7 @@
+                 new Vector2(0f, size * 0.085f), new Vector2(size * 0.62f, size * 0.62f));
+             icon.preserveAspect = true;
+             icon.raycastTarget = false;
+-            if (type != board.MysteryIndex) icon.material = fabric;
++            if (type != board.MysteryIndex && !FeltDrape.IsStudy(icon.sprite)) icon.material = fabric;
+             if (targetSp == null && palette != null && type >= 0 && type < palette.Count && palette[type] != null)
+                 ArtPackLoader.BindBoard25DSprite(icon, palette[type].id, palette[type].icon);
+             bubbles.Add(bubble);
+@@ -912,7 +912,7 @@
+                     }
+                     if (!wasWrapped) continue;
+                     view.sprite = SpriteFor(types[r]);
+-                    view.material = types[r] == board.MysteryIndex ? null : fabric;
++                    view.material = types[r] == board.MysteryIndex || FeltDrape.IsStudy(view.sprite) ? null : fabric;
+                     view.color = Color.white;
+                     view.name = "Item";
+                     if (animate && !board.IsColumnSolved(c))
+@@ -969,11 +969,13 @@
+ 
+         // ------------------------------------------------------------ 渲染
+ 
++        public static readonly Dictionary<string, Sprite> FeltSamples = new Dictionary<string,Sprite>();
+         Sprite SpriteFor(int type)
+         {
+             if (type == board.MysteryIndex)
+                 return Ui3DKits.GetSprite("berry_gift");
+-            return type >= 0 && type < palette.Count ? palette[type].ResolveIcon() : null;
++            if (type < 0 || type >= palette.Count) return null;
++            return FeltSamples.TryGetValue(palette[type].id, out var piece) ? piece : palette[type].ResolveIcon();
+         }
+ 
+         Image SpawnItem(Transform parent, int type, float size)
+@@ -983,7 +985,8 @@
+                 Vector2.zero, new Vector2(size, size));
+             image.preserveAspect = true;
+             image.raycastTarget = false;
+-            if (type != board.MysteryIndex) image.material = fabric;
++            if (type != board.MysteryIndex && !FeltDrape.IsStudy(sp)) image.material = fabric;
++            if (FeltSamples.Count > 0) image.gameObject.AddComponent<FeltDrape>().enabled = false;
+             var shadow = image.gameObject.AddComponent<Shadow>();
+             shadow.effectColor = new Color32(28, 42, 86, 82);
+             shadow.effectDistance = new Vector2(0f, -6f);
+@@ -1297,7 +1300,8 @@
+             {
+                 float t = Mathf.Clamp01((swayTime - .095f * i) / .73f);
+                 float angle = 7f * Mathf.Sin(Mathf.PI * t) * Mathf.Sin(2 * Mathf.PI * t);
+-                swaying[i].localRotation = Quaternion.Euler(0, 0, angle);
++                swaying[i].localRotation = Quaternion.Euler(0, 0, angle*.42f);
++                if (t>0 && t<1) FeltDrape.Pull(swaying[i], angle*.142f, Mathf.Abs(angle)*.06f, -angle*.17f);
+             }
+             if (swayTime > .93f)
+             {
+@@ -1311,6 +1315,8 @@
+             if (heldItem == null || Busy || denyRoutine != null || isDraggingHeld || debugDragActive || returnHeldRoutine != null)
+                 return;
+             idleClock += Time.deltaTime;
++            float waft = Mathf.Sin(idleClock*3.75f);
++            FeltDrape.Pull(heldItem.rectTransform, waft*.33f, .15f*Mathf.Cos(idleClock*5.2f), -waft*.52f);
+             RectTransform rect = heldItem.rectTransform;
+             rect.anchoredPosition = new Vector2(0f, Mathf.Sin(idleClock * 2.6f) * 7f);
+             rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(idleClock * 1.7f) * 3f);
+@@ -1567,6 +1573,7 @@
+             dragAngleVel += accel * dt;
+             dragAngle = Mathf.Clamp(dragAngle + dragAngleVel * dt, -10f, 10f);
+             rt.localRotation = Quaternion.Euler(0f, 0f, dragAngle);
++            FeltDrape.Pull(rt, dragAngle*.13f,.36f,-dragAngle*.085f);
+ 
+             if (dragShadow != null && dragShadow.gameObject.activeSelf)
+                 dragShadow.rectTransform.anchoredPosition = rt.anchoredPosition + new Vector2(0f, -layout.Size * 0.44f);
+@@ -2511,6 +2518,7 @@
+                         float t = Mathf.Clamp01((local - r * rowDelay) / .36f);
+                         float fall = 1 - Ease.OutBack(t, 1.5f);
+                         float hit = Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - .34f) / .48f));
++                        if(t > .19f && t < .52f) FeltDrape.Pull(rect,-side*.5f,.64f,side*.78f);
+                         float size = Ease.OutBack(Mathf.Clamp01(t / .78f), 1.12f);
+                         float swing = Mathf.Sin(2 * Mathf.PI * t) * (1 - t);
+                         rect.anchoredPosition = SlotPosition(c, r) +
+@@ -2603,6 +2611,14 @@
+                 {
+                     Motion m = motions[i];
+                     ApplyMotion(m, t);
++                    if (t >= m.delay && t < m.delay+m.duration)
++                    {
++                        float x = Mathf.Clamp((m.from.x-m.to.x) / layout.Size,-1f,1f);
++                        float q = (t-m.delay)/m.duration;
++                        float sign = Mathf.Abs(m.tilt)>.1f ? -Mathf.Sign(m.tilt) : x;
++                        float flow = Mathf.Sin(Mathf.PI*(q+.18f));
++                        FeltDrape.Pull(m.rect, sign*flow*.9f, (.86f-q)*1.35f, -sign*flow);
++                    }
+                     if (i == 0 && shifting && !settling && fx != null && t >= trailTime &&
+                         t < m.duration * .86f && m.rect != null && (m.to - m.from).sqrMagnitude > 42000f)
+                     {
+@@ -2614,6 +2630,7 @@
+                     if (!landed[i] && k >= landAt)
+                     {
+                         landed[i] = true;
++                        if (m.scale) FeltDrape.Pull(m.rect, Mathf.Sign(m.tilt)*.62f,.9f,-Mathf.Sign(m.tilt)*.55f);
+                         m.onLand?.Invoke();
+                     }
+                 }

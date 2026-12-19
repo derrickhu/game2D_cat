@@ -81,9 +81,8 @@ AI 把百分比定位理解成相对画布而不是相对人偶，缩放和偏�
 
 ## 中文字体
 
-`Tools/subset_font.py` 扫 `Assets/DressSort/Scripts` 和 `Editor` 里的字符串字面量，
-从 Noto Sans SC 可变字体裁出只含用到字形的子集，输出
-`Assets/DressSort/Resources/Fonts/UiFont.ttf`（131 KB，229 个中日韩字形）。
+游戏使用 Resource Han Rounded CN（SIL OFL 1.1）。标题、按钮用 `UiFont.ttf`，正文用 `UiFontMedium.ttf`，两者都在 `Assets/DressSort/Resources/Fonts`。脚本扫描游戏代码、数据和发行 SDK 的部分文案。平台下发的文字需另行核对。
 
-**界面上加了新文案，必须重跑一次这个脚本**，否则新字会显示成方框。
-字体是 SIL Open Font License 1.1，可随游戏分发。
+新增文案后，在装有 fontTools 的 Python 环境执行 `python3 Tools/subset_font.py --check`。此命令直接读两份内置字体，无需原字体。缺字时用 `python3 Tools/subset_font.py --heavy "$HEAVY_TTF" --medium "$MEDIUM_TTF"` 重建并复查，保留原有 .meta 文件。
+
+编辑器可能借用系统字体补字。遇到只在小游戏看到的空字，再核对打入 `webgl.data` 的实际字体，并验证 CDN 下载数据解压后与本地导出一致。
