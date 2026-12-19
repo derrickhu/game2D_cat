@@ -6,8 +6,8 @@ using UnityEngine.Events;
 namespace DressSort
 {
     /// <summary>
-    /// 活动页「衣服排排上车」：发牌、点选、上车、补充、每辆车的材料奖励，以及三处激励视频——
-    /// 第 7 列临时解锁、领奖翻倍、堵住时加一列或收起顶上的衣服。每天两局，不扣体力。
+    /// 活动页「衣橱专车」。每周固定排期，每辆车有独立规则和步数。
+    /// 临时箱、领奖翻倍、卡关加步和腾箱都需要完整观看视频。每天两局，不扣体力。
     /// </summary>
     public class PackPanel : Panel
     {
@@ -17,8 +17,22 @@ namespace DressSort
         PackBoard board;
         ItemDef[] palette = new ItemDef[0];
         bool popupOpen;
-        bool boardHinted;
         int runId;
+        bool adBusy;
+        long ticket;
+        bool CurrentTrip => ticket == app.Wardrobe.PackTicket;
+
+        void SaveFirstAction()
+        {
+            if (!app.Wardrobe.DailyDone((int)TaskCatalog.Goal.Pack)) SaveTrip();
+        }
+
+        void SaveTrip() => app.Wardrobe.SavePackCheckpoint(ticket, board);
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && board != null && isActiveAndEnabled) SaveTrip();
+        }
 
         protected override void Build()
         {
@@ -30,18 +44,22 @@ namespace DressSort
             hud.transform.SetAsFirstSibling();
             fx = BoardFx.Create(hud.fxLayer, app.Database);
             view = PackView.Attach(hud, fx);
-            hud.Wire(() => app.Show(ScreenId.Home), () => Restart(false), OnBoard, OnRefill, OnLane);
+            hud.Wire(OnBack, OnRules, OnBoard, OnRefill, OnLane);
         }
 
         public override void OnShow()
         {
             if (hud == null) return;
             hud.Fit();
-            Restart(true);
+            BeginTrip();
         }
 
         public override void OnHide()
         {
+            Sfx.StopSting();
+            SaveTrip();
+            runId++;
+            adBusy = false;
             StopAllCoroutines();
             ClearPopups();
             if (fx != null) fx.Clear();
@@ -55,49 +73,118 @@ namespace DressSort
                 UiKit.Discard(hud.popupLayer.GetChild(i));
         }
 
-        bool Locked => board == null || view.Busy || popupOpen;
+        bool Locked => board == null || view.Busy || popupOpen || adBusy;
 
-        /// <summary>newPlay 为真才占今天的一次。页内重开不占次数，已经领过的车也不再发。</summary>
-        void Restart(bool newPlay)
+        void OnBack()
         {
-            if (view != null && view.Busy) return;
-            palette = PickPalette();
-            if (palette.Length == 0)
+            if (adBusy || popupOpen || view.Busy) return;
+            if (board == null || !CurrentTrip || !app.Wardrobe.HasPackInProgress)
             {
-                Sfx.Play(SfxId.Deny);
-                hud.ShowToast("还没有可以整理的裙子");
-                return;
-            }
-            if (newPlay && !app.Wardrobe.TryBeginPack())
-            {
-                app.Notice = "今天的两次用完了，明天再来";
                 app.Show(ScreenId.Home);
                 return;
             }
-            int played = WardrobeService.PackPlaysPerDay - app.Wardrobe.PackPlaysLeft;
-            hud.SetPlays(played, WardrobeService.PackPlaysPerDay);
-            if (newPlay)
+            SaveTrip();
+            hud.ShowHint(null);
+            popupOpen = true;
+            hud.ConfirmExit(() => popupOpen = false, EndTrip);
+        }
+
+        void EndTrip()
+        {
+            runId++;
+            board = null;
+            if (!app.Wardrobe.EndPack(ticket)) { Expired(); return; }
+            ReturnHome();
+        }
+
+        void ReturnHome()
+        {
+            app.ShowPackLimitOnReturn = app.Wardrobe.PackPlaysLeft == 0 && !app.Wardrobe.HasPackInProgress;
+            app.Show(ScreenId.Home);
+        }
+
+        void BeginTrip()
+        {
+            if (adBusy || view.Busy) return;
+            bool restore = app.Wardrobe.HasPackInProgress;
+            if (!restore && app.Wardrobe.PackPlaysLeft == 0) { ReturnHome(); return; }
+            int trip = app.Wardrobe.PackTrip + (restore ? 0 : 1);
+            if (trip < 1 || trip > PackOrder.BonusTrip) { Expired(); return; }
+            string saved = app.Wardrobe.PackCheckpoint;
+            palette = PickPalette(trip);
+            if (palette.Length == 0)
+            {
+                Sfx.Play(SfxId.Deny);
+                hud.ShowHint("还没有可以整理的衣服");
+                return;
+            }
+            if (!restore && !app.Wardrobe.TryBeginPack())
+            {
+                ReturnHome();
+                return;
+            }
+            ticket = app.Wardrobe.PackTicket;
+            int played = app.Wardrobe.PackTrip;
+            hud.SetRewards(played, app.Wardrobe);
+            if (!restore)
                 Analytics.PackStart(played);
             StopAllCoroutines();
             runId++;
             ClearPopups();
-            boardHinted = false;
             fx.Clear();
             fx.ClearBanners();
-            board = new PackBoard(palette.Length, Random.Range(1, 999999));
-            hud.ShowCar(0);
-            hud.SetProgress(0, 0, board.CurrentSeats);
+            hud.ShowHint(null);
+            board = PackBoard.RestoreDaily(palette.Length, System.DateTime.Now.DayOfWeek, played, saved);
+            if (!restore) SaveTrip();
+            hud.ShowCar(board.Car);
+            hud.SetProgress(board.Car, board.SeatsFilled, board.CurrentSeats);
             view.Bind(board, palette);
-            RefreshChrome();
-            StartCoroutine(IntroRoutine());
+            if (restore && board.Checkpoint.Length > 2)
+            {
+                view.Refresh(false);
+                for (int i = 0; i < board.SeatsFilled; i++)
+                    hud.SetSeat(i, view.SpriteFor(board.SeatType(i)));
+                RefreshChrome();
+                hud.ShowHint("已继续上次的进度");
+                Notice();
+            }
+            else
+            {
+                RefreshChrome();
+                StartCoroutine(IntroRoutine());
+            }
+        }
+
+        void Expired()
+        {
+            app.Notice = "活动进度已更新，请重新进入";
+            app.Show(ScreenId.Home);
         }
 
         IEnumerator IntroRoutine()
         {
-            Sfx.Play(SfxId.DealIn);
             yield return view.PlayIntro();
             RefreshChrome();
-            hud.ShowToast("同款排满一列，点「上车」送走", 3f);
+        }
+
+        // 规则按需查看。急件优先款也会直接显示在上车按钮上。
+        void OnRules()
+        {
+            if (Locked || board.Won) return;
+            string rule;
+            switch (board.Rule)
+            {
+                case PackRule.Gentle: rule = "一次最多搬 3 件，满 8 件上车"; break;
+                case PackRule.Pair:
+                    rule = board.ReadyCount == 1 ? "再装满一箱才能上车" : "满 8 件一箱，两箱一起上车";
+                    break;
+                case PackRule.Pure: rule = "混装箱只出不进，可搬到空箱"; break;
+                case PackRule.Priority when board.NeedsPriority:
+                    rule = board.CanBoard ? "急件装好了，点「上车」" : "先装满这款，再送其他款";
+                    break;
+                default: rule = "同款叠满 8 件就能上车"; break;
+            }
+            hud.ShowHint(rule, 2.6f, board.NeedsPriority ? view.SpriteFor(board.PriorityType) : null);
         }
 
         // ------------------------------------------------------------ 点列
@@ -105,6 +192,8 @@ namespace DressSort
         void OnLane(int column)
         {
             if (Locked || board.Won) return;
+            if (!CurrentTrip) { Expired(); return; }
+            if (board.OutOfSteps) { Sfx.Play(SfxId.Deny); hud.ShowHint("步数用完了，先上车"); return; }
             if (!board.IsOpen(column))
             {
                 fx.Shake(hud.lanes[column].rectTransform, 8f, 0.2f);
@@ -113,20 +202,22 @@ namespace DressSort
                     WatchAd("pack_column", () =>
                     {
                         if (board == null || !board.UnlockAd()) return;
+                        SaveTrip();
                         view.Refresh();
                         RefreshChrome();
-                        hud.ShowToast("多了一条衣架，可以随便放");
+                        hud.ShowHint("加了一个空箱，放哪款都可以");
                     });
                     return;
                 }
                 Sfx.Play(SfxId.Deny);
-                hud.ShowToast(column == PackBoard.SecondUnlock ? "送走 2 辆车后解锁" : "送走 1 辆车后解锁");
+                hud.ShowHint(column == PackBoard.SecondUnlock ? "送走 2 辆车后解锁" : "送走 1 辆车后解锁");
                 return;
             }
             if (board.Selected < 0 && board.IsFullUniform(column))
             {
                 Sfx.Play(SfxId.Tap);
-                hud.ShowToast("这一列排满了，点「上车」");
+                if (board.CanBoard) hud.ShowHint("这箱装好了，点「上车」");
+                else OnRules();
                 return;
             }
             StartCoroutine(MoveRoutine(column));
@@ -135,16 +226,13 @@ namespace DressSort
         IEnumerator MoveRoutine(int column)
         {
             int run = runId;
+            int moves = board.Moves;
             yield return view.PlayTap(column);
             if (run != runId) yield break;
+            if (board.Moves > moves) SaveFirstAction();
             if (!string.IsNullOrEmpty(view.Blocked))
-                hud.ShowToast(view.Blocked);
+                hud.ShowHint(view.Blocked);
             RefreshChrome();
-            if (board.CanBoard && !boardHinted)
-            {
-                boardHinted = true;
-                hud.ShowToast("排满啦，点「上车」");
-            }
             Notice();
         }
 
@@ -153,17 +241,21 @@ namespace DressSort
         void OnBoard()
         {
             if (Locked || board.Won) return;
+            if (!CurrentTrip) { Expired(); return; }
             if (!board.CanBoard)
             {
                 Sfx.Play(SfxId.Deny);
                 fx.Shake((RectTransform)hud.boardButton.transform, 8f, 0.2f);
-                hud.ShowToast("先把一列排满同款");
+                OnRules();
                 return;
             }
-            Sfx.Play(SfxId.Tap);
+            hud.ShowHint(null);
             bool adWasOpen = board.IsOpen(PackBoard.AdColumn);
+            // A pause between departure and settlement must not lose this completed column.
+            SaveTrip();
             List<PackBoard.Boarding> list = board.BoardAll();
             bool adClosed = adWasOpen && !board.IsOpen(PackBoard.AdColumn);
+            if (list.Count > 0) SaveFirstAction();
             StartCoroutine(BoardRoutine(list, adClosed));
         }
 
@@ -178,21 +270,26 @@ namespace DressSort
             if (board.Won)
             {
                 yield return view.PlayFinale();
+                if (!CurrentTrip) { Expired(); yield break; }
                 int left = app.Wardrobe.PackPlaysLeft;
-                if (left > 0)
-                    yield return Ask("全部送达！", "今天还能再玩 " + left + " 次", null,
-                        "再来一局", () => Restart(true), null, null, true);
-                else
-                    yield return Ask("全部送达！", "今天的两次用完了，明天再来", null,
-                        "回首页", () => app.Show(ScreenId.Home), null, null, true);
+                var summary = new List<PackHud.PopupItem>();
+                for (int car = 0; car < PackBoard.CarCount; car++)
+                {
+                    int count = app.Wardrobe.PackCredit(car);
+                    foreach (var item in StageItems(app.Wardrobe.PackReward(car)))
+                        summary.Add(new PackHud.PopupItem { Icon = item.Icon, Name = item.Name, Count = item.Count * count, Full = count == 0 });
+                }
+                string remaining = left > 0 ? "今天还能免费玩 " + left + " 次"
+                    : app.Wardrobe.CanWatchForPack ? "看完广告还能再玩 1 次" : "今天的挑战次数已用完";
+                yield return Ask("全部送达！", remaining, summary, "回首页", ReturnHome, null, null);
                 yield break;
             }
-            if (board.Car > 0 && list.Count > 0 && list[list.Count - 1].CarDone)
+            if (board.Car > 0 && list.Exists(b => b.CarDone))
             {
-                string unlock = board.Car == 1 ? "第 5 条衣架开了" : board.Car == 2 ? "第 6 条衣架开了" : "";
+                string unlock = board.Car == 1 ? "第 5 个箱子已解锁" : board.Car == 2 ? "第 6 个箱子已解锁" : "";
                 if (adClosed)
-                    unlock = string.IsNullOrEmpty(unlock) ? "临时衣架锁上了" : unlock + "，临时衣架锁上了";
-                if (!string.IsNullOrEmpty(unlock)) hud.ShowToast(unlock);
+                    unlock = string.IsNullOrEmpty(unlock) ? "临时箱已收回" : unlock + "，临时箱已收回";
+                if (!string.IsNullOrEmpty(unlock)) hud.ShowHint(unlock, 1.15f);
             }
             Notice();
         }
@@ -202,58 +299,64 @@ namespace DressSort
         {
             bool last = car >= PackBoard.CarCount - 1;
             string title = last ? "满载而归！" : "第 " + (car + 1) + " 辆车出发！";
-            var items = StageItems(car);
+            if (!CurrentTrip) { Expired(); yield break; }
+            int[] mats = app.Wardrobe.PackReward(car);
+            var items = StageItems(mats);
             if (app.Wardrobe.PackStageClaimed(car))
             {
-                yield return Ask(title, "这辆的奖励已经领过", items, "继续", null, null, null, true);
+                SaveTrip();
+                hud.ShowHint("这辆车的奖励已领取");
+                yield return new WaitForSeconds(.42f);
                 yield break;
             }
-            Sfx.Play(SfxId.StageReward);
             Analytics.PackCarClear(car + 1, last);
-            fx.Confetti(hud.transform.position, 40, 1500f, 1f);
-            bool settled = false;
-            int times = 1;
-            yield return Ask(title, "送达奖励", items, "领取", () =>
+            if (!app.Wardrobe.Fits(mats))
             {
                 app.Wardrobe.ClaimPackStage(car, 1);
-                settled = true;
-            }, "双倍领取", () =>
+                SaveTrip();
+                yield return Ask(title, null, items, "继续", null, null, null, car: car);
+                yield break;
+            }
+            int times = 1;
+            yield return Ask(title, null, items, "领取", () =>
+            {
+                if (!CurrentTrip || !app.Wardrobe.ClaimPackStage(car, 1)) times = 0;
+            }, app.Wardrobe.Fits(mats, 2) ? "双倍领取" : null, () =>
             {
                 WatchAd("pack_double", () =>
                 {
-                    app.Wardrobe.ClaimPackStage(car, 2);
-                    times = 2;
-                    settled = true;
+                    if (app.Wardrobe.ClaimPackStage(car, 2)) times = 2;
+                    else if (!app.Wardrobe.ClaimPackStage(car, 1)) times = 0;
                 }, () =>
                 {
-                    app.Wardrobe.ClaimPackStage(car, 1);
-                    hud.ShowToast("广告没看完，先领了单倍");
-                    settled = true;
+                    if (!app.Wardrobe.ClaimPackStage(car, 1)) times = 0;
+                    hud.ShowHint("广告没看完，先领了单倍");
                 });
-            }, true);
-            while (!settled) yield return null;
-            FlyStage(items, times);
+            }, car: car);
+            if (!CurrentTrip) { Expired(); yield break; }
+            SaveTrip();
+            int credited = times > 0 ? app.Wardrobe.PackCredit(car) : 0;
+            if (credited > 0) FlyStage(items, credited, car);
         }
 
-        List<PackHud.PopupItem> StageItems(int car)
+        List<PackHud.PopupItem> StageItems(int[] mats)
         {
             var list = new List<PackHud.PopupItem>();
             GameDatabase db = app.Database;
-            int[] mats = WardrobeService.PackStageMats[Mathf.Clamp(car, 0, WardrobeService.PackStageMats.Length - 1)];
             for (int m = 0; m < mats.Length; m++)
             {
                 if (mats[m] <= 0) continue;
                 Sprite icon = CraftView.MatIcon(db, m);
-                list.Add(new PackHud.PopupItem { Icon = icon, Count = mats[m] });
+                list.Add(new PackHud.PopupItem { Icon = icon, Count = mats[m], Name = CraftCatalog.MatNames[m], Full = !app.Wardrobe.Fits(mats) });
             }
             return list;
         }
 
-        void FlyStage(List<PackHud.PopupItem> items, int times)
+        void FlyStage(List<PackHud.PopupItem> items, int times, int car)
         {
             if (items == null || items.Count == 0) return;
             var bits = new RewardFly.Bit[items.Count];
-            Vector3 origin = hud != null ? hud.transform.position : transform.position;
+            Vector3 origin = hud.RewardOrigin;
             for (int i = 0; i < items.Count; i++)
             {
                 bits[i] = new RewardFly.Bit
@@ -261,6 +364,8 @@ namespace DressSort
                     sprite = items[i].Icon,
                     count = items[i].Count * Mathf.Max(1, times),
                     world = origin,
+                    aimed = true,
+                    aim = hud.Node(car).position,
                     nudge = (i - (items.Count - 1) * 0.5f) * 96f,
                 };
             }
@@ -272,15 +377,18 @@ namespace DressSort
         void OnRefill()
         {
             if (Locked || board.Won) return;
+            if (!CurrentTrip) { Expired(); return; }
             if (!board.CanRefill)
             {
                 Sfx.Play(SfxId.Deny);
                 fx.Shake((RectTransform)hud.refillButton.transform, 8f, 0.2f);
-                hud.ShowToast("衣架都满了，先倒一倒");
+                hud.ShowHint(board.OutOfSteps ? "步数用完了，先上车" : board.DeliveredAll
+                    ? "本车已补完，整理剩下的衣服" : "箱子都满了，先移一移");
                 return;
             }
-            Sfx.Play(SfxId.Tap);
+            hud.ShowHint(null);
             List<PackBoard.Drop> drops = board.Refill();
+            if (drops.Count > 0) SaveFirstAction();
             StartCoroutine(RefillRoutine(drops));
         }
 
@@ -299,39 +407,65 @@ namespace DressSort
         void Notice()
         {
             if (board == null || board.Won || popupOpen || !board.IsStuck) return;
+            // 微信可能在救援弹窗或广告期间回收游戏，断点必须停在卡住的这一步。
+            SaveTrip();
             StartCoroutine(StuckRoutine());
         }
 
         IEnumerator StuckRoutine()
         {
-            Sfx.Play(SfxId.Stuck);
-            WxBridge.Vibrate(WxBridge.Buzz.Heavy);
-            bool canAddColumn = !board.IsOpen(PackBoard.AdColumn);
-            string sub = canAddColumn ? "看个视频，多开一条衣架接着放" : "看个视频，把每列顶上的衣服收回去";
-            string adLabel = canAddColumn ? "加一列" : "收起衣服";
-            bool watched = false;
-            yield return Ask("衣架堵住了", sub, null, "重新开始", () => Restart(false), adLabel, () =>
+            popupOpen = true;
+            yield return new WaitForSeconds(.30f);
+            if (!CurrentTrip) { Expired(); yield break; }
+            bool steps = board.CanExtend;
+            bool blocked = board.SpaceBlocked;
+            bool addBin = blocked && !board.IsOpen(PackBoard.AdColumn);
+            string title = board.OutOfSteps ? "步数用完了" : "箱子满了";
+            string space = addBin ? "加一个空箱" : "收起箱顶的衣服";
+            string help = steps ? "增加 " + PackBoard.BonusSteps + " 步" + (blocked ? "，再" + space : "") : space;
+            string scene = steps ? blocked ? "pack_steps_space" : "pack_steps"
+                : addBin ? "pack_revive_column" : "pack_revive_take";
+            string action = steps ? "看广告 +" + PackBoard.BonusSteps + "步" : "看广告复活";
+            bool rescued = false;
+            List<PackBoard.Drop> taken = null;
+            int run = runId;
+            Analytics.PackBlocked(board, scene);
+            hud.ShowHint(null);
+            int left = app.Wardrobe.PackPlaysLeft;
+            FailureSheet sheet = null;
+            bool CanChoose() => run == runId && !adBusy && !rescued && board != null && board.IsStuck;
+            void Retry()
             {
-                WatchAd(canAddColumn ? "pack_revive_column" : "pack_revive_take", () => watched = true, () =>
+                if (!CanChoose() || view.Busy || app.Wardrobe.PackPlaysLeft <= 0) return;
+                if (!CurrentTrip || !app.Wardrobe.EndPack(ticket)) { Expired(); return; }
+                sheet.Close();
+                BeginTrip();
+            }
+            void Rescue()
+            {
+                if (!CanChoose()) return;
+                sheet.SetBusy(true);
+                WatchAd(scene, () =>
                 {
-                    hud.ShowToast("广告没看完");
-                    Notice();
-                });
-            }, false);
-            if (!watched) yield break;
-            while (view.Busy) yield return null;
-            if (canAddColumn)
-            {
-                board.UnlockAd();
-                view.Refresh();
-                hud.ShowToast("多了一条衣架，接着整理");
+                    if (steps) board.Extend();
+                    if (addBin) board.UnlockAd();
+                    else if (blocked) taken = board.Revive();
+                    SaveTrip();
+                    rescued = true;
+                }, () => sheet.ShowError("未获得救援，请看完广告"));
             }
-            else
-            {
-                List<PackBoard.Drop> taken = board.Revive();
-                yield return view.PlayRevive(taken);
-                hud.ShowToast("顶上的衣服收回去了，补充时会先落回同款");
-            }
+            string progress = blocked ? help : "还差 " + (board.CurrentSeats - board.SeatsFilled) + " 箱";
+            sheet = FailureSheet.Open(hud.popupLayer, title, "第 " + (board.Car + 1) + " 辆车   ·   " + progress,
+                action, Rescue, left > 0 ? "再玩一局   剩 " + left + " 次" : null, Retry,
+                "结束本局", () => { if (CanChoose()) EndTrip(); }, SfxId.PackStuck);
+            while (!rescued && run == runId) yield return null;
+            if (run != runId) yield break;
+            sheet.Close();
+            if (taken != null) yield return view.PlayRevive(taken);
+            else view.Refresh();
+            popupOpen = false;
+            Sfx.Play(SfxId.Hop);
+            hud.ShowHint("已" + help, 1.5f);
             RefreshChrome();
             Notice();
         }
@@ -339,20 +473,30 @@ namespace DressSort
         // ------------------------------------------------------------ 公共
 
         IEnumerator Ask(string title, string sub, List<PackHud.PopupItem> items, string primary, UnityAction onPrimary,
-            string ad, UnityAction onAd, bool rays)
+            string ad, UnityAction onAd, int car = -1)
         {
             popupOpen = true;
-            yield return hud.Popup(title, sub, items, primary, onPrimary, ad, onAd, rays);
+            hud.ShowHint(null);
+            yield return hud.Popup(title, sub, items, primary, onPrimary, ad, onAd, car);
+            // The popup closes faster than the WeChat video. Wait for the actual callback.
+            while (adBusy) yield return null;
             popupOpen = false;
         }
 
         void WatchAd(string scene, System.Action success, System.Action fail = null)
         {
+            if (adBusy) return;
+            if (!CurrentTrip) { Expired(); return; }
+            int requestRun = runId;
+            adBusy = true;
             string unit = WxBridge.ActivityAdUnitId;
             bool tracked = !string.IsNullOrEmpty(unit);
             if (tracked) Analytics.AdRequest(scene, unit);
             WxBridge.ShowRewarded(unit, () =>
             {
+                if (requestRun != runId) return;
+                adBusy = false;
+                if (!CurrentTrip) { Expired(); return; }
                 if (tracked)
                 {
                     Analytics.AdShow(scene, unit);
@@ -361,6 +505,9 @@ namespace DressSort
                 success?.Invoke();
             }, earlyClose =>
             {
+                if (requestRun != runId) return;
+                adBusy = false;
+                if (!CurrentTrip) { Expired(); return; }
                 if (tracked)
                 {
                     if (earlyClose) Analytics.AdClose(scene, unit, false);
@@ -368,13 +515,14 @@ namespace DressSort
                 }
                 Sfx.Play(SfxId.Deny);
                 if (fail != null) fail();
-                else hud.ShowToast(earlyClose ? "广告没看完" : "广告暂未准备好");
+                else hud.ShowHint(earlyClose ? "广告没看完" : "广告暂未准备好");
             });
         }
 
         void RefreshChrome()
         {
             if (hud == null || board == null) return;
+            hud.ShowOrder(board, view.SpriteFor(board.PriorityType));
             bool idle = !view.Busy;
             hud.SetActions(board.CanBoard && idle, board.CanRefill && idle);
             if (!view.Busy)
@@ -384,37 +532,26 @@ namespace DressSort
         void Update()
         {
             if (board == null || hud == null) return;
-            hud.SetActions(board.CanBoard && !view.Busy && !popupOpen, board.CanRefill && !view.Busy && !popupOpen);
+            bool idle = !Locked;
+            hud.SetActions(idle && board.CanBoard, idle && board.CanRefill);
         }
 
-        ItemDef[] PickPalette()
+        // Explicit, synchronously available styles keep both trips independent of wardrobe/catalog order.
+        static readonly string[][] TripDresses =
         {
-            var pool = new List<ItemDef>();
-            var fallbackPool = new List<ItemDef>();
-            List<ItemDef> dresses = app.Database.ItemsInSlot(ItemSlot.Dress);
-            for (int i = 0; i < dresses.Count; i++)
+            new[] { "teal_sailor", "strawberry", "honey_bow", "grape_school", "black_ribbon" },
+            new[] { "cherry_red", "sky_dot", "matcha_pinafore", "ivory_lace", "navy_stripe" }
+        };
+
+        ItemDef[] PickPalette(int trip)
+        {
+            string[] ids = TripDresses[PackOrder.Theme(trip) - 1];
+            var picked = new ItemDef[ids.Length];
+            for (int i = 0; i < ids.Length; i++)
             {
-                ItemDef item = dresses[i];
-                if (item == null || !item.boardEligible || item.id == "mystery") continue;
-                // 优先抽取首发 Resources/Board25D 同步精灵裙，确保活动衣架零白闪即时出图
-                if (WardrobeStyleCatalog.IsResourcesBoard25D(item.id) || item.ResolveIcon() != null)
-                    pool.Add(item);
-                else
-                    fallbackPool.Add(item);
+                picked[i] = app.Database.Find(ids[i]);
+                if (picked[i] == null) return System.Array.Empty<ItemDef>();
             }
-            if (pool.Count < PackBoard.MaxColors)
-                pool.AddRange(fallbackPool);
-            for (int i = pool.Count - 1; i > 0; i--)
-            {
-                int j = Random.Range(0, i + 1);
-                ItemDef tmp = pool[i];
-                pool[i] = pool[j];
-                pool[j] = tmp;
-            }
-            int count = Mathf.Min(PackBoard.MaxColors, pool.Count);
-            var picked = new ItemDef[count];
-            for (int i = 0; i < count; i++)
-                picked[i] = pool[i];
             return picked;
         }
     }

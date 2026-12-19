@@ -1,0 +1,107 @@
+{
+  "theme": "custom",
+  "ageRating": "8+",
+  "kvPath": "Tools/wechat/atelier.png",
+  "logoPath": "Tools/wechat/title.png",
+  "versionSource": "ProjectSettings/ProjectSettings.asset",
+  "compliance": {
+    "copyrightOwner": "深圳幸运呱科技有限公司"
+  },
+  "badgeLayout": {
+    "width": 110,
+    "top": 95,
+    "left": 150
+  },
+  "customAssets": {
+    "plate": "gradient",
+    "slot": "Tools/wechat/zip-tape.png",
+    "fill": "Assets/DressSort/AtlasSources/Ui3D/launch_teeth.png",
+    "head": "Assets/DressSort/AtlasSources/Ui3D/launch_zip.png",
+    "divider": "dots"
+  },
+  "bottomGradient": {
+    "rgb": [
+      239,
+      237,
+      255
+    ],
+    "maxAlpha": 0.89,
+    "height": 495,
+    "power": 1.4
+  },
+  "fonts": {
+    "titleFont": "Assets/DressSort/Resources/Fonts/UiFont.ttf",
+    "bodyFont": "Assets/DressSort/Resources/Fonts/UiFontMedium.ttf",
+    "metaFont": "Assets/DressSort/Resources/Fonts/UiFontMedium.ttf"
+  },
+  "style": {
+    "adviceTitleSize": 32,
+    "adviceBodySize": 27,
+    "metaPrimarySize": 25,
+    "verSize": 22,
+    "vignetteOpacity": 0,
+    "titleColor": [
+      68,
+      44,
+      103,
+      255
+    ],
+    "adviceColor": [
+      64,
+      50,
+      94,
+      255
+    ],
+    "metaPrimary": [
+      71,
+      53,
+      105,
+      255
+    ],
+    "verColor": [
+      83,
+      64,
+      128,
+      255
+    ],
+    "shadowColor": [
+      255,
+      255,
+      255,
+      155
+    ]
+  },
+  "barLayout": {
+    "barW": 384,
+    "barH": 18,
+    "barBottom": 207,
+    "textH": 40,
+    "barFillHex": "#CCA6B8",
+    "textColorHex": "#442C67",
+    "slotWidthPx": 744,
+    "slotHeightPx": 120,
+    "slotOffsetY": 0,
+    "completeText": "正在整理衣橱"
+  },
+  "outputs": {
+    "unityCover": "Assets/DressSort/Resources/AtelierLaunch.jpg",
+    "unityBarFill": "Assets/DressSort/AtlasSources/Ui3D/launch_teeth.png",
+    "unityBarHead": "Assets/DressSort/AtlasSources/Ui3D/launch_zip.png",
+    "wechatCover": "Assets/DressSort/Art/Loading/loading.jpg",
+    "gameJs": "wechat-minigame/minigame/game.js",
+    "jpegQuality": 94,
+    "jpegSubsampling": 0
+  },
+  "logoLayout": {
+    "maxWidth": 744,
+    "maxHeight": 252,
+    "centerY": 340,
+    "glowColor": [
+      255,
+      245,
+      217
+    ],
+    "glowOpacity": 0.21,
+    "shadowOpacity": 0.38
+  }
+}

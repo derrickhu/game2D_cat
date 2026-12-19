@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一裙又一裙 · 关卡裙装试样</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6fc;color:#1d2442;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:1076px;margin:auto;padding:36px 32px 42px}
+header,.row,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:26px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3.3vw,34px);font-weight:780;letter-spacing:.02em}
+h2{font-size:19px}p{font-size:14px;color:#555f7e;margin:12px 0 0}
+b{font-size:13px;color:#6557a6;letter-spacing:.09em}
+a{color:#4e4399;font-weight:600;text-decoration:none}
+a:hover{text-decoration:underline}
+a.primary{color:white;background:#384e97;padding:.72em 1.25em;border-radius:30px;white-space:nowrap;box-shadow:0 3px 0 #233467}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+article{min-width:0}
+.row{min-height:44px;margin-bottom:10px;flex-wrap:wrap;gap:6px}
+nav{padding:3px;background:#e7e8f6;gap:2px;border-radius:13px}
+button{color:#474e6b;cursor:pointer;background:none;border:none;border-radius:10px;padding:7px 12px;font-size:14px;line-height:1.35;font-family:inherit;font-weight:600}
+button[aria-pressed=true]{box-shadow:0 1px 4px #35366f28;color:#374993;background:white}
+button:focus-visible,a:focus-visible{outline:3px solid #6789ef}
+.board,video{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:20px;background:#3c4f8a;overflow:hidden;box-shadow:0 4px 14px #24315e15}
+.board img{position:absolute;width:100%;left:0;top:-36.4%;user-select:none}
+.board img[hidden]{display:none}
+section{margin:30px 0 25px}
+.gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+figure{margin:0;display:flex;align-items:center;background:#3c4f8a;border-radius:16px;padding:9% 5%;justify-content:space-between}
+.fold{width:39%;height:auto}
+.open{position:relative;width:55%;overflow:hidden;display:block}
+.open img{position:absolute;display:block;max-width:none}
+footer{margin-top:24px;border-top:1px solid #dee1ee;padding:17px 0;flex-wrap:wrap}
+@media(max-width:865px){.panel{gap:16px}h2{font-size:16px}button{padding:7px 9px}main{padding:24px 16px}.gallery{gap:8px}}
+@media(max-width:715px){.panel{grid-template-columns:1fr;gap:18px}.gallery{grid-template-columns:repeat(2,1fr)}header{margin-bottom:12px}a.primary{font-size:13px}.row{margin-bottom:6px}footer{font-size:13px}h1{font-size:23px}}
+@media(max-width:380px){button{padding:6px 7px}main{padding:20px 10px}}
+</style></head><body>
+<main>
+<header><div><b>一裙又一裙　/　美术试样</b><h1>关卡小裙子</h1></div><a class="primary" href="try-on.mp4">▶　看关卡实录</a></header>
+<div class="panel">
+<article>
+<div class="row"><h2>第 9 关 · 同盘对照</h2>
+<nav aria-label="切换棋盘图稿" id="version"><button aria-pressed="false">当前版</button><button aria-pressed="false">去调色</button><button aria-pressed="true">新图</button></nav></div>
+<div class="board"><img src="base9.png" alt="第九关当前版本" hidden><img src="raw9.png" alt="只取消棋盘调色" hidden><img src="felt9.png" alt="第九关展开裙试样"></div>
+<p aria-live="polite" id="note">留意第四排的水手裙。粉色领结和白色裙边让它在小尺寸下也好认。</p>
+</article>
+<article>
+<div class="row"><h2>裙摆特写 · 12 款</h2><nav id="speed" aria-label="回放速度"><button aria-pressed="false">慢放</button><button aria-pressed="true">原速</button></nav></div>
+<video src="drape.mp4" muted playsinline controls loop aria-label="三组裙子错时摆动的引擎录屏"></video>
+<p>看领口和下摆的时间差。特写用同一套网格，单独演示回摆，棋盘里的动作更轻。</p>
+</article>
+</div>
+<section>
+<div class="row"><h2>左边是活动里的折叠装，右边是关卡试样</h2><a href="atelier.png">查看展开裙原图 ↗</a></div>
+<div class="gallery"></div>
+</section>
+<footer><a href="compare-720.png">第 5 关完整对照 ↗</a><a href="compare-1170.png">第 9 关完整对照 ↗</a><a href="catalog.csv">96 款制作清单 ↗</a></footer>
+</main>
+<script>
+const video=document.querySelector('video');
+video.muted=true;
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)video.play().catch(()=>{});
+const text=['模型出图加上布料调色。第二排的黑裙和紫裙上，领结和裙褶比较容易缩成一片。','在当前版同一帧关闭棋盘调色。紫、绿更亮，水手裙上的高光仍然很硬。',document.querySelector('#note').textContent];
+function select(id,apply){
+ const btns=document.querySelectorAll('#'+id+' button');
+ btns.forEach((el,i)=>el.onclick=()=>{btns.forEach(b=>b.setAttribute('aria-pressed',b===el));apply(i)});
+}
+select('version',i=>{document.querySelectorAll('.board img').forEach((im,j)=>im.hidden=i!==j);document.querySelector('#note').textContent=text[i]});
+select('speed',i=>{video.playbackRate=i===0?.5:1;video.play().catch(()=>{})});
+for(const [key,name,x,y,w,h] of [["teal_sailor", "泳池水手裙", 28, 55, 335, 323], ["strawberry", "草莓开衫裙", 376, 54, 335, 323], ["honey_bow", "蜂蜜蝴蝶结裙", 727, 54, 330, 322], ["grape_school", "葡萄校服", 24, 391, 340, 323], ["black_ribbon", "黑裙白结", 373, 391, 338, 323], ["cherry_red", "樱桃红裙", 721, 391, 343, 320], ["sky_dot", "天空波点裙", 16, 727, 349, 330], ["matcha_pinafore", "抹茶背带裙", 370, 728, 344, 329], ["ivory_lace", "象牙蕾丝裙", 719, 727, 351, 330], ["navy_stripe", "海军条纹裙", 19, 1072, 346, 336]]){
+ const group=document.createElement('figure');
+ group.innerHTML='<img class="fold" src="../../Assets/DressSort/AtlasSources/Ui3D/parcel_fold_'+key+'.png" alt="'+name+'活动折叠图"><span class="open"><img src="atelier.png" alt="'+name+'展开图"></span>';
+ const open=group.lastChild;
+ open.style.aspectRatio=w+'/'+h;
+ Object.assign(open.firstChild.style,{width:1086*100/w+'%',left:-100*x/w+'%',top:-100*y/h+'%'});
+ document.querySelector('.gallery').append(group);
+}
+</script></body></html>

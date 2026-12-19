@@ -74,6 +74,7 @@ namespace DressSort
         static void OnShow(string scene, string refAppId, Dictionary<string, string> query)
         {
             if (!_ready || Application.isEditor) return;
+            GmAccess.Foreground();
             if (_lastHideMs <= 0) return;
             long bgMs = Math.Max(0L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _lastHideMs);
             _lastHideMs = 0;
@@ -109,7 +110,7 @@ namespace DressSort
             });
         }
 
-        public static void LevelClear(int stars)
+        public static void LevelClear()
         {
             if (!_levelOpen) return;
             _levelOpen = false;
@@ -119,7 +120,6 @@ namespace DressSort
             {
                 ["level_name"] = _levelName,
                 ["mode"] = "stage",
-                ["stars"] = stars,
             });
         }
 
@@ -218,25 +218,16 @@ namespace DressSort
             });
         }
 
-        public static void StageSelect(string stageName, int stageIndex)
-        {
-            Ensure();
-            if (Application.isEditor) return;
-            PublishSdk.Analytics.Track("stage_select", new Dictionary<string, object>
-            {
-                ["stage_name"] = stageName ?? "",
-                ["stage_index"] = stageIndex,
-            });
-        }
-
-        public static void QuestClaim(int taskIndex, int targetLevel)
+        public static void QuestClaim(int tier, int completed, int buttons)
         {
             Ensure();
             if (Application.isEditor) return;
             PublishSdk.Analytics.Track("quest_claim", new Dictionary<string, object>
             {
-                ["task_index"] = taskIndex,
-                ["target_level"] = targetLevel,
+                ["required_count"] = TaskCatalog.Required(tier),
+                ["completed_count"] = completed,
+                ["reward_type"] = "button",
+                ["reward_count"] = buttons,
             });
             Flush();
         }
@@ -246,6 +237,21 @@ namespace DressSort
             Ensure();
             if (Application.isEditor) return;
             PublishSdk.Analytics.Track("pack_start", new Dictionary<string, object> { ["play_number"] = playNumber });
+        }
+
+        public static void PackBlocked(PackBoard board, string offer)
+        {
+            if (Application.isEditor || !board.IsDaily) return;
+            Ensure();
+            PublishSdk.Analytics.Track("pack_blocked", new Dictionary<string, object>
+            {
+                ["route"] = board.Route + 1,
+                ["car_index"] = board.Car + 1,
+                ["rule"] = board.Rule.ToString(),
+                ["seats"] = board.SeatsFilled,
+                ["steps_left"] = board.StepsLeft,
+                ["offer"] = offer
+            });
         }
 
         public static void PackCarClear(int carIndex, bool won)

@@ -28,6 +28,7 @@ namespace DressSort
             public float startSize;
             public Color tint;
             public bool flip;
+            public bool billow;
         }
 
         static readonly Color Cocoa = new Color32(0x4A, 0x26, 0x2C, 0xFF);
@@ -156,6 +157,7 @@ namespace DressSort
             bit.startSize = size;
             bit.tint = tint;
             bit.flip = false;
+            bit.billow = false;
             bits.Add(bit);
             return bit;
         }
@@ -181,6 +183,8 @@ namespace DressSort
                 bit.rect.Rotate(0f, 0f, bit.spin * dt);
                 float k = Mathf.Clamp01(bit.age / bit.life);
                 float scale = 1f + bit.grow * k;
+                if (bit.billow)
+                    scale *= (.48f + .52f * Ease.OutCubic(k * 3.6f)) * (1f - .56f * k * k);
                 float sx = bit.flip ? Mathf.Max(0.2f, Mathf.Abs(Mathf.Cos(bit.age * 7f + i))) : 1f;
                 bit.rect.localScale = new Vector3(scale * sx, scale, 1f);
                 Color c = bit.tint;
@@ -208,37 +212,31 @@ namespace DressSort
 
         // ------------------------------------------------------------ 组合效果
 
-        /// <summary>落地扬起的 Q 版云环微尘（棚拍手绘云环 fx_vfx_puff + 柔和星尘）。</summary>
-        public void Puff(Vector3 world, float size)
+        // The garment lands between the puffs. Keep its waist and collar visible.
+        public void HemPuff(Vector3 world, float size)
         {
-            Vector2 at = Local(world);
-            Sprite puffSp = Ui3DKits.GetSprite("fx_vfx_puff", false);
-            if (puffSp != null)
+            Vector2 at = Local(world) + Vector2.down * (.27f * size);
+            Billow(at, size, .32f, .32f);
+        }
+
+        // The delivery van and bins emit the same clouds from a single point.
+        public void Puff(Vector3 world, float size) => Billow(Local(world), size, .1f, .44f);
+
+        void Billow(Vector2 at, float size, float spread, float diameter)
+        {
+            Sprite cloud = Ui3DKits.GetSprite("fx_vfx_puff");
+            Sprite small = db != null && db.boardPuff != null ? db.boardPuff : cloud;
+            for (int i = 0; i < 2; i++)
             {
-                Bit ring = Spawn(puffSp, at + new Vector2(0f, -size * 0.10f), size * 0.58f,
-                    new Color(1f, 1f, 1f, 0.92f), additive: false);
-                if (ring != null)
-                {
-                    ring.grow = 1.05f;
-                    ring.life = 0.28f;
-                    ring.spin = Random.Range(-35f, 35f);
-                }
-            }
-            Sprite sprite = db != null ? db.boardPuff : null;
-            int count = puffSp != null ? 2 : 4;
-            for (int i = 0; i < count; i++)
-            {
-                float side = i % 2 == 0 ? -1f : 1f;
-                float s = size * Random.Range(0.28f, 0.40f);
-                Bit bit = sprite != null
-                    ? Spawn(sprite, at + new Vector2(side * size * 0.18f, -size * 0.05f), s, Color.white)
-                    : Spawn(UiKit.Circle, at, s * 0.55f, new Color(1f, 1f, 1f, 0.85f));
+                float side = i == 0 ? -1f : 1f;
+                var bit = Spawn(i == 0 ? cloud : small, at + new Vector2(side * spread, .035f * i) * size,
+                    size * diameter * (1f - .17f * i), Color.white);
                 if (bit == null) continue;
-                bit.velocity = new Vector2(side * Random.Range(150f, 270f), Random.Range(45f, 130f));
-                bit.drag = 5.5f;
-                bit.life = Random.Range(0.28f, 0.38f);
-                bit.grow = 0.35f;
-                bit.spin = side * Random.Range(30f, 90f);
+                bit.billow = true;
+                bit.velocity = new Vector2(side * 1.03f, .47f + i * .29f) * size;
+                bit.drag = 6f;
+                bit.life = .32f - .045f * i;
+                bit.spin = side * 62f;
             }
         }
 

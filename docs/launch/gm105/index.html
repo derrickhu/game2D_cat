@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · GM 权限验收</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f1f4ff;color:#1c2c61;margin:0}main{max-width:1160px;margin:auto;padding:42px 28px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4.6vw,38px);line-height:1.5}h2{font-size:21px;margin-top:36px}p{margin-top:6px;color:#525f80}small{color:#3861bf;font-weight:750;letter-spacing:.08em}
+nav{margin:24px 0 18px;display:flex;gap:10px;flex-wrap:wrap}button{border-radius:30px;font:inherit;font-weight:650;background:white;color:#40578d;padding:9px 18px;cursor:pointer;border:1px solid #d3dbf5}button[aria-pressed=true]{background:#2457cf;color:white;border-color:#2457cf}
+section{margin-top:18px;display:grid;gap:24px;grid-template-columns:repeat(3,minmax(0,1fr))}figure{margin:0}figcaption{margin:9px 0;font-weight:bold}img{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 4px 16px #26479e19}
+@media(max-width:700px){section{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}main{padding:24px 14px}h2{font-size:18px}button{font-size:14px}figcaption,p{font-size:14px}}
+</style>
+<main>
+<small>一裙又一裙　/　1.0.105</small>
+<h1>GM 入口和权限验收</h1>
+<p>团结引擎 Play Mode 截图，使用模拟身份和隔离存档。点击图片可查看原尺寸。</p>
+<nav><button data-width="1170" aria-pressed="true">1170 × 2532</button><button data-width="720" aria-pressed="false">720 × 1280</button></nav>
+<h2>首页和权限</h2>
+<p>普通账号隐藏 GM。白名单通过后，首页左下角出现入口。功能按账号权限分别显示。</p>
+<section id="access"></section>
+<h2>子面板和清档</h2>
+<p>版本号在 3 秒内连点 5 次打开账号诊断。清档截图来自本地编辑器，微信端还需通过云端校验。</p>
+<section id="tools"></section>
+<h2>改造前</h2>
+<p>旧版首页单独显示重置，GM 只支持编辑器和开发工具。</p>
+<section id="before"></section>
+</main>
+<script>
+const groups={access:[['ordinary','普通账号'],['home','白名单账号'],['gm','完整权限']],tools:[['level','仅选关权限'],['diagnostic','账号诊断'],['shoes','解锁装扮'],['workshop','工坊发放'],['confirm','清档前确认'],['fresh','确认后回到新手关']],before:[['home','旧版首页'],['gm','旧版 GM']]};
+function show(width){
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.width===width)));
+ Object.entries(groups).forEach(([name,items])=>{
+ const area=document.getElementById(name);
+ area.replaceChildren();
+ for(const [suffix,title] of items){
+  const figure=document.createElement('figure'),link=document.createElement('a'),img=new Image(),caption=document.createElement('figcaption');
+  img.alt=caption.textContent=title;img.width=+width;img.height=width==='1170'?2532:1280;
+  img.src=link.href=(name==='before'?'before':'after')+'-'+width+'-'+suffix+'.jpg';link.target='_blank';link.rel='noopener';
+  link.append(img);figure.append(link,caption);area.append(figure);
+ }
+ });
+}
+document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.width)));
+show('1170');
+</script>
+</html>

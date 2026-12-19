@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_aqua_aurora
   displayName: "\u6781\u5149\u8776\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.7764706, g: 0.65882355, b: 1, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

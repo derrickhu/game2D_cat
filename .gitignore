@@ -33,6 +33,8 @@ sysinfo.txt
 node_modules/
 *.local
 npm-debug.log*
+/Assets/UnityMCP/Log/*.log
+/Assets/UnityMCP/Log/*.log.meta
 
 # 微信小游戏产物和 133MB 的转换 SDK（从 black-rosa 拷）
 /wechat-minigame/
@@ -55,3 +57,9 @@ npm-debug.log*
 /Tools/ai3d/full_batch/raw/
 /Tools/ai3d/full_batch/inputs/
 /Tools/ai3d/full_batch/cutout_qa_*.png
+
+# 抖音产物及仅挂载到影子工程的字节 SDK
+/douyin-minigame/
+/Packages/com.bytedance.ttsdk/
+/Packages/com.bytedance.starksdk/
+/ThirdParty/DouyinSDK/

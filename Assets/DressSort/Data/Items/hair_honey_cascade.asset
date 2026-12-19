@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_honey_cascade
   displayName: "\u8702\u871C\u4FA7\u7011"
   slot: 2
-  icon: {fileID: 21300000, guid: 4f3d963af95e401a8577f0ce143ae075, type: 3}
-  worn: {fileID: 21300000, guid: 9feaef0a3b8248088ae4ab84d3e5e619, type: 3}
-  wornBack: {fileID: 21300000, guid: bcf587f2af8f48558ce2ac1dd33a280c, type: 3}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.78431374, b: 0.2901961, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

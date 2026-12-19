@@ -15,10 +15,6 @@ MonoBehaviour:
   id: silk_porcelain_blue
   displayName: "\u84DD\u82B1\u4E1D\u7EE3\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.235294, g: 0.462745, b: 0.760784, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

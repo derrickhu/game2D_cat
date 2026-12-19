@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>衣橱专车 · 每日加赛验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ff;color:#22315a;font:16px/1.75 system-ui,"PingFang SC",sans-serif}main{max-width:1130px;margin:auto;padding:30px clamp(12px,4vw,45px)}
+h1,h2{line-height:1.3;margin:.5em 0}h1{font-size:clamp(24px,4vw,36px)}h2{margin-top:1.3em;font-size:22px}header,section{padding:20px 24px;border-radius:20px;background:white}header{background:#1e305d;color:white}small,header a{color:#d1edff}a{color:#2b509b;text-underline-offset:4px}img{display:block;width:100%;border-radius:16px;margin:8px 0}details{margin:12px auto}summary{cursor:pointer;font-weight:650;color:#2b509b}nav{display:flex;gap:8px 22px;flex-wrap:wrap}p{margin:.6em 0}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid #e0e7f3;padding:.65em .3em;vertical-align:top}th{width:20%}ul{padding-left:1.2em;margin:.6em 0}li+li{margin-top:.6em}@media(max-width:600px){section,header{padding:16px}th{width:26%}}
+</style>
+<main>
+<header><small>一裙又一裙　/　微信 1.0.93　/　2026.12.18</small>
+<h1>衣橱专车每天免费玩两次，看广告可加赛一次</h1>
+<p>第二趟结束回到首页时，弹出“专车加赛”。关闭后可以从首页活动或每日任务再次打开。完整看完视频直接开第三趟，不消耗体力。第三趟结束后只提示当天次数已用完。</p>
+</header>
+<h2>改版前后</h2>
+<a href="compare-720.png"><img alt="720 × 1280 下，旧版底部短提示、居中加赛邀请和今日次数已用完" src="compare-720.png"></a>
+<details><summary>长屏对照　1170 × 2532</summary>
+<a href="compare-1170.png"><img alt="长屏的三种活动提示" src="compare-1170.png"></a></details>
+<nav><a href="home.png">首页角标</a><a href="offer.png">加赛邀请</a><a href="cancel.png">提前关闭</a><a href="error.png">加载失败</a><a href="board.png">第三趟开局</a><a href="done.png">次数用完</a><a href="summary2.png">第二趟结算</a><a href="summary3.png">第三趟结算</a></nav>
+<h2>测试结果</h2>
+<section>
+<table>
+<tr><th>次数和存档</th><td>免费次数从 2 降到 0。第二趟仍在进行时不能另开一局。加赛立即保存初始断点，补货后模拟暂停、重读存档并继续，局号和进度保持不变。加赛后不能开第四局，体力未变化。</td></tr>
+<tr><th>奖励和难度</th><td>加赛沿用第一趟的衣服和四辆车的材料奖励，棋盘从前三天的第一趟选取。七天均回放到最后一次上车并通关。本机从第二趟和第三趟最后一车的断点实测领奖、回首页提示。</td></tr>
+<tr><th>广告</th><td>模拟提前关闭、广告不可用、重复点击、重复成功、跨日后旧回调。按广告位分别缓存实例。微信分支以替身测试 5 个广告位，共 25 次请求，只有完整观看的 5 次发奖。导出包两套广告模块均验证了关闭、播放失败和无填充的回调归属。</td></tr>
+<tr><th>运行检查</th><td>编辑器 45 项回归和 6 项专项检查通过。两个尺寸各 19 项流程断言通过，无运行异常或缺图。两种字重覆盖所查界面的 235 个字符。截图为团结引擎运行画面。</td></tr>
+<tr><th>资源</th><td>压缩数据首包 42,442,586 字节，约 40.48 MiB，比 1.0.92 减少 19,511 字节。29 个美术分包均通过哈希检查。本轮复用小车与云朵小猫，未引入新图，11 项历史下线资源没有回包。</td></tr>
+<tr><th>交付记录</th><td>微信导出 7 项通过，首包 HTTP 200，CDN 复检待传 0。北京时间 2026/12/18 21:45:12 微信开发版本 1.0.93 上传成功，微信实传代码包 7.26 MB。未切换体验版指向，未上报独立经分版本中心，未提审或上线。</td></tr>
+</table>
+<h2>发现和修正</h2>
+<ul>
+<li>原提示紧挨首页开始按钮。现在两种状态都居中，弹窗显示期间阻止点击背景，关闭入口保持可见。</li>
+<li>原专车只支持两条路线和两套材料表。新增的第三趟有独立局号，选择已有的可解路线，领奖使用对应材料表。</li>
+<li>第一次测试尝试恢复已通关存档，随后改从最后一次上车前恢复。另一次测试预置的进度被旧页面退出时的自动存档覆盖，调整为先离开页面再准备存档，增加断点一致性断言。</li>
+</ul>
+<h2>真机待验</h2>
+<ul><li>弱网、无广告、播放途中切后台、完整观看后返回。核对声音恢复、只开一局、次数不重复消耗。</li>
+<li>微信跨日与多端存档同步，特别是广告播放中跨日、第三趟恢复、前一天广告延迟返回。</li>
+<li>不同屏幕的胶囊区、底部手势区及微信广告平台实际记录的广告位。</li></ul>
+</section>
+</main>
+</html>

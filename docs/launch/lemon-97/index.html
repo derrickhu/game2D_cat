@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>柠檬衬衫裙 · 一裙又一裙 1.0.97</title>
+<style>
+*{box-sizing:border-box}body{background:#fffbef;color:#353420;font:16px/1.75 "PingFang SC","Microsoft YaHei",sans-serif;margin:0}
+main{width:min(1060px,92%);margin:36px auto 80px}header{padding:14px 0}small{font-weight:700;color:#86600b;letter-spacing:.08em}
+h1,h2{color:#224e3b;line-height:1.2;margin:.5em 0}h1{font-size:clamp(34px,6vw,60px)}h2{font-size:24px;margin-top:1.8em}p{max-width:48em}a{color:#206448;text-underline-offset:4px}figure{margin:0}figcaption{font-size:14px;color:#625634;text-align:center;padding:.6em 0}
+img,video{display:block;width:100%;height:auto;border-radius:16px}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sheet{border-block:1px dashed #cba742;padding:1em 0}
+ul{padding-left:1.25em}li{margin:.6em 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:16px}
+table{border-collapse:collapse;width:100%;background:#fffef9;border-block:2px solid #e6c462}th,td{text-align:left;vertical-align:top;padding:14px 12px;border-bottom:1px solid #ebdfbf}th{color:#225740;white-space:nowrap}
+@media(max-width:620px){.flow{grid-template-columns:1fr 1fr}.film{grid-column:span 2;grid-row:1;width:min(75%,300px);margin:auto}td,th{padding:10px 5px;font-size:14px}main{margin-top:15px}}
+</style>
+<main>
+<small>一裙又一裙　/　微信开发版 1.0.97　/　2026.12.18</small>
+<h1>奶黄柠檬裙</h1>
+<p>泡泡袖和裙褶改用暖色阴影，白领、珍珠扣和柠檬保持不同亮度。试穿指引只压暗衣柜抽屉，完整保留上方人物的颜色。</p>
+<figure><a href="reference.png"><img src="reference.png" alt="对照工坊小图和同姿势试穿"></a><figcaption>工坊小图　 /　 1.0.96　 /　 1.0.97</figcaption></figure>
+<figure><a href="look.png"><img src="look.png" alt="旧版、新版、背面"></a><figcaption><a href="fabric.png">同机位近景</a>　 /　 原版试穿、新版正面和背面</figcaption></figure>
+<h2>试穿与转身</h2>
+<div class="flow">
+<figure><a href="workshop.png"><img src="workshop.png" alt="工坊制作奖励"></a><figcaption>首关制作成功</figcaption></figure>
+<figure class="film"><video controls playsinline src="turn.mp4" poster="fit20.png" preload="none"></video><figcaption><a href="turn.mp4">微信导出分包试穿，7.57 秒无声</a></figcaption></figure>
+<figure><a href="home.png"><img src="home.png" alt="首页穿搭"></a><figcaption><a href="save.png">保存搭配</a> 后回首页</figcaption></figure>
+<h2>为什么旧版显暗</h2>
+<p>共用的面料阴影偏紫，把米黄压成灰褐色。第一次单改面料，在首页已经亮起来，试穿时仍发暗。定位到新手指引遮罩只有顶点透明，网格插值仍覆盖人物。调整遮罩的实际边界，保留原有点击拦截范围，并略微降低白领高光。</p>
+<figure><a href="mask.png"><img src="mask.png" alt="同帧对照三种遮罩"></a><figcaption>同一套新版材料　 /　 原遮罩、限制到抽屉、完全关闭遮罩</figcaption></figure>
+<p>1170 × 2532 同帧截取胸前和裙摆区域，左上角为 (334, 806)，大小为 494 × 392。新版和关闭遮罩时 193,648 个像素全部相同。胸前以 (530, 926) 为中心取 17 × 17 像素均值，从 1.0.96 的 #D9D0BC 变为 #FDEDB3。以上是引擎画面取样。</p>
+<h2>双尺寸核验</h2>
+<div class="grid"><a href="dress720.png"><img loading="lazy" src="dress720.png" alt="720 像素宽的装扮或首页对照"></a><a href="home720.png"><img loading="lazy" src="home720.png" alt="720 像素宽的装扮或首页对照"></a><a href="dress1170.png"><img loading="lazy" src="dress1170.png" alt="1170 像素宽的装扮或首页对照"></a><a href="home1170.png"><img loading="lazy" src="home1170.png" alt="1170 像素宽的装扮或首页对照"></a></div>
+<p>两种画布各通过 32 项指引检查。另测选裙前、保存前、保存后三个节点恢复，120 款裙装、45 项综合回归通过。未改变其他裙子的面料编号。</p>
+<p>首包压缩后 42,467,246 字节，比 1.0.96 增加 2,492 字节。解压后 52,084,890 字节。29 个美术包共 54,261,685 字节，仅 atelier_05 更新，从 1,836,217 变为 1,835,822 字节。云端拉回校验通过，首包 22 段断点续传通过。微信开发版本 1.0.97 回执已核对，实传 7.28 MB。未切换体验版指向，未提审或上线。真机待测弱网、色域与低端机转身效果。</p>
+</main></html>

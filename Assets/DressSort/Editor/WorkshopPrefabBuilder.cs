@@ -8,14 +8,12 @@ namespace DressSort.EditorTools
     public static class WorkshopPrefabBuilder
     {
         const string PrefabDir = "Assets/DressSort/Prefabs/Workshop";
-        const string ResourcePrefab = "Assets/DressSort/Resources/Prefabs/WorkshopScreen.prefab";
         const string DatabasePath = "Assets/DressSort/Data/GameDatabase.asset";
 
         [MenuItem("一裙又一裙/重建工坊预制", priority = 8)]
         public static void Rebuild()
         {
             Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Prefabs/Workshop"));
-            Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Resources/Prefabs"));
 
             var database = AssetDatabase.LoadAssetAtPath<GameDatabase>(DatabasePath);
             BindSprites(database);
@@ -26,11 +24,10 @@ namespace DressSort.EditorTools
             hud.gameObject.name = "WorkshopScreen";
 
             PrefabUtility.SaveAsPrefabAsset(hud.gameObject, PrefabDir + "/WorkshopScreen.prefab");
-            PrefabUtility.SaveAsPrefabAsset(hud.gameObject, ResourcePrefab);
             Object.DestroyImmediate(root);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[一裙又一裙] 工坊预制已写入 Prefabs/Workshop/WorkshopScreen 和 Resources/Prefabs/WorkshopScreen");
+            Debug.Log("[一裙又一裙] 工坊预制已写入 Prefabs/Workshop/WorkshopScreen");
         }
 
         public static void BindSprites(GameDatabase database)

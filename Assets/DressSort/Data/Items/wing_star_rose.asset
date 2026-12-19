@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_star_rose
   displayName: "\u7EEF\u661F\u5149\u73AF"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 1, g: 0.72156864, b: 0.83137256, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

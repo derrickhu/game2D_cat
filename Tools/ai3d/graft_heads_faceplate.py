@@ -1012,6 +1012,10 @@ def count_front_backfaces(obj: bpy.types.Object) -> int:
 
 
 def process_all() -> List[dict]:
+    # A full rebuild must not overwrite the hand-lofted locks with old shells.
+    import build_combed_hair as combed
+    import build_crown_hair as crown
+
     lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))
     ensure_sources()
     base_head, face_bake, ry_front, apx, skin_rgb = build_faceplate()
@@ -1031,6 +1035,8 @@ def process_all() -> List[dict]:
 
     report = []
     for hid, long_hair, acc in HEADS:
+        if hid in combed.COMBED or hid in crown.STYLES:
+            continue
         hair, hpx, info = build_hair_shell(hid, acc, ref, base_head, ry_front)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         obj = assemble([base_head, hair], f"Hair_{hid}")
@@ -1046,6 +1052,8 @@ def process_all() -> List[dict]:
         info.update({"id": hid, "tris": tris, "fbx_kb": kb, "base_luma_srgb": round(med, 3), "front_backfaces": bf_hits})
         report.append(info)
         print(f"✅ [{hid}] tris={tris} fbx={kb}KB scale={info['scale']} tucked={info['deleted']} pushed={info['pushed']} backfaces={bf_hits} luma={med:.3f}")
+    report.extend(combed.main(ART_HEADS))
+    report.extend(combed.main(ART_HEADS, crown.STYLES, crown.Crown))
     (OUT_HY3D / "p1_heads_graft_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 

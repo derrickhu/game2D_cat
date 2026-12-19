@@ -7,13 +7,12 @@ namespace DressSort.EditorTools
 {
     /// <summary>
     /// 首页左侧三个入口的弹窗：签到、排行榜、游戏圈。全部用 Art/Ui/Social 的糖果风切图拼，
-    /// 写到 Resources/Prefabs，运行时 PopupView.Open 直接实例化。
+    /// 预制体仅用于编辑器预览，运行时由 PopupView.Open 组装。
     /// </summary>
     public static class SocialPrefabBuilder
     {
         const string Art = "Assets/DressSort/Art/";
         const string PrefabDir = "Assets/DressSort/Prefabs/Social";
-        const string ResourceDir = "Assets/DressSort/Resources/Prefabs";
 
         // 和切图轮廓线同一个深梅紫，字和画是一家人。
         static readonly Color Ink = new Color32(0x3A, 0x1C, 0x35, 0xFF);
@@ -30,7 +29,6 @@ namespace DressSort.EditorTools
         public static void Rebuild()
         {
             Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Prefabs/Social"));
-            Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Resources/Prefabs"));
             LoadSprites();
 
             Save(BuildCheckIn(), "CheckInPopup");
@@ -40,7 +38,7 @@ namespace DressSort.EditorTools
             Save(BuildEnergy(), "EnergyAdPopup");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[一裙又一裙] 签到 / 排行榜 / 游戏圈预制已写入 Resources/Prefabs");
+            Debug.Log("[一裙又一裙] 签到 / 排行榜 / 游戏圈预制已写入 Prefabs/Social");
         }
 
         static void LoadSprites()
@@ -83,7 +81,6 @@ namespace DressSort.EditorTools
         static void Save(GameObject go, string name)
         {
             PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/" + name + ".prefab");
-            PrefabUtility.SaveAsPrefabAsset(go, ResourceDir + "/" + name + ".prefab");
             Object.DestroyImmediate(go);
         }
 
@@ -320,14 +317,14 @@ namespace DressSort.EditorTools
         static GameObject BuildQuest()
         {
             var size = new Vector2(940f, 1440f);
-            RectTransform b = Frame<QuestPopup>("QuestPopup", boardRank, ribbonRank, "过关有礼", size, -40f, out var view);
+            RectTransform b = Frame<QuestPopup>("QuestPopup", boardRank, ribbonRank, "每日任务", size, -40f, out var view);
             float top = size.y * 0.5f;
             float bottom = -top;
 
-            Txt(b, "Sub", "通关后在这里领礼物", new Vector2(0f, top - 168f), new Vector2(700f, 40f), 28, Sub);
+            Txt(b, "Sub", "每日零点刷新", new Vector2(0f, top - 168f), new Vector2(700f, 40f), 28, Sub);
 
             Image chip = Img(b, "Progress", rowMine, new Vector2(0f, top - 230f), new Vector2(460f, 84f), true);
-            view.progressLabel = Txt(chip.rectTransform, "Text", "已通关 0 关", new Vector2(0f, 4f),
+            view.progressLabel = Txt(chip.rectTransform, "Text", "今日完成 0 / 4", new Vector2(0f, 4f),
                 new Vector2(400f, 60f), 30, Ink);
 
             float listTop = top - 290f;
@@ -357,7 +354,7 @@ namespace DressSort.EditorTools
             scroll.scrollSensitivity = 30f;
 
             Image foot = Img(b, "Footer", rowMine, new Vector2(0f, bottom + 86f), new Vector2(760f, 96f), true);
-            view.footerLabel = Txt(foot.rectTransform, "Text", "距离下一份还差 2 关", new Vector2(0f, 12f),
+            view.footerLabel = Txt(foot.rectTransform, "Text", "完成 2 项领取奖励", new Vector2(0f, 12f),
                 new Vector2(700f, 64f), 34, Ink);
 
             view.content = content;

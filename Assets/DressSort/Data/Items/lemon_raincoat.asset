@@ -15,10 +15,6 @@ MonoBehaviour:
   id: lemon_raincoat
   displayName: "\u67E0\u6AAC\u96E8\u8863"
   slot: 0
-  icon: {fileID: 21300000, guid: 77be70eec0dff426f9f46293d12de48b, type: 3}
-  worn: {fileID: 21300000, guid: f0fa7aaff475d40c3926f319ff3742b9, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.8156863, b: 0.2509804, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

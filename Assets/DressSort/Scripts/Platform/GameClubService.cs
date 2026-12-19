@@ -12,6 +12,7 @@ namespace DressSort
     public sealed class GameClubService : MonoBehaviour
     {
         const int DailyPostType = 6;
+        public enum Query { Open, Passive, Settings }
 
         [Serializable]
         sealed class DailyBody
@@ -46,7 +47,7 @@ namespace DressSort
         }
 
         /// <summary>done(今日发帖数, err)：err 为 null 表示查到了。</summary>
-        public static void DailyPosts(Action<int, string> done)
+        public static void DailyPosts(Query mode, Func<bool> active, Action<int, string> done)
         {
             if (!WxBridge.CanUseClub)
             {
@@ -54,13 +55,14 @@ namespace DressSort
                 else done(0, "not wx");
                 return;
             }
-            It.StartCoroutine(It.Fetch(done));
+            It.StartCoroutine(It.Fetch(mode, active, done));
         }
 
-        IEnumerator Fetch(Action<int, string> done)
+        IEnumerator Fetch(Query mode, Func<bool> active, Action<int, string> done)
         {
             if (!WxBridge.PrivacyAgreed)
             {
+                if (mode == Query.Passive) { done(0, "需同意隐私协议"); yield break; }
                 bool settled = false, agreed = false;
                 WxBridge.EnsurePrivacy(ok => { agreed = ok; settled = true; });
                 float privacyUntil = Time.realtimeSinceStartup + 20f;
@@ -70,6 +72,22 @@ namespace DressSort
                     done(0, "需同意隐私协议后才能同步游戏圈发帖");
                     yield break;
                 }
+            }
+            if (!active()) { done(0, "closed"); yield break; }
+            bool checkedScope = false;
+            string permissionError = null;
+            WxBridge.EnsureClubPermission(mode, () => !checkedScope && active(), error =>
+            {
+                permissionError = error;
+                checkedScope = true;
+            });
+            float permissionUntil = Time.realtimeSinceStartup + 45f;
+            while (!checkedScope && active() && Time.realtimeSinceStartup < permissionUntil) yield return null;
+            if (!checkedScope || permissionError != null || !active())
+            {
+                checkedScope = true;
+                done(0, permissionError ?? "gameClubData permission timeout or closed");
+                yield break;
             }
             for (int attempt = 0; attempt < 2; attempt++)
             {

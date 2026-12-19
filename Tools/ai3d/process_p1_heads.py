@@ -1093,6 +1093,11 @@ def render_heads_on_doll_qa(manifest: List[dict], tile_size: int = 256) -> None:
 
 
 def main() -> int:
+    # The authored wigs have independent atlas masks; running the old colour
+    # classifier on them would dye the clips and overwrite the face atlas.
+    import build_combed_hair as combed
+    import build_crown_hair as crown
+    authored = set(combed.COMBED + crown.STYLES)
     args = parse_args()
     lm = json.loads(LANDMARKS_FILE.read_text(encoding="utf-8"))
     only = set(args.only)
@@ -1103,7 +1108,7 @@ def main() -> int:
         manifest = []
         expr_rows = []
         for head_id, _is_long, acc_mode, _chin_off, _sc_mul in HEAD_SPECS:
-            if only and head_id not in only:
+            if head_id in authored or (only and head_id not in only):
                 continue
             out_dir = ARTCDN_HEADS / head_id
             fbx_p = out_dir / f"{head_id}.fbx"
@@ -1178,7 +1183,7 @@ def main() -> int:
     manifest = []
     expr_rows = []
     for head_id, is_long, acc_mode, chin_off, sc_mul in HEAD_SPECS:
-        if not args.all and head_id not in only:
+        if head_id in authored or (not args.all and head_id not in only):
             continue
         info, expr_strip = process_one_head(head_id, is_long, acc_mode, chin_off, sc_mul, lm)
         manifest.append(info)

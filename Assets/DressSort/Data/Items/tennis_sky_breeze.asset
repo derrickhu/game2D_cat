@@ -15,10 +15,6 @@ MonoBehaviour:
   id: tennis_sky_breeze
   displayName: "\u6D77\u6D6A\u5929\u7A7A\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.368627, g: 0.682353, b: 0.909804, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

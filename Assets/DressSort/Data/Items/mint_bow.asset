@@ -15,10 +15,6 @@ MonoBehaviour:
   id: mint_bow
   displayName: "\u8584\u8377\u8774\u8776\u7ED3\u88D9"
   slot: 0
-  icon: {fileID: 21300000, guid: 7042b80ef198843c7943680ef938fa91, type: 3}
-  worn: {fileID: 21300000, guid: f52f789041f38463eb796a653dfab336, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.62352943, g: 0.8784314, b: 0.7529412, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

@@ -17,7 +17,9 @@ namespace DressSort
         {
             if (_initialized && PublishSdk.Initialized) return;
 
-#if !DOUYIN_MINIGAME
+#if DOUYIN_MINIGAME
+            DouyinBridge.Init();
+#else
             Gp.PublishSdk.WeChat.WxRuntimeDriver.EnsureRegistered();
 #endif
 
@@ -30,16 +32,18 @@ namespace DressSort
                 AppVersion = appVersion,
                 PrimaryOrigin = CloudConfig.BaseUrl,
                 FallbackOrigin = PublishSdkConfig.FallbackCloudBaseOrigin,
-                ManageIdentityCacheKey = CloudConfig.GameKey + "_manage_identity",
-                IsDevtoolsProvider = () => WxBridge.AllowGm,
-                IsWeChatProvider = () => WxBridge.IsMiniGame && !Application.isEditor,
-                PlatformNameProvider = () => WxBridge.IsMiniGame && !Application.isEditor ? "wechat" : "h5",
+                ManageIdentityCacheKey = CloudConfig.Local + "_manage_identity",
+                IsDevtoolsProvider = () => WxBridge.IsDevTools,
+                IsWeChatProvider = () => !DouyinBridge.IsDouyin && WxBridge.IsMiniGame && !Application.isEditor,
+                PlatformNameProvider = () => WxBridge.IsMiniGame && !Application.isEditor ? CloudConfig.Platform : "h5",
                 UserIdProvider = () => Backend.UserId,
+                UnionIdProvider = () => Backend.UnionId,
+                EnsureIdentityAsync = Backend.RefreshIdentityAsync,
                 OpenIdProvider = () =>
                 {
                     string uid = Backend.UserId;
                     if (string.IsNullOrEmpty(uid)) return "";
-                    return uid.StartsWith("wx:", StringComparison.Ordinal) ? uid.Substring(3) : uid;
+                    return uid.StartsWith(CloudConfig.Host + ":", StringComparison.Ordinal) ? uid.Substring(3) : uid;
                 },
             });
 

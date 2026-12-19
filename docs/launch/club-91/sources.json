@@ -1,0 +1,46 @@
+{
+  "Assets/DressSort/Art/Icons/ui_star.png": {
+    "guid": "W39L5y2lBXtvxUX3ct5Lh0xdDjbv0w+MtKBwjS/ANxNDmBXp7weuOcs=",
+    "md5": "6e208c9e8081deb418bd788ac7aae9db"
+  },
+  "Assets/DressSort/Art/Ui/Bgs/bg_boutique.jpg": {
+    "guid": "Bygd4Sr7UCgwJzM8UXbw9SDc9kblUSOjeq9t6QDiqqVdghhfHhB0DCw=",
+    "md5": "6f845b6231da2c1a114488f714308477"
+  },
+  "Assets/DressSort/Art/Ui/Bgs/bg_garden.jpg": {
+    "guid": "Xi4b4yisVi4OnpN/jP1NNplWKNe4UNfnFF0oA7OfXQpx6E95Oo1sja0=",
+    "md5": "a10d448f7c2a2c155fc9921df72d8a75"
+  },
+  "Assets/DressSort/Art/Ui/Bgs/bg_room.jpg": {
+    "guid": "CCse5iP4USm30ys9keA1lZzmh35fQ1S3YYKi0/zcw3oJWpN6eS3IOVk=",
+    "md5": "15770ae9a37b845ed722361490fe4e47"
+  },
+  "Assets/DressSort/Art/Ui/Bgs/bg_sky.jpg": {
+    "guid": "Bikc4CutVy9OKtzJaUa6BrcRg0R0yu2iHenl1xjFpnEiiNb0NPemZ9M=",
+    "md5": "d2099ed2efaa8bfcf309658c2e9308a8"
+  },
+  "Assets/DressSort/Art/Ui/Bgs/bg_stage.jpg": {
+    "guid": "XS8atSmvVS1hv4PNfUHJ7pQzLmxcW5/Sn+wFld9jpuQOfin5NSBXJ6E=",
+    "md5": "2642cd3cd9081fda0335ef6ad7b345ce"
+  },
+  "Assets/DressSort/Art/Ui/DressUp/bg_fitting.jpg": {
+    "guid": "CSxO4375Wn7yut2KqZ4NmLs7lxpXyMo9gqQ7uGdAYkrvCPFo0AhrYvI=",
+    "md5": "db265e7350ca877f6cecf4d7903cf2c2"
+  },
+  "Assets/DressSort/Art/Ui/DressUp/btn_back.png": {
+    "guid": "Xnse5yj+UC9lZUITPD1b3Ui2zH3+rMxXcZzCbKbI3ABCVxE1GF/zPS8=",
+    "md5": "af7a8b0441aa3e94b92b302a8162096f"
+  },
+  "Assets/DressSort/Art/Ui/DressUp/card_lock.png": {
+    "guid": "Xnse5yj+UC9lZUITPD1b3Ui2zH3+rMxXcZzCbKbI3AvE3VWg9DRdWXQ=",
+    "md5": "2da2c291bf91b61944003b534114a4df"
+  },
+  "Assets/DressSort/Art/Ui/DressUp/star_chip.png": {
+    "guid": "WnlOtCz5VH1kGu1NKFNJV0imuu9DLQdEQPNGM72k3ZFoQtiioLJfhjo=",
+    "md5": "667e7d2b6ced601b05d4c909d93dd6d1"
+  },
+  "Assets/DressSort/Art/Ui/DressUp/tab_on.png": {
+    "guid": "Dike4C74UHselKc+pY0kA08pdBgC0PmqGHJZbUaj6PFHAaArtpHWRYo=",
+    "md5": "7d981656b1a2dadc8e73b57132819973"
+  }
+}

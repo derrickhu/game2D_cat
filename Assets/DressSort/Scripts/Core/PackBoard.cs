@@ -4,15 +4,8 @@ using System.Collections.Generic;
 namespace DressSort
 {
     /// <summary>
-    /// 活动页「衣服排排上车」。不碰 Unity。
-    /// 七条衣架，一条装 8 件。先点一列再点另一列：最上面连着的同款倒过去，对面空着或顶上同款才行，倒满为止。
-    /// 一列 8 件同款就能上车，一列坐一个车窗。四辆车 4、6、8、10 个座，坐满开走换下一辆，四辆都送走算赢。
-    /// 第 5 列送走 1 辆车后开，第 6 列送走 2 辆后开，第 7 列看广告临时开，这辆车走了就收回。
-    /// 「补充」从衣物门往开着的列顶上撒一把衣服，盖住的那几件变问号，露到顶上才翻开。
-    /// 衣服按「每种 8 件一组」装进袋子再打散，所以场上每种总数一直凑得齐。
-    /// 补充时多数衣服会盖到别的款式上，只留一小部分落到同款顶上。车越往后颜色越多、盖得越狠。
-    /// 棋盘排满又没有整列同款时就会堵住，看广告加一列或收起顶上的衣服才能继续。
-    /// 数值用机器人模拟调过：第一辆车自己能送走，从第二辆起几乎都要看广告才能继续，看了就能过。
+    /// 衣橱专车。每箱 8 件同款占一个座位。每天两趟，每车独立备货，搬运和补货各扣一步。
+    /// 旧存档继续使用原来的连续货袋、开局整箱和不限步规则。
     /// </summary>
     public class PackBoard
     {
@@ -27,12 +20,12 @@ namespace DressSort
         public const int MaxSeats = 10;
         public const int MaxColors = 5;
 
-        static readonly int[] Colors = { 3, 5, 5, 5 };
-        static readonly float[] Help = { 0.55f, 0.08f, 0.05f, 0.04f };
-        static readonly float[] Clutter = { 0.25f, 0.9f, 0.95f, 0.97f };
-        static readonly int[] RunMin = { 2, 1, 1, 1 };
-        static readonly int[] RunMax = { 4, 2, 1, 1 };
-        static readonly int[] RefillSize = { 8, 14, 16, 16 };
+        static readonly int[] Colors = { 3, 4, 4, 5 };
+        static readonly float[] Help = { 0.55f, 0.40f, 0.50f, 0.20f };
+        static readonly float[] Clutter = { 0.25f, 0.30f, 0.70f, 0.60f };
+        static readonly int[] RunMin = { 2, 2, 1, 1 };
+        static readonly int[] RunMax = { 4, 4, 4, 4 };
+        static readonly int[] RefillSize = { 8, 13, 14, 10 };
         const float EmptyBias = 0.4f;
         const int DealCount = 12;
         const int ReviveTake = 2;
@@ -78,7 +71,7 @@ namespace DressSort
         readonly List<Cell>[] columns = new List<Cell>[ColumnCount];
         readonly bool[] open = new bool[ColumnCount];
         readonly List<Chunk> bag = new List<Chunk>();
-        readonly Random random;
+        Random random;
         readonly int palette;
 
         public int Selected { get; private set; } = -1;
@@ -91,16 +84,80 @@ namespace DressSort
         public int CurrentSeats => SeatsOf(Car);
         public int ColorCount => Math.Min(palette, Colors[Math.Min(Car, Colors.Length - 1)]);
 
-        public PackBoard(int paletteSize, int seed)
+        public static int SeedForTrip(int trip) => 13579 + trip * 7349;
+
+        readonly int[] seats = new int[MaxSeats];
+        public int SeatType(int seat) => seat >= 0 && seat < SeatsFilled ? seats[seat] : -1;
+
+        // Only committed actions go into the checkpoint. Selection, clocks and animations do not.
+        const string MoveCodes = "abcdefghijklmnopqrstuvwxyz0123456789ACDEFGHIJKLMN";
+        readonly System.Text.StringBuilder history;
+        readonly int route;
+        int pending;
+        public const string DailyStart = "2:";
+        public const int BonusSteps = 8;
+        public string Checkpoint => history.ToString();
+        public bool IsDaily => route >= 0;
+        public int Route => route;
+        public PackRule Rule { get; private set; }
+        public int StepsLeft { get; private set; }
+        public int PriorityType { get; private set; } = -1;
+        public bool NeedsPriority => Rule == PackRule.Priority && SeatsFilled == 0 && !Won;
+        public bool OutOfSteps => IsDaily && StepsLeft == 0 && !Won;
+        public bool DeliveredAll => IsDaily && pending == 0;
+
+        public static PackBoard RestoreDaily(int paletteSize, DayOfWeek day, int trip, string saved)
         {
+            int route = PackOrder.Route(day, trip);
+            if (saved != null && saved.StartsWith("1:", StringComparison.Ordinal))
+                return Restore(paletteSize, SeedForTrip(trip), saved);
+            return Replay(paletteSize, 0, route, saved);
+        }
+
+        public static PackBoard Restore(int paletteSize, int seed, string saved) => Replay(paletteSize, seed, -1, saved);
+
+        static PackBoard Replay(int paletteSize, int seed, int route, string saved)
+        {
+            var b = new PackBoard(paletteSize, seed, route);
+            if (string.IsNullOrEmpty(saved) || !saved.StartsWith(b.Checkpoint, StringComparison.Ordinal)
+                || saved.Length > 4096) return b;
+            for (int i = 2; i < saved.Length; ++i)
+            {
+                char action = saved[i];
+                if (b.Won) break;
+                if (action == 'B' && b.CanBoard) b.BoardAll();
+                else if (action == 'R' && b.CanRefill) b.Refill();
+                else if (action == '+' && !b.IsOpen(AdColumn) && !b.OutOfSteps) b.UnlockAd();
+                else if (action == '!' && b.CanExtend) b.Extend();
+                else if (action == '-' && b.IsStuck && !b.OutOfSteps && b.IsOpen(AdColumn)) b.Revive();
+                else
+                {
+                    int move = MoveCodes.IndexOf(action);
+                    if (move < 0 || move >= ColumnCount * ColumnCount ||
+                        !b.CanMove(move / ColumnCount, move % ColumnCount)) return new PackBoard(paletteSize, seed, route);
+                    b.Tap(move / ColumnCount);
+                    b.Tap(move % ColumnCount);
+                }
+            }
+            return b.Won ? new PackBoard(paletteSize, seed) : b;
+        }
+
+        public PackBoard(int paletteSize, int seed) : this(paletteSize, seed, -1) { }
+
+        PackBoard(int paletteSize, int seed, int route)
+        {
+            this.route = route;
+            history = new System.Text.StringBuilder(IsDaily ? DailyStart : "1:");
             palette = Math.Max(1, Math.Min(MaxColors, paletteSize));
-            random = new Random(seed);
             for (int i = 0; i < ColumnCount; i++)
             {
                 columns[i] = new List<Cell>(ColumnHeight);
                 open[i] = i < StartOpen;
             }
 
+            if (IsDaily) { StartOrder(); return; }
+
+            random = new Random(seed);
             // 开局一列已经排满，第一下就能上车。另外三列撒一把。
             int ready = StartOpen - 1;
             for (int i = 0; i < ColumnHeight; i++)
@@ -109,6 +166,29 @@ namespace DressSort
             for (int c = 0; c < ready; c++)
                 targets.Add(c);
             Scatter(targets, DealCount, null);
+            RevealTops();
+        }
+
+        void StartOrder()
+        {
+            var order = PackOrder.For(route, Car);
+            random = new Random(order.Seed);
+            StepsLeft = order.Steps;
+            Rule = order.Rule;
+            PriorityType = order.Seed % ColorCount;
+            Selected = -1;
+            bag.Clear();
+            int openCount = StartOpen + Math.Min(Car, 2);
+            for (int c = 0; c < ColumnCount; c++) open[c] = c < openCount;
+
+            // Each batch contains whole sets. The last one only supplies the remaining seats.
+            for (int left = CurrentSeats; left > 0; left -= ColorCount)
+                TopUpBag(Math.Min(left, ColorCount));
+            var targets = new List<int>();
+            for (int c = 0; c < openCount - 1; c++) targets.Add(c);
+            int initial = 16 + Car * 3;
+            Scatter(targets, initial, null);
+            pending = CurrentSeats * ColumnHeight - initial;
             RevealTops();
         }
 
@@ -134,7 +214,8 @@ namespace DressSort
 
         public bool UnlockAd()
         {
-            if (open[AdColumn]) return false;
+            if (Won || OutOfSteps || open[AdColumn]) return false;
+            history.Append('+');
             open[AdColumn] = true;
             return true;
         }
@@ -162,22 +243,29 @@ namespace DressSort
             return dest.Count == 0 || dest[0].Type == columns[from][0].Type;
         }
 
-        public bool CanMove(int from, int to) => TopsMatch(from, to) && columns[to].Count < ColumnHeight;
+        public bool CanMove(int from, int to) => !Won && !OutOfSteps && LegalTarget(from, to);
+
+        bool LegalTarget(int from, int to) => TopsMatch(from, to) && columns[to].Count < ColumnHeight
+            && (Rule != PackRule.Pure || GroupSize(to) == columns[to].Count);
+
+        public int LiftCount(int column) => Rule == PackRule.Gentle ? Math.Min(3, GroupSize(column)) : GroupSize(column);
 
         public int PourCount(int from, int to)
         {
             if (!CanMove(from, to)) return 0;
-            return Math.Min(GroupSize(from), ColumnHeight - columns[to].Count);
+            return Math.Min(LiftCount(from), ColumnHeight - columns[to].Count);
         }
 
         public TapResult Tap(int column)
         {
-            if (Won || !IsOpen(column)) return TapResult.Ignored;
+            if (Won || OutOfSteps || !IsOpen(column)) return TapResult.Ignored;
             if (Selected >= 0 && Selected != column && CanMove(Selected, column))
             {
+                history.Append(MoveCodes[Selected * ColumnCount + column]);
                 Move(Selected, column);
                 Selected = -1;
                 Moves++;
+                if (IsDaily) StepsLeft--;
                 return TapResult.Moved;
             }
             if (column == Selected || columns[column].Count == 0 || IsFullUniform(column))
@@ -211,26 +299,37 @@ namespace DressSort
             return true;
         }
 
-        public bool CanBoard
+        public int ReadyCount
         {
             get
             {
-                if (Won) return false;
+                int count = 0;
                 for (int c = 0; c < ColumnCount; c++)
-                {
-                    if (IsFullUniform(c)) return true;
-                }
-                return false;
+                    if (IsFullUniform(c)) count++;
+                return count;
             }
         }
 
-        /// <summary>所有排满的列从左到右依次上车。坐满一辆就换下一辆，剩下的接着坐。</summary>
+        int FirstPriority()
+        {
+            for (int c = 0; c < ColumnCount; c++)
+                if (IsFullUniform(c) && columns[c][0].Type == PriorityType) return c;
+            return -1;
+        }
+
+        public bool CanBoard => !Won && (NeedsPriority ? FirstPriority() >= 0 :
+            ReadyCount >= (Rule == PackRule.Pair ? 2 : 1));
+
         public List<Boarding> BoardAll()
         {
             var list = new List<Boarding>();
-            for (int c = 0; c < ColumnCount && !Won; c++)
+            if (!CanBoard) return list;
+            int priority = NeedsPriority ? FirstPriority() : -1;
+            int limit = Rule == PackRule.Pair ? ReadyCount / 2 * 2 : ColumnCount;
+            for (int index = -1; index < ColumnCount && !Won && list.Count < limit; index++)
             {
-                if (!IsFullUniform(c)) continue;
+                int c = index < 0 ? priority : index;
+                if (c < 0 || !IsFullUniform(c)) continue;
                 var b = new Boarding
                 {
                     Column = c,
@@ -238,6 +337,8 @@ namespace DressSort
                     Car = Car,
                     Seat = SeatsFilled,
                 };
+                if (list.Count == 0) history.Append('B');
+                seats[SeatsFilled] = b.Type;
                 columns[c].Clear();
                 if (Selected == c) Selected = -1;
                 SeatsFilled++;
@@ -257,6 +358,7 @@ namespace DressSort
                     }
                 }
                 list.Add(b);
+                if (IsDaily && b.CarDone && !Won) { StartOrder(); break; }
             }
             return list;
         }
@@ -274,7 +376,8 @@ namespace DressSort
             return free;
         }
 
-        public int RefillAmount => Won ? 0 : Math.Min(RefillSize[Math.Min(Car, RefillSize.Length - 1)], FreeSpace());
+        int NextDrop => Math.Min(RefillSize[Math.Min(Car, RefillSize.Length - 1)], FreeSpace());
+        public int RefillAmount => Won || OutOfSteps ? 0 : IsDaily ? Math.Min(pending, NextDrop) : NextDrop;
 
         public bool CanRefill => RefillAmount > 0;
 
@@ -292,37 +395,36 @@ namespace DressSort
             }
             Selected = -1;
             Scatter(targets, amount, drops);
+            history.Append('R');
             Refills++;
+            if (IsDaily) { pending -= amount; StepsLeft--; }
             RevealTops();
             return drops;
         }
 
-        void TopUpBag()
+        void TopUpBag(int colors)
         {
-            int colors = ColorCount;
             int step = Math.Min(Car, RunMin.Length - 1);
-            while (bag.Count < 24)
+            // 只生成本批，避免提前把后续车的难度锁在前一档。
+            var chunks = new List<Chunk>();
+            for (int t = 0; t < colors; t++)
             {
-                var chunks = new List<Chunk>();
-                for (int t = 0; t < colors; t++)
+                int left = ColumnHeight;
+                while (left > 0)
                 {
-                    int left = ColumnHeight;
-                    while (left > 0)
-                    {
-                        int k = Math.Min(left, random.Next(RunMin[step], RunMax[step] + 1));
-                        chunks.Add(new Chunk { Type = t, Count = k });
-                        left -= k;
-                    }
+                    int k = Math.Min(left, random.Next(RunMin[step], RunMax[step] + 1));
+                    chunks.Add(new Chunk { Type = t, Count = k });
+                    left -= k;
                 }
-                for (int i = chunks.Count - 1; i > 0; i--)
-                {
-                    int j = random.Next(i + 1);
-                    Chunk tmp = chunks[i];
-                    chunks[i] = chunks[j];
-                    chunks[j] = tmp;
-                }
-                bag.AddRange(chunks);
             }
+            for (int i = chunks.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                Chunk tmp = chunks[i];
+                chunks[i] = chunks[j];
+                chunks[j] = tmp;
+            }
+            bag.AddRange(chunks);
         }
 
         void Scatter(List<int> targets, int amount, List<Drop> record)
@@ -336,7 +438,7 @@ namespace DressSort
             var empty = new List<int>();
             while (placed < amount)
             {
-                if (bag.Count == 0) TopUpBag();
+                if (bag.Count == 0) TopUpBag(ColorCount);
                 Chunk chunk = bag[0];
                 room.Clear();
                 match.Clear();
@@ -433,22 +535,42 @@ namespace DressSort
 
         // ------------------------------------------------------------ 卡住与复活
 
-        public bool HasMove
+        public bool HasMove => !Won && !OutOfSteps && HasTarget(false);
+
+        bool HasTarget(bool requireProgress)
         {
-            get
+            for (int from = 0; from < ColumnCount; from++)
             {
-                for (int from = 0; from < ColumnCount; from++)
+                int group = GroupSize(from);
+                if (group == 0 || IsFullUniform(from)) continue;
+                int room = 0;
+                for (int to = 0; to < ColumnCount; to++)
                 {
-                    for (int to = 0; to < ColumnCount; to++)
-                    {
-                        if (CanMove(from, to)) return true;
-                    }
+                    if (!LegalTarget(from, to)) continue;
+                    if (!requireProgress) return true;
+                    // In two nearly-full mixed piles a partial transfer can only bounce
+                    // back forever. A clear needs either a uniform destination to finish,
+                    // or enough combined space to expose some pile's next colour.
+                    int free = ColumnHeight - columns[to].Count;
+                    if (free <= group && GroupSize(to) == columns[to].Count) return true;
+                    room += free;
+                    if (room >= group) return true;
                 }
-                return false;
             }
+            return false;
         }
 
-        public bool IsStuck => !Won && !CanBoard && !CanRefill && !HasMove;
+        public bool SpaceBlocked => !Won && !CanBoard && (DeliveredAll || NextDrop == 0) && !HasTarget(IsDaily);
+        public bool IsStuck => OutOfSteps ? !CanBoard : SpaceBlocked;
+        public bool CanExtend => IsDaily && IsStuck && StepsLeft <= 2;
+
+        public bool Extend()
+        {
+            if (!CanExtend) return false;
+            StepsLeft += BonusSteps;
+            history.Append('!');
+            return true;
+        }
 
         /// <summary>
         /// 看广告收起：每列顶上最多两件放回袋子最前面，下次补充优先落回同款上。返回收走的件，按列。
@@ -456,6 +578,8 @@ namespace DressSort
         public List<Drop> Revive()
         {
             var taken = new List<Drop>();
+            if (IsDaily && (!IsStuck || OutOfSteps || !IsOpen(AdColumn))) return taken;
+            history.Append('-');
             Selected = -1;
             for (int c = 0; c < ColumnCount; c++)
             {
@@ -470,6 +594,7 @@ namespace DressSort
                     list.RemoveAt(0);
                 }
             }
+            if (IsDaily) pending += taken.Count;
             RevealTops();
             return taken;
         }

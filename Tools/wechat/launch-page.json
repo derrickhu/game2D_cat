@@ -1,0 +1,50 @@
+{
+  "using": true,
+  "hideAfterCallMain": false,
+  "totalLaunchTime": 7000,
+  "animationDuration": 0,
+  "designWidth": 720,
+  "designHeight": 1280,
+  "scaleMode": "NO_BORDER",
+  "visible": true,
+  "textConfig": {
+    "firstStartText": " ",
+    "downloadingText": [
+      "正在收集裙装"
+    ],
+    "compilingText": "正在布置衣橱",
+    "initText": "正在整理衣橱",
+    "completeText": "正在整理衣橱",
+    "textDuration": 1500,
+    "style": {
+      "bottom": 245,
+      "height": 40,
+      "width": 510,
+      "lineHeight": 40,
+      "color": "#442C67",
+      "fontSize": 24
+    }
+  },
+  "barConfig": {
+    "style": {
+      "width": 384,
+      "height": 18,
+      "padding": 0,
+      "bottom": 207,
+      "backgroundColor": "#CCA6B8"
+    }
+  },
+  "iconConfig": {
+    "visible": false,
+    "style": {
+      "width": 0,
+      "height": 0,
+      "bottom": 0
+    }
+  },
+  "materialConfig": {
+    "backgroundImage": "wx-game-kit/images/loading.jpg",
+    "backgroundVideo": "",
+    "iconImage": ""
+  }
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>一裙又一裙 · 晴空蓝莓视觉验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#243465;background:#f4f7ff;font:16px/1.72 system-ui,"PingFang SC",sans-serif}main{max-width:1140px;width:94%;margin:34px auto 80px}h1,h2,p{margin:0 0 13px}h1{font-size:clamp(29px,5vw,46px);letter-spacing:.03em;line-height:1.2}h2{font-size:23px;margin-top:30px}header b{font-size:14px;color:#4c64b0}button{font:inherit;font-weight:600;font-size:14px;border-radius:14px;padding:8px 14px;border:1px solid #d4dcf2;color:#354e88;background:white;cursor:pointer}button[aria-pressed=true]{background:#3258cf;color:white;border-color:#3258cf;box-shadow:0 3px #183e9c}button:focus-visible{outline:3px solid #f576ba}nav,.size{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}figure{margin:0;text-align:center;background:#191f2b;border-radius:20px;overflow:hidden}figure img{max-height:83vh;max-width:100%;display:block;margin:auto}section{margin:28px auto}table{background:#fff;width:100%;border-radius:15px;border-spacing:0;overflow:hidden}th,td{padding:12px 15px;text-align:left;border-bottom:1px solid #ecedf5}th{vertical-align:top;color:#3451a2;width:23%}a{color:#234dc0}li{margin:8px 0}.film{display:grid;grid-template-columns:minmax(210px,1fr) 2fr;gap:16px}video{width:100%;background:#191f2b;border-radius:18px}.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.strip img{width:100%;border-radius:8px;display:block}.strip a{font-size:13px;color:#344879;text-align:center;text-decoration:none}.size{align-items:center}.size span{margin-left:auto;font-size:13px}footer{color:#566792;font-size:13px} @media(max-width:660px){.film{display:block}video{max-height:61vh;margin-bottom:12px}.strip{grid-template-columns:repeat(2,1fr)}body{font-size:14px}th{width:26%}nav{gap:4px}button{padding:7px 10px}.size span{width:100%}th,td{padding:9px}}
+</style><main>
+<header><b>一裙又一裙　/　团结引擎　/　1.0.52</b><h1>晴空蓝莓 · 视觉验收</h1>
+<p>保留首页、关卡和衣柜的操作位置。房间统一窗边冷光与地毯暖光，蓝色内衬衬托服装，青柠绿指向主操作，莓粉色标记装扮和当前选择。</p></header>
+<nav aria-label="对比画面"></nav><div class="size"><button data-width="720" aria-pressed="true">9∶16</button><button data-width="1170" aria-pressed="false">19.5∶9</button><span>左侧为 1.0.51 基线，右侧为当前版本。点图查看原尺寸。</span></div>
+<figure><a id="open" href="720-home.png"><img id="plate" src="720-home.png" alt="首页改版前后"></a></figure>
+<section><h2>从首页到下一关</h2><p>录屏来自引擎播放模式，540 × 960，无声。用测试进度核对制作、换装、关卡操作和奖励演出。视频里的 GM 快速通关用于触发结算，未验证玩家自然通关耗时。</p><div class="film"><video controls playsinline preload="metadata" src="preview.mp4"></video><div class="strip"><a href="play-craft.png"><img loading="lazy" src="play-craft.png" alt="制作完成">制作完成</a><a href="play-fitting.png"><img loading="lazy" src="play-fitting.png" alt="试穿">试穿</a><a href="play-hair.png"><img loading="lazy" src="play-hair.png" alt="发型">发型</a><a href="play-lesson.png"><img loading="lazy" src="play-lesson.png" alt="首次机制">首次机制</a><a href="play-game.png"><img loading="lazy" src="play-game.png" alt="关卡操作">关卡操作</a><a href="720-pause.png"><img loading="lazy" src="720-pause.png" alt="暂停">暂停</a><a href="play-prize.png"><img loading="lazy" src="play-prize.png" alt="过关奖励">过关奖励</a><a href="play-next.png"><img loading="lazy" src="play-next.png" alt="进入下一关">进入下一关</a></div></div></section>
+<h2>验证记录</h2><table>
+<tr><th>渲染与排版</th><td>13 组画面 × 2 个尺寸，共 26 张对照图。720 × 1280 与 1170 × 2532 均在同一隔离工程用游戏相机渲染。两组采集中没有游戏脚本异常、着色器编译错误或精灵丢失日志。游戏圈的随机奖励、待机姿态可能不同。</td></tr>
+<tr><th>内容与布局</th><td>12 项定向用例均通过。含 4 种安全区高度、密集列拖动与交换、教学服装、短音效与振动优先级，另查了 240 件物品图标和款式映射、千关配方与可解性。32 张更新贴图全部在打包图集中找到，弹窗切片边距校验通过。</td></tr>
+<tr><th>操作回归</th><td>17 项断言通过，0 个播放模式错误。已覆盖签到、任务领取、游戏圈、工坊制作、试穿、保存返回、首次说明、移动、撤回、暂停恢复、奖励遮罩及进入下一关。使用独立的本地测试存档。</td></tr>
+<tr><th>字形与可读性</th><td>本轮没有新增中文字，互动提示去掉了空心符号。对照检查了关卡号、材料数、奖励说明与按钮标题，采集日志中无缺字告警。</td></tr>
+<tr><th>微信构建</th><td id="receipt">1.0.52 已上传至微信开发版本，工作室版本中心已同步体验版。主包 3.66 MB，微信回执合计 8.45 MB。解压首包数据 60.93 MiB。两个首包地址和美术清单均返回 HTTP 200，长度一致。最终导出自测 6 项通过，WASM 接口 768 / 768 一致。<a href="verification.txt">查看验证记录</a></td></tr>
+<tr><th>存量风险</th><td>工作室底座静态审计在补入嵌套业务脚本目录后扫描到 70 个文件。基线与新版的检查结果一致，12 项中有 9 项待核实，涉及旧接口、登录、存档备份、防回档、GM、隐私、个人中心、广告和启动页。属于独立的正式发布检查，本轮未变更账号、存档、云函数或广告逻辑。</td></tr>
+</table>
+<h2>本轮发现并修正</h2>
+<ul><li>角色待机眼神显困倦。复用表情图集中的睁眼区，保留原有眨眼、互动与微笑。同步调整头发高光、裙子饱和度、脚底接触影和窗边补光。</li><li>第一版的工坊、衣柜和签到弹窗仍有暖棕色。改为共用蓝色字、冷白卡片和柔和阴影，重设弹窗九宫格，减少宽边挤占可用空间。</li><li>首关与长屏的棋盘空隙偏大。按列数与可用高度分配裙子尺寸和行距，保留手持区和触控边界。暂停页调试按钮移入框内。</li><li>在原关卡上叠加结算，材料和新图纸保留独立展示。播放模式已验证从第 6 关直接进入第 7 关。</li></ul>
+<h2>微信真机重点回归</h2>
+<ol><li>在刘海屏和小屏各核对一次微信胶囊与步数、下方手势条与道具栏。连续拖动八列关卡，检查误触和遮挡。</li><li>弱网冷启动后快速切换发型与深浅色服装，观察远端模型切入、眼妆、白领和暗部颜色，核对低端安卓帧率。</li><li>在激励视频播放完成、提前关闭、断网和切回前台后核对材料数量和可点击状态。跨日再看签到、任务与活动次数。</li><li>用手机听移动、制作与结算的音效，确认系统振动和静音设置。编辑器录屏无法验证这些设备表现。</li></ol>
+<footer><a href="review.png">四屏概览</a>　·　<a href="preview.mp4">播放录屏</a>　·　本地取样于 2026-12-15 · 基线 f10aeba · 画面来自游戏相机，未对截图二次调色。测试账号的关卡、体力与开发按钮仅供验证。</footer>
+</main><script>
+const data={"home":["首页","冷天光与暖地毯，放大关卡入口"],"board":["第 7 关","白瓷工具栏与蓝莓衣柜"],"closet":["装扮","试穿时保留同一房间与光色"],"list":["图纸工坊","材料图标与数量贴近配方"],"reward":["奖励揭晓","原地结算，继续按钮保持首要"],"checkin":["每日签到","今日与七日大奖突出"],"rank":["排行榜","前三名、本人和普通行分层"],"quest":["闯关任务","可领奖励使用独立动作色"],"circle":["游戏圈","共用细边弹窗与标题"],"car":["衣橱专车","蓝色车道与开锁状态"],"first":["第 1 关","放大教学关服装与点击区"],"many":["第 121 关","检查中后期道具和服装辨识"],"dense":["第 420 关","八列密集排布与引导文字"]};
+let scene="home",width="720";const nav=document.querySelector("nav"),plate=document.querySelector("#plate");
+function show(){let file=width+"-"+scene+".png";plate.src=file;plate.alt=data[scene][0]+"改版前后";document.getElementById("open").href=file;document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.width?b.dataset.width===width:b.dataset.scene===scene))}
+Object.entries(data).forEach(([key,labels])=>{let b=document.createElement("button");b.textContent=labels[0];b.dataset.scene=key;b.onclick=()=>{scene=key;show()};nav.appendChild(b)});
+document.querySelectorAll("[data-width]").forEach(b=>b.onclick=()=>{width=b.dataset.width;show()});show()
+</script></html>

@@ -8,6 +8,7 @@ wave2_catalog_manifest.json 的全部用字，并附带完整常用标点/数字
 
 用法：
     /usr/bin/python3 Tools/subset_font.py --heavy /tmp/rhr/ResourceHanRoundedCN-Heavy.ttf --medium /tmp/rhr/ResourceHanRoundedCN-Medium.ttf
+    /usr/bin/python3 Tools/subset_font.py --check
 """
 from __future__ import annotations
 
@@ -30,7 +31,8 @@ EXTRA = (
     "abcdefghijklmnopqrstuvwxyz"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     " .,:;!?+-*/%()[]{}<>=_'\"#&@~|\\^$"
-    "：，。！？、；「」『』（）【】《》—…·•×÷＋－±％✓✔★☆♪♡♥"
+    "：，。！？、；「」『』（）【】《》—…·•×÷＋－±％✓★☆♪♡♥"
+    "°²Δ–“”↔∈∋≈⌒"
     "第关星步件条已解锁全部收集奖励继续下一确定取消提示新手完成整理"
     "获得材料放入工坊看视频翻倍双倍领取回到首页试穿保存搭配还原穿搭"
     "游戏圈排行榜签到任务活动体力不足过一会儿再来即将开放补充设置稍后"
@@ -38,6 +40,8 @@ EXTRA = (
     "点击任意位置展开查看图纸制作穿戴立即换上免费解锁临时挂钩交换撤回随机"
     "今日第天已领取明日再来可领取待解锁进度距下一份礼物还差"
     "我的排名未上榜授权头像昵称微信好友总榜舞台秀台拍大片送礼"
+    "鼓阔鲜贪炮贯钻久遇乎坏奏员摘泛狠赢拣晨六绳胺"
+    "抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。"
     "布匹发丝蕾丝染料红黄蓝绿紫粉白黑金银棕青橙柠桃樱莓薄荷抹茶"
 )
 
@@ -54,8 +58,17 @@ def collect_characters() -> set[str]:
             for literal in re.findall(r'"((?:[^"\\\n]|\\.)*)"', text):
                 chars.update(literal)
             for ch in text:
-                if ord(ch) > 0x7F:
+                # Include Chinese outside literals, but ignore decorative comment symbols.
+                if "\u3400" <= ch <= "\u9fff":
                     chars.add(ch)
+    # SDK dialogs use the same bundled fonts and are outside Assets.
+    runtime = ROOT.parent / "publish_sdk" / "packages" / "sdk-unity" / "Runtime"
+    for src in ("UI/PublishDiagnosticDialog.cs", "Manage/GameManageClient.cs"):
+        path = runtime / src
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if '"' in line:
+                    chars.update(line)
     # Scan all ScriptableObject ItemDef YAML displayName / desc (decode \uXXXX)
     if DATA.exists():
         for path in list(DATA.rglob("*.asset")) + list(DATA.rglob("*.json")):
@@ -114,8 +127,22 @@ def build_subset(src: Path, dst: Path, text: str, family: str) -> None:
     print(f"✔ {dst.relative_to(ROOT)} ({family}): {len(text)} chars, {dst.stat().st_size // 1024} KB, missing={''.join(missing[:20]) or 'none'}")
 
 
+def check_bundled_fonts(chars: set[str]) -> None:
+    # Editor system font fallback can mask missing glyphs on mini-game hosts.
+    failed = False
+    for path in (OUT_HEAVY, OUT_MEDIUM):
+        with TTFont(path) as font:
+            cmap = font.getBestCmap() or {}
+            missing = sorted(ch for ch in chars if cmap.get(ord(ch)) in (None, ".notdef"))
+        print(f"{path.name} missing = {missing}")
+        failed |= bool(missing)
+    if failed:
+        raise SystemExit("Bundled font coverage failed. Rebuild both UI fonts with Tools/subset_font.py.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true", help="Verify bundled fonts without source TTFs or writes")
     ap.add_argument("--heavy", default="/tmp/rhr/ResourceHanRoundedCN-Heavy.ttf")
     ap.add_argument("--medium", default="/tmp/rhr/ResourceHanRoundedCN-Medium.ttf")
     args = ap.parse_args()
@@ -125,8 +152,10 @@ def main() -> None:
     cjk = sum(1 for c in chars if 0x4E00 <= ord(c) <= 0x9FFF)
     print(f"Collected {len(chars)} unique characters ({cjk} CJK)")
 
-    build_subset(Path(args.heavy), OUT_HEAVY, text, "DressSort Rounded Heavy")
-    build_subset(Path(args.medium), OUT_MEDIUM, text, "DressSort Rounded Medium")
+    if not args.check:
+        build_subset(Path(args.heavy), OUT_HEAVY, text, "DressSort Rounded Heavy")
+        build_subset(Path(args.medium), OUT_MEDIUM, text, "DressSort Rounded Medium")
+    check_bundled_fonts(chars)
 
 
 if __name__ == "__main__":

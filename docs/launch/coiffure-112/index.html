@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 发型试衣间</title>
+<style>
+:root{--berry:#9a435c;--mint:#19695d;--ink:#493040;--bg:#fcf7f3}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.6 "PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:942px;margin:auto;padding:24px 18px 60px}
+h1,h2,p{margin:0}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1{font-size:clamp(27px,4vw,42px);font-weight:700;letter-spacing:.04em}header span{color:var(--berry);font-size:14px;letter-spacing:.14em;font-weight:600}
+a{color:var(--berry);text-underline-offset:4px}header a{border-radius:30px;padding:9px 16px;background:var(--berry);color:#fff;text-decoration:none;font-size:14px}
+p,details{font-size:14px;color:#765d67}p{margin:5px 0 14px}
+nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+nav div{display:flex;border:1px solid #edd5ce;border-radius:14px;padding:4px;gap:2px;background:#fff}
+button{cursor:pointer;background:transparent;border:0;color:inherit;border-radius:10px;line-height:1.4;font-family:inherit;font-size:14px;font-weight:600;padding:8px 12px}
+button[aria-pressed=true]{background:var(--mint);color:#fff}
+button:hover{box-shadow:0 0 0 1px #d99f92 inset}
+#compare,#palette{display:grid;gap:13px;padding:8px 0;background:var(--bg)}
+.row{display:grid;grid-template-columns:1.05fr 2fr 2fr;gap:6px;align-items:center;text-align:center}
+article,.swatch{border:1px solid #eedcd3;background:#fffefa;border-radius:22px;padding:12px}
+.label{font-weight:600;color:#856271;font-size:16px;padding:0 12px}.label span:last-child{color:var(--mint)}
+.icon{width:88%;aspect-ratio:1;margin:0 auto 12px;border-radius:24%;background-size:700% 300%;background-image:url(cards.webp);background-color:#e5eaff}
+.pict{aspect-ratio:460/394;background-size:200% 300%;border-radius:14px;background-color:#f2e9eb}
+b{font-size:clamp(11px,1.8vw,17px)}.tag{display:block;color:var(--berry);font-size:clamp(10px,1.7vw,14px)}
+section+section,details{margin-top:36px}h2{font-size:23px;margin-bottom:6px}
+.swatch h3{margin:1px 0 6px;font-size:16px}.group{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.tone{font-size:13px}.tone .pict{background-size:700% 300%;border-radius:10px;margin-bottom:2px}.tone .icon{width:54%;margin:4px auto 0}
+video{width:min(100%,480px);border-radius:18px;display:block;margin:auto}
+#turn{text-align:center}#turn p{margin-bottom:16px}details{border-top:1px dashed #d0b2ac;padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--ink);font-size:16px}details a{margin-right:15px}li{margin-bottom:8px}ul{padding-left:20px}
+@media(max-width:740px){main{padding:18px 8px 32px}nav{gap:6px}nav div{width:100%}button{padding:7px 0;font-size:13px;flex:auto}.label{font-size:12px;padding:0 5px}article,.swatch{padding:5px;border-radius:14px}.row{gap:3px}.icon{margin:0 auto 4px}.pict{border-radius:9px}.row>div{line-height:1.4}.group{grid-template-columns:repeat(4,1fr)}.tone{font-size:12px}.swatch h3{font-size:14px;margin:3px}#compare,#palette{gap:7px}header a{padding:7px 10px;font-size:12px}header span{font-size:12px}p{font-size:13px}}
+</style>
+<main>
+<header><div><span>一裙又一裙 · 1.0.112</span><h1>发型试衣间</h1></div><a href="#turn">▶ 转身实拍 · 21 秒</a></header>
+<p>同一套黑裙和极光雪翼，切换视角看发束、发饰和脸侧轮廓。<a href="#colors">查看全部 21 种配色</a></p>
+<nav>
+<div id="angle" role="group" aria-label="视角与表情">
+<button>正面</button><button>左转</button><button>侧面</button><button>背面</button><button>右转</button><button>眨眼</button>
+</div>
+<div id="size" role="group" aria-label="实拍尺寸"><button>1170 × 2532</button><button>720 × 1280</button></div>
+</nav>
+<section id="compare"></section>
+<section id="colors"><h2>三款七色</h2><p>每格上方是角色实穿，下方是装扮卡片上的发型图标。</p><div id="palette"></div></section>
+<section id="turn"><h2>转身实拍</h2><p>蜜桃双丸、星蓝马尾、雾紫盘发、墨黑双丸、金黄马尾、栗棕盘发</p>
+<video src="turn.mp4" controls playsinline preload="metadata"></video></section>
+<details open><summary>装扮与保存检查</summary>
+<a href="stage720.png">高马尾 · 720 × 1280</a><a href="stage1170.png">珠花盘发 · 1170 × 2532</a>
+<ul>
+<li>团结引擎在两个画面尺寸各载入 84 种发型配色，每个尺寸实测 6 组穿戴、保存和重读。编辑器测试通过 102 项，两套内置字体均覆盖新名称。</li>
+<li>对照使用 1.0.111 和 1.0.112 的实际发型分包。旧图来自隔离工程，首页角标沿用了测试工程的版本号。缩略图取自本次游戏图集。</li>
+<li>试穿时发现第一版马尾被后脑遮住、双丸后侧出现横纹。调整尾束走向和后脑发流，并为图标内侧补光。逐格比对确认其余 123 个图标未改动。</li>
+<li>微信真机待复核。重点看旧收藏首次载入、弱网下快速选色再保存、横拖旋转时发带有无穿透，以及窄屏发髻与顶部按钮的距离。</li>
+</ul></details>
+</main>
+<script>
+const models=['活力双丸','高马尾','珠花盘发'],focus=[0,3,4],colors=[
+ ['蜜桃','奶茶','樱粉','星蓝','紫藤','薄荷','墨黑'],
+ ['金黄','奶茶','樱粉','星蓝','紫藤','薄荷','墨黑'],
+ ['香槟','栗棕','玫红','冰蓝','雾紫','湖青','墨蓝']]
+const query=s=>document.querySelector(s)
+const icon=(i,j)=>'<div class="icon" style="background-position:'+j*100/6+'% '+i*50+'%"></div>'
+const image=(file,i,p)=>'<div class="pict" style="background-image:url('+file+'.webp);background-position:'+p+'% '+i*50+'%"></div>'
+let pose=0,screenIndex=0
+function draw(){
+ const w=[1170,720][screenIndex],pair='pair'+w+'-'+['0','43','88','180','317','m3'][pose]
+ query('#compare').innerHTML='<div class="label row"><span>新版小图</span><span>调整前</span><span>调整后</span></div>'+models.map((m,i)=>'<article class="row"><div>'+icon(i,focus[i])+'<b>'+m+'</b><span class="tag">'+colors[i][focus[i]]+'</span></div>'+image(pair,i,0)+image(pair,i,100)+'</article>').join('')
+ query('#palette').innerHTML=models.map((m,i)=>'<div class="swatch"><h3>'+m+'</h3><div class="group">'+colors[i].map((c,j)=>'<div class="tone">'+image('tones'+w,i,j*100/6)+icon(i,j)+c+'</div>').join('')+'</div></div>').join('')
+ for(const [id,value] of [['angle',pose],['size',screenIndex]])document.querySelectorAll('#'+id+' button').forEach((b,j)=>{
+ b.setAttribute('aria-pressed',value===j)
+ b.onclick=()=>{if(id==='angle')pose=j;else screenIndex=j;draw()}
+ })
+}
+draw()
+</script>
+</html>

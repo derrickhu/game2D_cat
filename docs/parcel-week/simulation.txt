@@ -1,0 +1,97 @@
+Mono CheckPack.exe 50000 1000
+old1 policy=Random runs=1000 cars=161/1/0/0 timeouts=0 steps=0 blocked=1000
+old1 policy=EarlyRefill runs=1000 cars=769/502/259/94 timeouts=0 steps=0 blocked=906
+old1 policy=MergeFirst runs=1000 cars=1000/998/998/941 timeouts=0 steps=0 blocked=59
+old1 policy=OneRescue runs=1000 cars=1000/1000/1000/997 timeouts=0 steps=0 blocked=3
+old1 moves=97 refills=18 path=1:BhpcbhRpjkwrBRBbcBRbdzBRdkpBrB2sReod2BzBRls5BlBRc9dbhjRBfs3eRBrDw0BcbdhbdRBvzrw5lBRcxdBcBhjRbhjpoRmcdoBsRj2zEB0BdBRe2rjpcRwBrcBv0RcfBsR07ezB9B
+old1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+old2 policy=Random runs=1000 cars=496/7/0/0 timeouts=0 steps=0 blocked=1000
+old2 policy=EarlyRefill runs=1000 cars=958/594/305/125 timeouts=0 steps=0 blocked=875
+old2 policy=MergeFirst runs=1000 cars=1000/1000/997/740 timeouts=0 steps=0 blocked=260
+old2 policy=OneRescue runs=1000 cars=1000/1000/1000/855 timeouts=0 steps=0 blocked=145
+old2 moves=84 refills=18 path=1:BcdcBRBRbBRolRBbB3zBRdzdbdRBlBwBdBRor4sjR5trtBbeBbRB7f90dBAfRB0sosAfBRBbdRvtRBhe3zvzRb2BjlBjBR9wxEf9tR7ldfr32cRocj3BCB7vRBwlBj9tB
+old2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day1.1 policy=Random runs=1000 cars=156/1/0/0 timeouts=0 steps=315 blocked=685
+day1.1 policy=EarlyRefill runs=1000 cars=840/669/161/47 timeouts=0 steps=264 blocked=689
+day1.1 policy=MergeFirst runs=1000 cars=1000/639/514/353 timeouts=0 steps=617 blocked=30
+day1.1 policy=OneRescue runs=1000 cars=1000/912/855/709 timeouts=0 steps=268 blocked=23
+day1.1 moves=84 refills=14 path=2:ojBbRbBdrBRcrBhBkkBoRep553lllBkBRdkcRzzBxBrcvdkschjRfvA3B5BeBARfjbdRBdBehlc7l37zrRb2ehjBEREfdB2sRrjhjRwbpoBRovk2ebBRzB
+day1.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day1.2 policy=Random runs=1000 cars=1/0/0/0 timeouts=0 steps=279 blocked=721
+day1.2 policy=EarlyRefill runs=1000 cars=518/164/70/15 timeouts=0 steps=308 blocked=677
+day1.2 policy=MergeFirst runs=1000 cars=866/727/538/297 timeouts=0 steps=449 blocked=254
+day1.2 policy=OneRescue runs=1000 cars=989/836/707/642 timeouts=0 steps=185 blocked=173
+day1.2 moves=85 refills=14 path=2:jcdhrrBoBRcBRBelbpdojBRehlzBvBrBReRBjlp4bvredRst4jB7cbBR4o3eRpBt7eBr430dbvrxvk37R7tBRhojBbBRprcbocRmxlprxzBR7BrhRdBfmBjB
+day1.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day2.1 policy=Random runs=1000 cars=126/0/0/0 timeouts=0 steps=309 blocked=691
+day2.1 policy=EarlyRefill runs=1000 cars=845/399/121/42 timeouts=0 steps=207 blocked=751
+day2.1 policy=MergeFirst runs=1000 cars=839/719/596/456 timeouts=0 steps=525 blocked=19
+day2.1 policy=OneRescue runs=1000 cars=984/963/911/829 timeouts=0 steps=162 blocked=9
+day2.1 moves=83 refills=14 path=2:hbbBcRrojvvxBvBRcBsocbhkwrRBcbhpcBRdrRBwrbpeosrBR7lBkBbfBRj2lR9Bjm7BzBrBwlk0db9fbvkRcptbeBbBRrdBoRj3e2RtjmRveBrCBmBRvBrB
+day2.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day2.2 policy=Random runs=1000 cars=341/0/0/0 timeouts=0 steps=198 blocked=802
+day2.2 policy=EarlyRefill runs=1000 cars=959/312/67/11 timeouts=0 steps=164 blocked=825
+day2.2 policy=MergeFirst runs=1000 cars=1000/755/534/296 timeouts=0 steps=699 blocked=5
+day2.2 policy=OneRescue runs=1000 cars=1000/995/904/743 timeouts=0 steps=255 blocked=2
+day2.2 moves=85 refills=14 path=2:bdcRhwBdRjBkpedeojRjBhBkBRdBlRB45ecelkjhjBRbxDfB45BlBR35dreorjRBfmB3clmwD0vD0kR0lboBCBmRB2sBRcklpjlRek35lsBprReBtRvDBmBbB
+day2.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day3.1 policy=Random runs=1000 cars=24/0/0/0 timeouts=0 steps=32 blocked=968
+day3.1 policy=EarlyRefill runs=1000 cars=463/327/175/36 timeouts=0 steps=51 blocked=913
+day3.1 policy=MergeFirst runs=1000 cars=1000/919/750/489 timeouts=0 steps=390 blocked=121
+day3.1 policy=OneRescue runs=1000 cars=1000/1000/988/806 timeouts=0 steps=116 blocked=78
+day3.1 moves=80 refills=14 path=2:rjbchjwkjRvkBRBdvrlkBlRBr5BlBRbjBlRBdljopjkbRB7bcBRl2Ef97jR2jrsBkhkBxevmkjRwDB7lBtboBjRBhRcbxRrlhjmRBhjwADBmBRoBszB
+day3.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day3.2 policy=Random runs=1000 cars=49/2/0/0 timeouts=0 steps=184 blocked=816
+day3.2 policy=EarlyRefill runs=1000 cars=770/439/139/18 timeouts=0 steps=177 blocked=805
+day3.2 policy=MergeFirst runs=1000 cars=1000/576/462/214 timeouts=0 steps=493 blocked=293
+day3.2 policy=OneRescue runs=1000 cars=1000/838/718/359 timeouts=0 steps=254 blocked=387
+day3.2 moves=86 refills=14 path=2:prdcbRBpBcBRcBbevllRBcBvddBbBRjrrjRB4Blwh5sj3zRDd0vdfB253zBRbjbdhRBrBjBlBzscd30w5zkRBljotAfRBcrRo4pxdvzdRBs3zRcm0orBR32lB
+day3.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day4.1 policy=Random runs=1000 cars=152/1/0/0 timeouts=0 steps=664 blocked=336
+day4.1 policy=EarlyRefill runs=1000 cars=820/483/276/66 timeouts=0 steps=101 blocked=833
+day4.1 policy=MergeFirst runs=1000 cars=837/794/729/568 timeouts=0 steps=349 blocked=83
+day4.1 policy=OneRescue runs=1000 cars=968/956/920/865 timeouts=0 steps=97 blocked=38
+day4.1 moves=83 refills=14 path=2:dbcRBooBrrBRvBzxzecBhjbReBpBrBRebebBRBbo423sRjdroBrxBvkBRoCpdRehozwBvBxBzBkschlpc0xkRkBfhmR3sbe2B2zRdhfbhmBRvbdvRdrBcRB
+day4.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day4.2 policy=Random runs=1000 cars=15/0/0/0 timeouts=0 steps=102 blocked=898
+day4.2 policy=EarlyRefill runs=1000 cars=608/293/62/11 timeouts=0 steps=90 blocked=899
+day4.2 policy=MergeFirst runs=1000 cars=1000/902/528/279 timeouts=0 steps=721 blocked=0
+day4.2 policy=OneRescue runs=1000 cars=1000/1000/958/759 timeouts=0 steps=241 blocked=0
+day4.2 moves=84 refills=14 path=2:rcbRbdcBRcjBbsorcdRlpcB23eBRpklRBov2lpxvBkR2opx4zlEBdBCBAfRd2l9DA9mRBkBdb25tsrB4E5lRBt4B7RBorBR32B7RCmAfR4dbBrcBRAhvBkB
+day4.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day5.1 policy=Random runs=1000 cars=100/0/0/0 timeouts=0 steps=106 blocked=894
+day5.1 policy=EarlyRefill runs=1000 cars=771/361/149/18 timeouts=0 steps=154 blocked=828
+day5.1 policy=MergeFirst runs=1000 cars=1000/915/624/474 timeouts=0 steps=404 blocked=122
+day5.1 policy=OneRescue runs=1000 cars=1000/1000/970/768 timeouts=0 steps=62 blocked=170
+day5.1 moves=85 refills=14 path=2:pckbcRBdRbjBjzxrpjbRceBhwBdBRBlRlBxojvlbhlwrxdBRBpcBcbBRojpxRBhBlB0B4w7f0k5BbeRB53zBRc9mBkljbBR0tdopcRser9EfRAprt7BeBRdBjBmB
+day5.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day5.2 policy=Random runs=1000 cars=153/1/0/0 timeouts=0 steps=418 blocked=582
+day5.2 policy=EarlyRefill runs=1000 cars=924/624/160/28 timeouts=0 steps=182 blocked=790
+day5.2 policy=MergeFirst runs=1000 cars=1000/661/471/237 timeouts=0 steps=531 blocked=232
+day5.2 policy=OneRescue runs=1000 cars=1000/887/823/424 timeouts=0 steps=177 blocked=399
+day5.2 moves=92 refills=14 path=2:kpcBdRkBjBRkBebopBxRlBxrrBoBRb4ssBjRB4l5scdchjbh3lbRtchwBd27BRl3zRmbBczBp232j0vz05E7z5sR3zDtRjBhRcdhwdhwkRcsjkBRc9t7jlBmBjRBrB
+day5.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day6.1 policy=Random runs=1000 cars=40/0/0/0 timeouts=0 steps=149 blocked=851
+day6.1 policy=EarlyRefill runs=1000 cars=716/549/216/28 timeouts=0 steps=166 blocked=806
+day6.1 policy=MergeFirst runs=1000 cars=1000/687/522/462 timeouts=0 steps=538 blocked=0
+day6.1 policy=OneRescue runs=1000 cars=1000/902/849/805 timeouts=0 steps=195 blocked=0
+day6.1 moves=78 refills=14 path=2:bkbcRBdbBdBRrBroRllBwrBpcccBbBR5BRpBho4kpsjR7sjB02zdBRf0R90BkhkBlejwx0kBR3AsCBmBzRc4BzBRwostj0dRbA74BlRCjx7RBoxBDBfB
+day6.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day6.2 policy=Random runs=1000 cars=141/0/0/0 timeouts=0 steps=233 blocked=767
+day6.2 policy=EarlyRefill runs=1000 cars=942/397/126/42 timeouts=0 steps=121 blocked=837
+day6.2 policy=MergeFirst runs=1000 cars=1000/798/647/389 timeouts=0 steps=430 blocked=181
+day6.2 policy=OneRescue runs=1000 cars=1000/844/836/765 timeouts=0 steps=233 blocked=2
+day6.2 moves=82 refills=14 path=2:ojboRBdRbjBjljeRB3xkBc2BsBRjBRbBx4lbc2z5eRv5eBbcRdhbdRl5BEmBsBcBw43BwdevrRm02EAf3sRCmBjpBo4px5BsBRhdljRxsBfRB2bdBRmpBtB
+day6.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day7.1 policy=Random runs=1000 cars=209/0/0/0 timeouts=0 steps=271 blocked=729
+day7.1 policy=EarlyRefill runs=1000 cars=842/354/149/41 timeouts=0 steps=69 blocked=890
+day7.1 policy=MergeFirst runs=1000 cars=1000/896/838/717 timeouts=0 steps=254 blocked=29
+day7.1 policy=OneRescue runs=1000 cars=1000/971/962/938 timeouts=0 steps=56 blocked=6
+day7.1 moves=88 refills=14 path=2:kbpBcRBjcBRjBhbdpoRo5Bs2hlBRzdRsBvbvk3scorBRx4rsBelkBdeBRwhospBsRBv2zdv5BeBh3zxdhjbdBhjBR7zc2BsR59EB0BRjbvdRthmbhvRBcBzBRhvkBbB
+day7.1 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0
+day7.2 policy=Random runs=1000 cars=95/0/0/0 timeouts=0 steps=612 blocked=388
+day7.2 policy=EarlyRefill runs=1000 cars=860/450/149/50 timeouts=0 steps=206 blocked=744
+day7.2 policy=MergeFirst runs=1000 cars=754/665/463/235 timeouts=0 steps=739 blocked=26
+day7.2 policy=OneRescue runs=1000 cars=956/907/833/647 timeouts=0 steps=349 blocked=4
+day7.2 moves=76 refills=14 path=2:kjppBcRBcBRkrBpxdsjRscbBRcphoBjRrBjfdhkB272sR3zBA9BmBRxhzdRBelzBAB0Blh7lpstBRcpCxrorR0C0BpoRrcsRvBEtR9x0rBRe0B
+day7.2 policy=Reference runs=1 cars=1/1/1/1 timeouts=0 steps=0 blocked=0

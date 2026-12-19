@@ -164,19 +164,18 @@ def main():
         ic.save(OUT_DIR / f"{name}.png")
         boosters[name] = ic
 
-    # 2. Extract 4 Pure Black-Canvas Optical VFX Sprites
+    # 2. Extract 3 optical sprites. Cloud sprites are packed by pack_board_fx.cjs.
     vs = Image.open(VFX_SRC).convert("RGB")
     vw, vh = vs.size
     mx, my = vw // 2, vh // 2
     vfx_beam = extract_black_vfx(vs.crop((0, 0, mx, my)), 256, 512, gamma=0.76, boost=1.28)
     vfx_burst = extract_black_vfx(vs.crop((mx, 0, vw, my)), 384, 384, gamma=0.76, boost=1.26)
     vfx_trail = extract_black_vfx(vs.crop((0, my, mx, vh)), 384, 256, gamma=0.80, boost=1.22)
-    vfx_puff = extract_black_vfx(vs.crop((mx, my, vw, vh)), 320, 320, gamma=0.72, boost=1.32)
+    vfx_puff = Image.open(OUT_DIR / "fx_vfx_puff.png").convert("RGBA")
 
     vfx_beam.save(OUT_DIR / "fx_vfx_beam.png")
     vfx_burst.save(OUT_DIR / "fx_vfx_starburst.png")
     vfx_trail.save(OUT_DIR / "fx_vfx_trail.png")
-    vfx_puff.save(OUT_DIR / "fx_vfx_puff.png")
 
     # 3. Bake Low-Steps Cabinet Alert Glow and Lane Chevron
     low_glow = render_low_steps_glow(256)
@@ -208,7 +207,7 @@ def main():
     qa.alpha_composite(tint_im(vfx_trail, (255, 232, 120)).resize((220, 146), Image.Resampling.LANCZOS), (440, 360))
 
     qa.alpha_composite(tint_im(vfx_beam, (176, 84, 255)).resize((150, 380), Image.Resampling.LANCZOS), (720, 280))
-    qa.alpha_composite(vfx_puff.resize((180, 180), Image.Resampling.LANCZOS), (910, 320))
+    qa.alpha_composite(vfx_puff.resize((180, 135), Image.Resampling.LANCZOS), (910, 320))
     qa.alpha_composite(diamond.resize((120, 120), Image.Resampling.LANCZOS), (1140, 60))
     qa.alpha_composite(low_glow.resize((220, 220), Image.Resampling.LANCZOS), (1100, 240))
     qa.alpha_composite(chevron.resize((52, 52), Image.Resampling.LANCZOS), (960, 110))

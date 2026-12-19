@@ -1,0 +1,91 @@
+UiFont.ttf non-ASCII literals 100 missing 0 
+UiFontMedium.ttf non-ASCII literals 100 missing 0 
+levels.csv identical 262580 bytes
+recipes.csv identical 13072 bytes
+ordered daily prints 28 legacy tiers 30 legacy materials 79
+
+ regression passed 20
+LOOM PASS FixedLevels_NoFreeToolsNeeded_AndNoStockBasedReroll
+LOOM PASS Crafting_AllRecipesFit_AndDyesMatchGreenAndLegacyVariants
+LOOM PASS AllGrantSources_RespectCapacity_OldStockAndFirstClear
+LOOM PASS Video_NoFallbackOrDuplicateSettlement
+LOOM PASS GameDatabase_HasFullPhase1CatalogCounts_AndZeroArtCdnIconLeaks
+LOOM PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+LOOM PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+LOOM PASS DailyTasks_TwoDistinctGoals_NoDuplicateOrStaleClaims
+LOOM PASS DailyTasks_FixedPrintQueue_NoMaterials_ThenEnergy
+LOOM PASS DailyTasks_Endgame_KeepsLastClearAndProvidesReachableGoals
+LOOM PASS WardrobeService_MigratesLegacyV2Save_WithoutBreakingProgressOrTasks
+LOOM PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+LOOM PASS event cloud reload x2
+LOOM PASS WeeklyOrders_NoAdSolutionAtEveryCheckpoint
+LOOM PASS DailyRescue_OnlyOnBlock_ReplaysAndExpiresAtRetry
+LOOM PASS BothFixedTrips_WinWithoutAds_AndResumeExactly
+LOOM PASS Delivery_TripClaimsAreOrderedCappedAndPersistent
+LOOM PASS PackUiSprites_AllBerryKeysExistInUi3DCore
+LOOM PASS PackingDesk_TopItemStaysAbovePile_AndBinsDoNotOverlap
+
+ final720 passed 15
+TRIP PASS one clear no gift no red dot
+TRIP PASS go to event no auto credit
+TRIP PASS first real packing action
+TRIP PASS quest red dot
+TRIP PASS first print persisting
+TRIP PASS outfit preview not counted
+TRIP PASS exit outfit no credit
+TRIP PASS saved actual outfit
+TRIP PASS go to next level without automatic ad
+TRIP PASS shuffle requested
+TRIP PASS cancelled and stale ad no progress
+TRIP PASS success counted once
+TRIP PASS final energy claimed once and dot off
+TRIP PASS next-day visible auto reset
+TRIP PASS go to main stage
+
+ final1170 passed 15
+TRIP PASS one clear no gift no red dot
+TRIP PASS go to event no auto credit
+TRIP PASS first real packing action
+TRIP PASS quest red dot
+TRIP PASS first print persisting
+TRIP PASS outfit preview not counted
+TRIP PASS exit outfit no credit
+TRIP PASS saved actual outfit
+TRIP PASS go to next level without automatic ad
+TRIP PASS shuffle requested
+TRIP PASS cancelled and stale ad no progress
+TRIP PASS success counted once
+TRIP PASS final energy claimed once and dot off
+TRIP PASS next-day visible auto reset
+TRIP PASS go to main stage
+
+ ads passed 29
+LOOM PASS level 11 playable
+LOOM PASS ad mark Btn_交换
+LOOM PASS ad mark Btn_撤回
+LOOM PASS ad mark Btn_随机
+LOOM PASS no ad for empty undo
+LOOM PASS normal move
+LOOM PASS block double tap and board input
+LOOM PASS cancel and late success
+LOOM PASS rewarded undo exactly once
+LOOM PASS undo daily credit
+LOOM PASS covered target rejected
+LOOM PASS swap waits for video
+LOOM PASS swap error no effect
+LOOM PASS swap error no credit
+LOOM PASS successful swap
+LOOM PASS swap daily credit
+LOOM PASS first hook guarded
+LOOM PASS hook stored
+LOOM PASS hook daily credit
+LOOM PASS repeat hook still gated
+LOOM PASS paid manual retrieval
+LOOM PASS retrieve daily credit
+LOOM PASS shuffle request
+LOOM PASS stale callback cannot apply or unlock new request
+LOOM PASS single shuffle
+LOOM PASS shuffle daily credit
+LOOM PASS no ads required
+LOOM PASS reward opened
+LOOM PASS one real stage clear no extra gift

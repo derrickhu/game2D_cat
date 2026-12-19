@@ -123,7 +123,7 @@ namespace DressSort
                 string key = "atelier_card";
                 Ui3DKits.ApplySprite(plate, key, plate.rectTransform.sizeDelta,
                     isMeRow ? minePlate : idlePlate, preserveAspect: false);
-                plate.color = pinned ? new Color32(216, 248, 234, 255)
+                plate.color = pinned ? new Color32(202, 231, 255, 255)
                     : isMeRow ? new Color32(255, 232, 236, 255)
                     : r.rank == 1 ? new Color32(255, 240, 184, 255)
                     : r.rank == 2 ? new Color32(226, 244, 248, 255)
@@ -141,7 +141,7 @@ namespace DressSort
                 numberPlate.color = r.rank == 1 ? GoldMedal
                     : r.rank == 2 ? SilverMedal
                     : r.rank == 3 ? BronzeMedal
-                    : new Color32(138, 96, 82, 255);
+                    : new Color32(92, 123, 207, 255);
             }
             if (numberLabel != null)
             {

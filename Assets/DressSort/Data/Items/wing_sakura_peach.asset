@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_sakura_peach
   displayName: "\u871C\u6843\u82B1\u74E3\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.972549, g: 0.658824, b: 0.588235, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

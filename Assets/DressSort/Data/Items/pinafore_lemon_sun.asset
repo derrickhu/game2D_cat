@@ -15,10 +15,6 @@ MonoBehaviour:
   id: pinafore_lemon_sun
   displayName: "\u67E0\u6AAC\u9633\u5149\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.956863, g: 0.815686, b: 0.305882, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

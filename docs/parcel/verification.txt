@@ -1,0 +1,83 @@
+1.0.57 / Tuanjie Editor
+LOOM PASS FixedLevels_NoFreeToolsNeeded_AndNoStockBasedReroll
+LOOM PASS Crafting_AllRecipesFit_AndDyesMatchGreenAndLegacyVariants
+LOOM PASS AllGrantSources_RespectCapacity_OldStockAndFirstClear
+LOOM PASS Video_NoFallbackOrDuplicateSettlement
+LOOM PASS GameDatabase_HasFullPhase1CatalogCounts_AndZeroArtCdnIconLeaks
+LOOM PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+LOOM PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+LOOM PASS TaskCatalog_Has30Tiers_PreservesLegacyIndices_AndValidReferences
+LOOM PASS WardrobeService_MigratesLegacyV2Save_WithoutBreakingProgressOrTasks
+LOOM PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+LOOM PASS event cloud reload x2
+LOOM PASS BothFixedTrips_WinWithoutAds_AndResumeExactly
+LOOM PASS Delivery_TripClaimsAreOrderedCappedAndPersistent
+LOOM PASS PackUiSprites_AllBerryKeysExistInUi3DCore
+LOOM PASS PackingDesk_TopItemStaysAbovePile_AndBinsDoNotOverlap
+qa720 189 passed
+TRIP PASS ad requires touching temporary box
+TRIP PASS no floating pieces on reentry
+TRIP PASS top delivery fits 布匹 ×1
+TRIP PASS top delivery fits 发丝 ×1
+TRIP PASS top delivery fits 柠黄 已满
+TRIP PASS top delivery fits 湖蓝 ×1
+TRIP PASS top delivery fits 莓红 ×1
+TRIP PASS top delivery fits 墨黑 ×1
+TRIP PASS top delivery fits 蕾丝 ×1
+TRIP PASS top delivery fits 星砂 ×1
+TRIP PASS no third trip
+TRIP END errors=0 frames=0
+hit720 30 passed
+TRIP PASS full height restored on unlocking
+TRIP END errors=0 frames=0
+qa1170 189 passed
+TRIP PASS ad requires touching temporary box
+TRIP PASS no floating pieces on reentry
+TRIP PASS top delivery fits 布匹 ×1
+TRIP PASS top delivery fits 发丝 ×1
+TRIP PASS top delivery fits 柠黄 已满
+TRIP PASS top delivery fits 湖蓝 ×1
+TRIP PASS top delivery fits 莓红 ×1
+TRIP PASS top delivery fits 墨黑 ×1
+TRIP PASS top delivery fits 蕾丝 ×1
+TRIP PASS top delivery fits 星砂 ×1
+TRIP PASS no third trip
+TRIP END errors=0 frames=0
+hit1170 30 passed
+TRIP PASS full height restored on unlocking
+TRIP END errors=0 frames=0
+TRIP PASS ready
+TRIP PASS can stack h
+TRIP PASS can stack p
+TRIP PASS can stack c
+TRIP PASS can stack b
+TRIP PASS can stack h
+TRIP PASS can stack p
+TRIP PASS can stack j
+TRIP PASS can stack k
+TRIP PASS can stack w
+TRIP PASS can stack r
+TRIP PASS can stack b
+TRIP PASS can stack c
+TRIP PASS delivery receipt
+TRIP END errors=0 frames=773
+levels identical to 1.0.56
+9319767aab278f24a89f53cbe73508f3f208ee74dcf6f425fe34216394beb002  levels.csv
+recipes identical to 1.0.56
+14210ef596e64a657061a7c9ca050545c6b0abc272e826f587e5668c5f67a5ca  recipes.csv
+tasks identical to 1.0.56
+12cb71b7dd675e2149026c28bc6fc46c96bfa05f3c45ed1ccd1abfebd628e12f  tasks.csv
+UiFont.ttf 120 zh characters in activity strings. No missing characters, no previous glyphs lost.
+UiFontMedium.ttf 120 zh characters in activity strings. No missing characters, no previous glyphs lost.
+18 scene, bin, clothing and hidden sprites imported. Source files identical in shadow build.
+
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [redacted]，data.bin 解压体积 63.50 MiB / 96.00 MiB (PASS)
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+d19c99b8c7ac9f2e.data.bin.br 200 56286395 56286395
+d19c99b8c7ac9f2e.data.bin 200 56286395 56286395
+ArtPacks/ArtPackManifest.json 200 36921 36921
+✅ 上传成功！版本 1.0.57 已推送至微信公众平台「版本管理 → 开发版本」
+   微信实传包体: TOTAL=8.43 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.77 MB
+  📋 已自动同步体验版 v1.0.57 到经分版本管理中心

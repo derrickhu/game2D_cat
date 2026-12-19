@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""校验并增量同步《一裙又一裙》微信小游戏 CDN 资源（立绘/长音频 CdnManifest + ArtPacks AssetBundles + 首包资源包）。
+"""校验并增量同步《一裙又一裙》微信小游戏 CDN 资源（长音频 CdnManifest + ArtPacks AssetBundles + 首包资源包）。
 
 强门禁（Fail-Closed）：
 - 严格校验 `wechat-minigame/minigame/wx-game-kit/config.json` 中解压后 `launch.data.fileSize < 96 MiB`
   （微信 `readCompressedFile` 单次 Native Buffer 硬上限为 100 MiB = 104,857,600 B），超限立即非零退出熔断！
-- 单一共享 CDN 前缀 `dresssort/StreamingAssets/`，同时承载首包 `*.data.bin.br`、旧立绘/BGM 与 `ArtPacks/*.bundle`。
+- 单一共享 CDN 前缀 `dresssort/StreamingAssets/`，同时承载首包 `*.data.bin.br`、BGM 与 `ArtPacks/*.bundle`。
 
 用法：
     python3 Tools/upload_cdn.py --dry-run   # 增量预检（只读比对云端 COS + 96 MiB 门禁校验）
@@ -47,6 +47,8 @@ ENV_ID = "rosa-env-d7grf78r5dbd37323"
 REGION = "ap-shanghai"
 BUCKET = "726f-rosa-env-d7grf78r5dbd37323-1414200063"
 COS_PREFIX = "dresssort/StreamingAssets/"
+# 旧客户端仍读取 ArtPackManifest.json，保留其分包索引。新旧版本共用同一批按内容命名的模型文件。
+REMOTE_MANIFEST = "ArtPacks/ArtPackManifest.v3.json"
 PUBLIC_BASE = f"https://{BUCKET}.tcb.qcloud.la/{COS_PREFIX}"
 
 DIRECT_DOMAINS = (
@@ -237,36 +239,64 @@ def check_data_size_gate() -> tuple[bool, int | None, str]:
 
 def parse_manifest_rels() -> list[str]:
     text = MANIFEST_CS.read_text(encoding="utf-8")
-    return [m.group(2) for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', text)]
+    pairs = re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', text)
+    tracks = {f"Audio/bgm_{key}" for key in ("lobby", "play", "event")}
+    if set(key for key, _ in pairs) != tracks or len(pairs) != len(tracks):
+        raise ValueError("CdnManifest 应只包含当前三首背景音乐")
+    for key, rel in pairs:
+        if not re.fullmatch(re.escape(key) + r"_[a-f0-9]{32}\.mp3", rel):
+            raise ValueError(f"散文件与音乐名不匹配 {key}")
+    return [rel for _, rel in pairs]
 
 
-def resolve_artpacks_dir() -> Path | None:
-    """自动选择最新的有效 ArtPacks 产物目录（兼容主仓 Library/CdnOut 与影子导出回传 wechat-minigame/cdn_artpacks）。"""
-    candidates: list[tuple[float, Path]] = []
-    for d in (ARTPACKS_DIR, SHADOW_ARTPACKS_DIR):
-        if not d.is_dir():
-            continue
-        manifest = d / "ArtPackManifest.json"
-        bundles = list(d.glob("*.bundle"))
-        if bundles or manifest.is_file():
-            mtime = manifest.stat().st_mtime if manifest.is_file() else max(b.stat().st_mtime for b in bundles)
-            # 优先有真实 bundle 的目录；同有 bundle 时取更新的那个
-            score = (1e12 if bundles else 0.0) + mtime
-            candidates.append((score, d))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda x: x[0], reverse=True)
-    return candidates[0][1]
+def validate_artpacks(directory: Path) -> list[Path]:
+    """只允许本次构建索引内、内容匹配且仍有来源的穿戴资源。"""
+    doc = json.loads((directory / "ArtPackManifest.json").read_text(encoding="utf-8"))
+    if doc.get("version") != 3 or doc.get("baseUrl") != PUBLIC_BASE + "ArtPacks/":
+        raise ValueError("分包清单版本或 CDN 路径与当前客户端不匹配")
+    files, assets = set(), set()
+    ids = set()
+    for entry in doc["packs"]:
+        pack_id = entry["id"]
+        # The long hairstyle retains its original model/save ID after moving to Heads.
+        head = pack_id == "hair_milktea_long" or re.fullmatch(r"head_[a-z0-9_]+", pack_id)
+        if pack_id in ids or not (head or re.fullmatch(r"atelier_\d+|wings_wave2(?:_[ab])?|dresses_wave2", pack_id)):
+            raise ValueError(f"重复或已停用的分包 {pack_id}")
+        if head:
+            base = f"Assets/DressSort/ArtCdn/Heads/{pack_id}/{pack_id}"
+            if set(entry["assets"]) != {base + suffix for suffix in (".fbx", "_albedo.png", "_expr.png")}:
+                raise ValueError(f"发型分包必须含对应的模型、贴图和表情 {pack_id}")
+        ids.add(pack_id)
+        digest = entry["md5"]
+        if not re.fullmatch("[a-f0-9]{32}", digest) or entry["file"] != f"{pack_id}_{digest}.bundle":
+            raise ValueError(f"无效的分包名 {pack_id}")
+        f = directory / entry["file"]
+        if f.stat().st_size != entry["bytes"] or hashlib.md5(f.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"分包内容与索引不一致 {f.name}")
+        files.add(f)
+        if not entry["assets"]:
+            raise ValueError(f"空分包 {pack_id}")
+        for source in entry["assets"]:
+            if source in assets or not re.fullmatch(
+                r"Assets/DressSort/ArtCdn/(Heads|Wings|Dresses)/[a-zA-Z0-9_]+/[a-z0-9_]+(?:\.fbx|_albedo\.png|_expr\.png)", source
+            ) or not (ROOT / source).is_file():
+                raise ValueError(f"重复、缺失或已停用的资源 {source}")
+            assets.add(source)
+    if not files or files != set(directory.glob("*.bundle")):
+        raise ValueError("分包目录为空或有未登记文件，请重新导出")
+    expected = {p.relative_to(ROOT).as_posix() for folder in ("Heads", "Wings", "Dresses")
+                for p in (ARTCDN_SRC_DIR / folder).rglob("*") if p.suffix.lower() in (".fbx", ".png")}
+    if assets != expected:
+        raise ValueError(f"清单与在用穿戴源文件不一致 {sorted(assets ^ expected)[:3]}")
+    return sorted(files)
 
 
 def collect_local_artpacks() -> tuple[list[Path], Path | None, Path | None]:
-    """扫描最新 ArtPacks 目录下的 *.bundle 和 ArtPackManifest.json。"""
-    active_dir = resolve_artpacks_dir()
-    if active_dir is None:
+    # 微信导出只使用随本次导出回传的目录，避免编辑器旧缓存的时间戳覆盖它。
+    directory = SHADOW_ARTPACKS_DIR if WX_KIT_CONFIG.is_file() or SHADOW_ARTPACKS_DIR.is_dir() else ARTPACKS_DIR
+    if not directory.is_dir():
         return [], None, None
-    bundles = sorted(p for p in active_dir.glob("*.bundle") if p.is_file())
-    manifest = active_dir / "ArtPackManifest.json"
-    return bundles, (manifest if manifest.is_file() else None), active_dir
+    return validate_artpacks(directory), directory / "ArtPackManifest.json", directory
 
 
 def has_artcdn_source_assets() -> bool:
@@ -307,6 +337,23 @@ def detect_wx_cdn_bundle() -> Path | None:
     return None
 
 
+def detect_dy_cdn_bundle() -> Path | None:
+    """跟随本次字节导出的配置，避免把微信的首包写到抖音的文件名下。"""
+    out = ROOT / "douyin-minigame"
+    entry = out / "tt-minigame/game.js"
+    if not entry.is_file():
+        return None
+    js = entry.read_text(encoding="utf-8")
+    digest = re.search(r'DATA_FILE_MD5\s*:\s*"([0-9a-f]{16,32})"', js)
+    base = re.search(r'DATA_CDN\s*:\s*"([^"]+)"', js)
+    if not digest or not base or base.group(1) != PUBLIC_BASE:
+        raise ValueError("抖音 game.js 的 DATA_CDN 或 DATA_FILE_MD5 与本项目配置不一致")
+    bundle = out / "webgl" / (digest.group(1) + ".webgl.data.unityweb.bin.br")
+    if not bundle.is_file() or not 0 < bundle.stat().st_size <= MAX_DATA_FILE_SIZE_BYTES:
+        raise ValueError(f"抖音首包缺失或超出限制: {bundle}")
+    return bundle
+
+
 def verify_public_prefix(rel: str, expected_prefix: bytes) -> bool:
     req = urllib.request.Request(PUBLIC_BASE + rel, method="GET")
     req.add_header("Range", f"bytes=0-{max(0, len(expected_prefix) - 1)}")
@@ -333,8 +380,13 @@ def main() -> int:
     else:
         print("[首包门禁] 尚未生成 wechat-minigame 导出目录，导出后将自动校验 < 96 MiB")
 
+    try:
+        rels = parse_manifest_rels()
+        artpack_bundles, artpack_manifest, artpack_dir = collect_local_artpacks()
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        print(f"!! 本地资源检查未通过，取消同步 {err}", file=sys.stderr)
+        return 3
     cred = load_auth()
-    rels = parse_manifest_rels()
     print(f"[CDN 预检] CdnManifest 条目数: {len(rels)} (共享远端前缀: {COS_PREFIX})")
 
     missing_manifest: list[str] = []
@@ -350,8 +402,7 @@ def main() -> int:
             if code != 200:
                 missing_manifest.append(rel)
 
-    # 2. 检查 ArtPacks/*.bundle + ArtPackManifest.json（共享前缀下 ArtPacks/）
-    artpack_bundles, artpack_manifest, artpack_dir = collect_local_artpacks()
+    # 2. 检查本次导出的分包与版本化清单
     if has_artcdn_source_assets() and not artpack_bundles:
         print(
             "!! [FATAL ArtPacks 门禁拦截] 检测到 Assets/DressSort/ArtCdn/ 已有 Phase 1 资产，但本地未找到任何已构建的 *.bundle！\n"
@@ -380,39 +431,35 @@ def main() -> int:
 
         if artpack_manifest is not None:
             local_md5 = hashlib.md5(artpack_manifest.read_bytes()).hexdigest()
-            code, headers = cos_request("HEAD", COS_PREFIX + "ArtPacks/ArtPackManifest.json", cred)
+            code, headers = cos_request("HEAD", COS_PREFIX + REMOTE_MANIFEST, cred)
             remote_etag = (headers.get("ETag", "") if code == 200 else "").strip('"').lower()
             if code != 200 or remote_etag != local_md5:
                 manifest_dirty = True
-                print(f"[CDN 预检] ArtPackManifest.json 待更新 (local md5={local_md5[:8]})")
+                print(f"[CDN 预检] {REMOTE_MANIFEST} 待更新 (local md5={local_md5[:8]})")
             else:
-                print(f"[CDN 预检] ArtPackManifest.json 已同步 (md5={local_md5[:8]})")
+                print(f"[CDN 预检] {REMOTE_MANIFEST} 已同步 (md5={local_md5[:8]})")
     else:
         print("[CDN 预检] 本地尚无 ArtPacks/*.bundle（Phase 0 首包模式，跳过分包上传）")
 
-    # 3. 检查微信首包 data.bin.br
-    bundle = detect_wx_cdn_bundle()
-    bundle_remote_names: list[str] = []
-    if bundle is not None:
-        bundle_remote_names.append(bundle.name)
-        # WXGameKit V3 通用模板规范可能按 <MD5>.data.bin 或 <MD5>.data.bin.br 拉取首包，双名同步确保 0 404
-        if bundle.name.endswith(".data.bin.br"):
-            bundle_remote_names.append(bundle.name[:-3])
+    # 3. 两端共享静态资源，首包各自按导出的文件名上传。
+    bundles: dict[str, Path] = {}
+    wx = detect_wx_cdn_bundle()
+    if wx:
+        bundles[wx.name] = wx
+        if wx.name.endswith(".data.bin.br"):
+            bundles[wx.name[:-3]] = wx
+    dy = detect_dy_cdn_bundle()
+    if dy:
+        bundles[dy.name] = dy
     missing_bundle_names: list[str] = []
-    if bundle is not None:
-        for rname in bundle_remote_names:
-            code, headers = cos_request("HEAD", COS_PREFIX + rname, cred)
-            remote_size = int(headers.get("Content-Length", "0")) if code == 200 else -1
-            if code != 200 or remote_size != bundle.stat().st_size:
-                missing_bundle_names.append(rname)
-                print(f"[CDN 预检] 微信首包资源待上传: {rname} ({bundle.stat().st_size / 1024 / 1024:.2f} MB)")
-            else:
-                print(f"[CDN 预检] 微信首包资源已在云端: {rname} ({remote_size / 1024 / 1024:.2f} MB)")
-    else:
-        if WX_KIT_CONFIG.is_file() or WX_GAME_JS.is_file():
-            print("[CDN 预检] 微信首包资源采用「小游戏分包内加载 (data-package)」，无需额外传首包至 CDN")
+    for rname, bundle in bundles.items():
+        code, headers = cos_request("HEAD", COS_PREFIX + rname, cred)
+        remote_size = int(headers.get("Content-Length", "0")) if code == 200 else -1
+        if remote_size != bundle.stat().st_size:
+            missing_bundle_names.append(rname)
+            print(f"[CDN 预检] 首包待上传: {rname} ({bundle.stat().st_size / 1024 / 1024:.2f} MB)")
         else:
-            print("[CDN 预检] 尚未生成 wechat-minigame 导出目录，打包后将复检首包模式")
+            print(f"[CDN 预检] 首包已在云端: {rname} ({remote_size / 1024 / 1024:.2f} MB)")
 
     total_pending = (
         len(missing_manifest)
@@ -431,7 +478,7 @@ def main() -> int:
 
     # 4. 上传 CdnManifest 缺失文件
     if missing_manifest:
-        if not CDN_OUT.is_dir():
+        if any(not (CDN_OUT / rel).is_file() for rel in missing_manifest):
             print("[CDN 同步] 正在生成本地 CdnOut 产物...")
             os.system(f'"{sys.executable}" "{ROOT / "Tools/cdn_build.py"}"')
         for rel in sorted(missing_manifest):
@@ -439,7 +486,7 @@ def main() -> int:
             if not local_file.is_file():
                 print(f"!! 找不到本地待传文件: {local_file}", file=sys.stderr)
                 return 1
-            ctype = "audio/mpeg" if rel.endswith(".mp3") else "image/png"
+            ctype = "audio/mpeg"
             data = local_file.read_bytes()
             code, detail = cos_request("PUT", COS_PREFIX + rel, cred, data, ctype)
             if code not in (200, 201):
@@ -468,7 +515,7 @@ def main() -> int:
         print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rel} ({len(data) / 1024:.1f} KB)")
 
     if manifest_dirty and artpack_manifest is not None:
-        rel = "ArtPacks/ArtPackManifest.json"
+        rel = REMOTE_MANIFEST
         data = artpack_manifest.read_bytes()
         code, detail = cos_request(
             "PUT",
@@ -486,19 +533,18 @@ def main() -> int:
             return 1
         print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rel} ({len(data)} B)")
 
-    # 6. 上传微信首包 data.bin.br
-    if missing_bundle_names and bundle is not None:
-        data = bundle.read_bytes()
-        for rname in missing_bundle_names:
-            print(f"[CDN 同步] 正在上传首包 {rname} ({len(data) / 1024 / 1024:.2f} MB)...")
-            code, detail = cos_request("PUT", COS_PREFIX + rname, cred, data, "application/octet-stream")
-            if code not in (200, 201):
-                print(f"!! 首包上传失败 ({rname}): {code} {str(detail)[:160]}", file=sys.stderr)
-                return 1
-            if not verify_public_prefix(rname, data[:16]):
-                print(f"!! 公网首包字节校验不一致 ({rname})", file=sys.stderr)
-                return 1
-            print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rname}")
+    # 6. 在分包资源就绪后同步平台首包
+    for rname in missing_bundle_names:
+        data = bundles[rname].read_bytes()
+        print(f"[CDN 同步] 正在上传首包 {rname} ({len(data) / 1024 / 1024:.2f} MB)...")
+        code, detail = cos_request("PUT", COS_PREFIX + rname, cred, data, "application/octet-stream")
+        if code not in (200, 201):
+            print(f"!! 首包上传失败 ({rname}): {code} {str(detail)[:160]}", file=sys.stderr)
+            return 1
+        if not verify_public_prefix(rname, data[:16]):
+            print(f"!! 公网首包字节校验不一致 ({rname})", file=sys.stderr)
+            return 1
+        print(f"[CDN 已上传并校验通过] {PUBLIC_BASE}{rname}")
 
     return 0
 

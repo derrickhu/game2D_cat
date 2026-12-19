@@ -15,10 +15,6 @@ MonoBehaviour:
   id: sea_peach
   displayName: "\u6D77\u73BB\u7483\u871C\u6843\u88D9"
   slot: 0
-  icon: {fileID: 21300000, guid: 74780516401548d5afed84e132664aaf, type: 3}
-  worn: {fileID: 21300000, guid: 3bd81881ea1f452c97256417d340beb5, type: 3}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.9411765, g: 0.627451, b: 0.5019608, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

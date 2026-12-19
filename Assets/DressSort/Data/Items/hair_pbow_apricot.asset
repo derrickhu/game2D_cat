@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_pbow_apricot
   displayName: "\u871C\u674F\u751C\u7ED3"
   slot: 2
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.956863, g: 0.721569, b: 0.533333, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

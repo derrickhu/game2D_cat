@@ -1,0 +1,281 @@
+﻿分类	编号	名称	本次调整	游戏模型	原顶点数	现顶点数	原首子网格三角面数	现首子网格三角面数	材质着色器
+鞋履	spool_00	薄荷奶盖	是	spool_00	714	1175	1176	2010	DressSort/StudioShoes
+鞋履	spool_01	雏菊软糖	是	spool_01	994	1151	1656	2074	DressSort/StudioShoes
+鞋履	spool_03	绒绒兔	是	spool_03	1248	1683	2080	3046	DressSort/StudioShoes
+鞋履	spool_05	樱桃慕斯	是	spool_05	1260	1421	2112	2474	DressSort/StudioShoes
+鞋履	spool_06	可可甜圈	是	spool_06	1414	1541	2376	2634	DressSort/StudioShoes
+鞋履	spool_07	芋泥雪靴	是	spool_07	1094	1385	1816	2462	DressSort/StudioShoes
+鞋履	spool_09	玫瑰糖霜	是	spool_09	1064	1395	1776	2426	DressSort/StudioShoes
+鞋履	spool_10	柑橘小狐	是	spool_10	1218	1407	2040	2482	DressSort/StudioShoes
+鞋履	spool_12	小鸭雨靴	是	spool_12	1038	963	1720	1702	DressSort/StudioShoes
+鞋履	spool_13	水手之歌	是	spool_13	1176	1007	1968	1794	DressSort/StudioShoes
+鞋履	spool_15	珍珠贝壳	是	spool_15	924	971	1536	1738	DressSort/StudioShoes
+鞋履	spool_17	人鱼公主	是	spool_17	994	1443	1656	2634	DressSort/StudioShoes
+鞋履	spool_18	云朵跑鞋	是	spool_18	966	1425	1608	2518	DressSort/StudioShoes
+鞋履	spool_19	蓝缎舞鞋	是	spool_19	994	929	1656	1642	DressSort/StudioShoes
+鞋履	spool_21	海星果冻	是	spool_21	924	1142	1536	1980	DressSort/StudioShoes
+鞋履	spool_22	冰晶之舞	是	spool_22	994	871	1656	1522	DressSort/StudioShoes
+鞋履	spool_24	小瓢虫	是	spool_24	1078	1277	1800	2314	DressSort/StudioShoes
+鞋履	spool_25	南瓜灯	是	spool_25	1304	1565	2176	2822	DressSort/StudioShoes
+鞋履	spool_27	丹凤朝阳	是	spool_27	924	913	1536	1618	DressSort/StudioShoes
+鞋履	spool_29	月光宝石	是	spool_29	644	987	1056	1770	DressSort/StudioShoes
+鞋履	spool_30	松林学院	是	spool_30	854	1055	1416	1874	DressSort/StudioShoes
+鞋履	spool_31	摘星夜靴	是	spool_31	1094	999	1816	1700	DressSort/StudioShoes
+鞋履	spool_33	红星球鞋	是	spool_33	966	1101	1608	1910	DressSort/StudioShoes
+鞋履	spool_34	绿野仙踪	是	spool_34	854	865	1416	1546	DressSort/StudioShoes
+鞋履	spool_36	草莓奶油	是	spool_36	1120	1427	1872	2474	DressSort/StudioShoes
+鞋履	spool_37	薄荷雪兔	是	spool_37	1248	1683	2080	3046	DressSort/StudioShoes
+鞋履	spool_38	蜜桃芭蕾	是	spool_38	994	929	1656	1642	DressSort/StudioShoes
+裙装	teal_sailor	泳池水手裙	是	Dress_atelier_teal_sailor	5210	5001	9296	8520	DressSort/AtelierFabric
+裙装	black_ribbon	黑裙白结	是	Dress_atelier_black_ribbon	5410	5527	9744	9480	DressSort/AtelierFabric
+裙装	pink_gingham	粉格蛋糕裙	是	Dress_atelier_pink_gingham	6609	6726	11904	11640	DressSort/AtelierFabric
+裙装	lemon_print	柠檬衬衫裙	否	Dress_atelier_lemon_print	14987	14987	24626	24626	DressSort/AtelierFabric
+裙装	orange_slice	橙子背心裙	否	Dress_atelier_orange_slice	3653	3653	6768	6768	DressSort/AtelierFabric
+裙装	ivory_lace	象牙蕾丝裙	是	Dress_atelier_ivory_lace	6731	6704	12096	12016	DressSort/AtelierFabric
+裙装	strawberry	草莓开衫裙	是	Dress_atelier_strawberry	7397	7541	13404	13220	DressSort/AtelierFabric
+裙装	grape_school	葡萄校服	是	Dress_atelier_grape_school	6609	6726	11904	11640	DressSort/AtelierFabric
+裙装	mint_bow	薄荷蝴蝶结裙	是	Dress_atelier_mint_bow	6609	6582	11904	11824	DressSort/AtelierFabric
+裙装	sky_dot	天空波点裙	是	Dress_atelier_sky_dot	5210	5001	9296	8520	DressSort/AtelierFabric
+裙装	cherry_red	樱桃红裙	是	Dress_atelier_cherry_red	6195	6339	11224	11040	DressSort/AtelierFabric
+裙装	navy_stripe	海军条纹裙	是	Dress_atelier_navy_stripe	4912	5056	8904	8720	DressSort/AtelierFabric
+裙装	peach_puff	蜜桃泡泡裙	是	Dress_atelier_peach_puff	5110	5254	9288	9104	DressSort/AtelierFabric
+裙装	lilac_lace	丁香蕾丝裙	是	Dress_atelier_lilac_lace	10531	10504	18936	18856	DressSort/AtelierFabric
+裙装	matcha_pinafore	抹茶背带裙	是	Dress_atelier_matcha_pinafore	5561	5391	10320	9896	DressSort/AtelierFabric
+裙装	coral_sun	珊瑚太阳裙	是	Dress_atelier_coral_sun	8648	3307	15608	6104	DressSort/AtelierFabric
+裙装	cocoa_check	可可格纹裙	是	Dress_atelier_cocoa_check	5410	5527	9744	9480	DressSort/AtelierFabric
+裙装	lavender_star	薰衣草星星裙	是	Dress_atelier_lavender_star	6293	6437	11272	11088	DressSort/AtelierFabric
+裙装	cream_cloud	奶油云朵裙	是	Dress_atelier_cream_cloud	10877	11021	19488	19304	DressSort/AtelierFabric
+裙装	blueberry	蓝莓背心裙	是	Dress_atelier_blueberry	3155	3155	5816	5816	DressSort/AtelierFabric
+裙装	rose_velvet	玫瑰丝绒裙	是	Dress_atelier_rose_velvet	6555	6735	11896	12248	DressSort/AtelierFabric
+裙装	honey_bow	蜂蜜蝴蝶结裙	是	Dress_atelier_honey_bow	5465	5295	10064	9640	DressSort/AtelierFabric
+裙装	apple_denim	苹果牛仔裙	是	Dress_atelier_apple_denim	5163	5716	9590	10490	DressSort/AtelierFabric
+裙装	berry_buns	草莓奶油裙	否	Dress_atelier_berry_buns	8027	8027	12689	12689	DressSort/AtelierFabric
+裙装	black_gold	墨金礼服	否	Dress_atelier_black_gold	6137	6137	9760	9760	DressSort/AtelierFabric
+裙装	camellia	山茶红裙	是	Dress_atelier_camellia	6555	7031	11896	12352	DressSort/AtelierFabric
+裙装	candy_berry	草莓糖裙	否	Dress_atelier_candy_berry	8183	8183	12977	12977	DressSort/AtelierFabric
+裙装	candy_blueberry	蓝莓糖裙	否	Dress_atelier_candy_blueberry	5062	5062	7494	7494	DressSort/AtelierFabric
+裙装	candy_grape	葡萄汽水裙	否	Dress_atelier_candy_grape	5062	5062	7494	7494	DressSort/AtelierFabric
+裙装	coral_pearl	珊瑚珍珠裙	否	Dress_atelier_coral_pearl	9045	9045	15176	15176	DressSort/AtelierFabric
+裙装	cream_cat	奶油猫裙	是	Dress_atelier_cream_cat	6568	6826	12136	12392	DressSort/AtelierFabric
+裙装	festival_hydrangea	绣球对半裙	否	Dress_atelier_festival_hydrangea	7739	7739	13576	13576	DressSort/AtelierFabric
+裙装	festival_lantern	灯笼万寿菊裙	是	Dress_atelier_festival_lantern	5865	6441	10636	11724	DressSort/AtelierFabric
+裙装	festival_matcha	抹茶樱裙	否	Dress_atelier_festival_matcha	4990	4990	9228	9228	DressSort/AtelierFabric
+裙装	fruit_mango	芒果树莓裙	否	Dress_atelier_fruit_mango	7823	7823	12398	12398	DressSort/AtelierFabric
+裙装	fruit_melon	西瓜糖裙	否	Dress_atelier_fruit_melon	5062	5062	7494	7494	DressSort/AtelierFabric
+裙装	fruit_plum	李子杏橙裙	是	Dress_atelier_fruit_plum	6309	7667	11448	12110	DressSort/AtelierFabric
+裙装	glacier_gold	冰川金星裙	是	Dress_atelier_glacier_gold	5312	5564	9544	10024	DressSort/AtelierFabric
+裙装	honey_amber	蜂蜜琥珀裙	否	Dress_atelier_honey_amber	6496	6496	10424	10424	DressSort/AtelierFabric
+裙装	ivory_pearl	象牙珍珠裙	是	Dress_atelier_ivory_pearl	10194	10194	18326	18326	DressSort/AtelierFabric
+裙装	macaron_lemon	柠檬马卡龙裙	否	Dress_atelier_macaron_lemon	6276	6276	10040	10040	DressSort/AtelierFabric
+裙装	macaron_pistachio	开心果马卡龙裙	否	Dress_atelier_macaron_pistachio	6276	6276	10040	10040	DressSort/AtelierFabric
+裙装	macaron_sky	天空可可裙	是	Dress_atelier_macaron_sky	10531	5329	18936	8320	DressSort/AtelierFabric
+裙装	mint_latte	薄荷拿铁裙	否	Dress_atelier_mint_latte	5329	5329	8320	8320	DressSort/AtelierFabric
+裙装	rose_wine	酒红玫瑰裙	是	Dress_atelier_rose_wine	6895	7445	12520	13492	DressSort/AtelierFabric
+裙装	ruby_heart	红宝石心裙	否	Dress_atelier_ruby_heart	6279	6279	11384	11384	DressSort/AtelierFabric
+裙装	sakura_bloom	樱花绽放裙	是	Dress_atelier_sakura_bloom	10489	10633	18856	18672	DressSort/AtelierFabric
+裙装	sapphire_star	蓝宝石星裙	是	Dress_atelier_sapphire_star	6851	6851	12328	12328	DressSort/AtelierFabric
+裙装	sea_coral	海沫珊瑚裙	否	Dress_atelier_sea_coral	6276	6276	10040	10040	DressSort/AtelierFabric
+裙装	sea_navy	海军橘子裙	否	Dress_atelier_sea_navy	5329	5329	8320	8320	DressSort/AtelierFabric
+裙装	sea_peach	海玻璃蜜桃裙	否	Dress_atelier_sea_peach	8148	8148	13392	13392	DressSort/AtelierFabric
+裙装	sunflower	向日葵裙	是	Dress_atelier_sunflower	10751	7107	19352	12480	DressSort/AtelierFabric
+裙装	wisteria_jewel	紫藤珠宝裙	是	Dress_atelier_wisteria_jewel	5040	5184	9152	8968	DressSort/AtelierFabric
+裙装	maple_coat	栗棕大衣	否	Dress_atelier_maple_coat	4138	4138	7576	7576	DressSort/AtelierFabric
+裙装	hawthorn_jumper	山楂背带	是	Dress_atelier_hawthorn_jumper	5135	4965	9544	9120	DressSort/AtelierFabric
+裙装	snow_coat	雪白大衣	否	Dress_atelier_snow_coat	6291	6291	11392	11392	DressSort/AtelierFabric
+裙装	pine_velvet	松绿丝绒	是	Dress_atelier_pine_velvet	6731	8884	12096	15904	DressSort/AtelierFabric
+裙装	camel_cape	驼色披肩	否	Dress_atelier_camel_cape	5217	5217	9408	9408	DressSort/AtelierFabric
+裙装	lemon_raincoat	柠檬雨衣	否	Dress_atelier_lemon_raincoat	3866	3866	5784	5784	DressSort/AtelierFabric
+裙装	peach_dance	白桃舞裙	否	Dress_atelier_peach_dance	5068	5068	7504	7504	DressSort/AtelierFabric
+裙装	mint_apron	薄荷围裙	是	Dress_atelier_mint_apron	5962	6709	10998	12276	DressSort/AtelierFabric
+裙装	tennis_dress	网球裙	是	Dress_atelier_tennis_dress	5044	5188	9184	9000	DressSort/AtelierFabric
+裙装	starfish_dress	海星沙滩裙	否	Dress_atelier_starfish_dress	5218	5218	7782	7782	DressSort/AtelierFabric
+裙装	night_gown	夜空礼服	否	Dress_atelier_night_gown	6332	6332	11408	11408	DressSort/AtelierFabric
+裙装	cream_collar	奶油领裙	否	Dress_atelier_cream_collar	8385	8385	11408	11408	DressSort/AtelierFabric
+裙装	cocoa_bow	可可领结裙	是	Dress_atelier_cocoa_bow	5410	5527	9744	9480	DressSort/AtelierFabric
+裙装	lolita_cream_berry	奶油莓果裙	否	Dress_atelier_lolita_cream_berry	8165	8165	14604	14604	DressSort/AtelierFabric
+裙装	lolita_mint_lace	薄荷蕾丝裙	是	Dress_atelier_lolita_mint_lace	10531	10504	18936	18856	DressSort/AtelierFabric
+裙装	lolita_sky_bow	天空蝴蝶裙	是	Dress_atelier_lolita_sky_bow	10741	11171	19336	20288	DressSort/AtelierFabric
+裙装	lolita_grape_velvet	葡萄丝绒裙	是	Dress_atelier_lolita_grape_velvet	10531	10504	18936	18856	DressSort/AtelierFabric
+裙装	lolita_honey_cake	蜂蜜蛋糕裙	否	Dress_atelier_lolita_honey_cake	10741	10741	19336	19336	DressSort/AtelierFabric
+裙装	lolita_cocoa_ribbon	焦糖丝带裙	是	Dress_atelier_lolita_cocoa_ribbon	10531	10504	18936	18856	DressSort/AtelierFabric
+裙装	lolita_cherry_heart	樱桃甜心裙	否	Dress_atelier_lolita_cherry_heart	8581	8581	15464	15464	DressSort/AtelierFabric
+裙装	lolita_moon_pearl	月光珍珠裙	否	Dress_atelier_lolita_moon_pearl	9334	9334	16928	16928	DressSort/AtelierFabric
+裙装	lolita_ink_rose	墨夜玫瑰裙	是	Dress_atelier_lolita_ink_rose	10477	10657	18928	19280	DressSort/AtelierFabric
+裙装	pinafore_sky_denim	蓝空牛仔裙	是	Dress_atelier_pinafore_sky_denim	5469	5520	10158	10124	DressSort/AtelierFabric
+裙装	pinafore_berry_check	草莓格纹裙	是	Dress_atelier_pinafore_berry_check	5407	5237	10052	9628	DressSort/AtelierFabric
+裙装	pinafore_lemon_sun	柠檬阳光裙	是	Dress_atelier_pinafore_lemon_sun	5581	6086	10374	11184	DressSort/AtelierFabric
+裙装	pinafore_cocoa_latte	可可拿铁裙	是	Dress_atelier_pinafore_cocoa_latte	6340	6170	11712	11288	DressSort/AtelierFabric
+裙装	pinafore_lilac_cat	紫藤猫猫裙	是	Dress_atelier_pinafore_lilac_cat	5587	5417	10408	9984	DressSort/AtelierFabric
+裙装	pinafore_coral_peach	珊瑚蜜桃裙	是	Dress_atelier_pinafore_coral_peach	6364	6737	11768	12344	DressSort/AtelierFabric
+裙装	pinafore_pine_plaid	松绿格纹裙	是	Dress_atelier_pinafore_pine_plaid	5093	4923	9464	9040	DressSort/AtelierFabric
+裙装	pinafore_navy_school	藏蓝校园裙	是	Dress_atelier_pinafore_navy_school	4838	5084	8696	8680	DressSort/AtelierFabric
+裙装	pinafore_rose_milk	玫瑰奶糖裙	是	Dress_atelier_pinafore_rose_milk	6572	6512	12032	11906	DressSort/AtelierFabric
+裙装	tennis_mint_soda	薄荷汽水裙	是	Dress_atelier_tennis_mint_soda	5044	5188	9184	9000	DressSort/AtelierFabric
+裙装	tennis_sakura_pink	樱粉网球裙	是	Dress_atelier_tennis_sakura_pink	5044	5188	9184	9000	DressSort/AtelierFabric
+裙装	tennis_lemon_spark	柠黄活力裙	否	Dress_atelier_tennis_lemon_spark	6519	6519	10112	10112	DressSort/AtelierFabric
+裙装	tennis_sky_breeze	海浪天空裙	是	Dress_atelier_tennis_sky_breeze	5449	6427	9832	10880	DressSort/AtelierFabric
+裙装	tennis_grape_pop	葡萄气泡裙	是	Dress_atelier_tennis_grape_pop	5044	5188	9184	9000	DressSort/AtelierFabric
+裙装	tennis_coral_flame	珊瑚红阳裙	否	Dress_atelier_tennis_coral_flame	5064	5064	9088	9088	DressSort/AtelierFabric
+裙装	tennis_cream_pearl	奶油象牙裙	是	Dress_atelier_tennis_cream_pearl	5044	5188	9184	9000	DressSort/AtelierFabric
+裙装	tennis_navy_star	海军星光裙	是	Dress_atelier_tennis_navy_star	5388	5206	9696	9000	DressSort/AtelierFabric
+裙装	tennis_matcha_leaf	抹茶新叶裙	是	Dress_atelier_tennis_matcha_leaf	5002	5230	9104	9080	DressSort/AtelierFabric
+裙装	gown_sakura_ball	樱花舞会裙	是	Dress_atelier_gown_sakura_ball	10489	10633	18856	18672	DressSort/AtelierFabric
+裙装	gown_glacier_queen	冰雪星光裙	是	Dress_atelier_gown_glacier_queen	6585	6585	11936	11936	DressSort/AtelierFabric
+裙装	gown_wisteria_dream	紫藤花舞裙	否	Dress_atelier_gown_wisteria_dream	5342	5342	9800	9800	DressSort/AtelierFabric
+裙装	gown_sun_amber	琥珀金阳裙	是	Dress_atelier_gown_sun_amber	10699	10699	19256	19256	DressSort/AtelierFabric
+裙装	gown_emerald_sea	海波绿珠裙	是	Dress_atelier_gown_emerald_sea	10158	10158	18366	18366	DressSort/AtelierFabric
+裙装	gown_ruby_star	红珠星芒裙	是	Dress_atelier_gown_ruby_star	5475	5475	9864	9864	DressSort/AtelierFabric
+裙装	gown_ivory_angel	象牙云丝裙	否	Dress_atelier_gown_ivory_angel	10708	10708	16960	16960	DressSort/AtelierFabric
+裙装	gown_midnight_gold	星夜金丝裙	否	Dress_atelier_gown_midnight_gold	6071	6071	10922	10922	DressSort/AtelierFabric
+裙装	gown_peach_blossom	蜜桃花瓣裙	是	Dress_atelier_gown_peach_blossom	10489	10633	18856	18672	DressSort/AtelierFabric
+裙装	cape_berry_velvet	莓红绒披裙	否	Dress_atelier_cape_berry_velvet	5999	5999	10824	10824	DressSort/AtelierFabric
+裙装	cape_cream_snow	白雪奶绒裙	是	Dress_atelier_cape_cream_snow	5715	5673	10248	10168	DressSort/AtelierFabric
+裙装	cape_cocoa_maple	焦糖枫叶裙	否	Dress_atelier_cape_cocoa_maple	5301	5301	9568	9568	DressSort/AtelierFabric
+裙装	cape_ice_blue	冰蓝雪绒裙	是	Dress_atelier_cape_ice_blue	5565	5565	10040	10040	DressSort/AtelierFabric
+裙装	cape_pine_forest	松绿绒披裙	否	Dress_atelier_cape_pine_forest	5217	5217	9408	9408	DressSort/AtelierFabric
+裙装	cape_plum_night	李紫星绒裙	是	Dress_atelier_cape_plum_night	5191	5591	9328	9968	DressSort/AtelierFabric
+裙装	cape_honey_camel	蜂蜜驼绒裙	否	Dress_atelier_cape_honey_camel	5999	5999	10824	10824	DressSort/AtelierFabric
+裙装	cape_sakura_fluff	樱粉甜绒裙	是	Dress_atelier_cape_sakura_fluff	5999	6167	10824	11144	DressSort/AtelierFabric
+裙装	cape_ink_gold	墨黑金边裙	否	Dress_atelier_cape_ink_gold	5841	5841	10488	10488	DressSort/AtelierFabric
+裙装	silk_crimson_cloud	红云绣花裙	是	Dress_atelier_silk_crimson_cloud	5352	5752	9840	10608	DressSort/AtelierFabric
+裙装	silk_jade_lotus	荷绿丝绣裙	否	Dress_atelier_silk_jade_lotus	5506	5506	10128	10128	DressSort/AtelierFabric
+裙装	silk_gold_lantern	金灯绣花裙	是	Dress_atelier_silk_gold_lantern	5492	5706	10056	10416	DressSort/AtelierFabric
+裙装	silk_porcelain_blue	蓝花丝绣裙	否	Dress_atelier_silk_porcelain_blue	5994	5994	11024	11024	DressSort/AtelierFabric
+裙装	silk_sakura_fan	樱瓣丝绒裙	是	Dress_atelier_silk_sakura_fan	5574	6453	10224	11724	DressSort/AtelierFabric
+裙装	silk_wisteria_mist	紫藤雾花裙	否	Dress_atelier_silk_wisteria_mist	5994	5994	11024	11024	DressSort/AtelierFabric
+裙装	silk_ivory_pearl	月白珠绣裙	否	Dress_atelier_silk_ivory_pearl	5717	5717	10364	10364	DressSort/AtelierFabric
+裙装	silk_ink_gold	墨黑金绣裙	否	Dress_atelier_silk_ink_gold	5786	5786	10640	10640	DressSort/AtelierFabric
+裙装	silk_coral_peach	珊瑚花绣裙	否	Dress_atelier_silk_coral_peach	5994	5994	11024	11024	DressSort/AtelierFabric
+发型	hair_twintails_sakura	甜心双尾 · 樱粉	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_twintails_blue	甜心双尾 · 星蓝	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_twintails_lilac	甜心双尾 · 紫藤	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_twintails_mint	甜心双尾 · 薄荷	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_twintails_ink	甜心双尾 · 墨黑	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_buns_milktea	活力双丸 · 奶茶	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_buns_sakura	活力双丸 · 樱粉	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_buns_blue	活力双丸 · 星蓝	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_buns_lilac	活力双丸 · 紫藤	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_buns_mint	活力双丸 · 薄荷	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_buns_ink	活力双丸 · 墨黑	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_bob_apricot	法式短发 · 蜜杏	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_bob_milktea	法式短发 · 奶茶	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_bob_sakura	法式短发 · 樱粉	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_bob_lilac	法式短发 · 紫藤	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_bob_mint	法式短发 · 薄荷	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_bob_ink	法式短发 · 墨黑	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+发型	hair_beret_apricot	珠花盘发 · 香槟	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_beret_sakura	珠花盘发 · 玫红	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_beret_blue	珠花盘发 · 冰蓝	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_beret_lilac	珠花盘发 · 雾紫	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_beret_mint	珠花盘发 · 湖青	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_beret_ink	珠花盘发 · 墨蓝	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_pbow_apricot	甜结长发 · 蜜杏	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_pbow_milktea	甜结长发 · 奶茶	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_pbow_lilac	甜结长发 · 紫藤	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_pbow_mint	甜结长发 · 薄荷	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_pbow_ink	甜结长发 · 墨黑	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_pony_milktea	高马尾 · 奶茶	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_pony_sakura	高马尾 · 樱粉	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_pony_blue	高马尾 · 星蓝	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_pony_lilac	高马尾 · 紫藤	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_pony_mint	高马尾 · 薄荷	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_pony_ink	高马尾 · 墨黑	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_flower_apricot	花环卷发 · 蜜杏	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_flower_milktea	花环卷发 · 奶茶	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_flower_blue	花环卷发 · 星蓝	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_flower_lilac	花环卷发 · 紫藤	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_flower_ink	花环卷发 · 墨黑	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_braids_milktea	甜美双辫 · 奶茶	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_braids_sakura	甜美双辫 · 樱粉	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_braids_blue	甜美双辫 · 星蓝	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_braids_mint	甜美双辫 · 薄荷	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_braids_ink	甜美双辫 · 墨黑	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_oriental_apricot	香鬓双丸 · 蜜杏	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_oriental_milktea	香鬓双丸 · 奶茶	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_oriental_blue	香鬓双丸 · 星蓝	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_oriental_lilac	香鬓双丸 · 紫藤	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_oriental_mint	香鬓双丸 · 薄荷	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_crown_apricot	金冠长卷 · 蜜杏	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_crown_sakura	金冠长卷 · 樱粉	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_crown_blue	金冠长卷 · 星蓝	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_crown_mint	金冠长卷 · 薄荷	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_crown_ink	金冠长卷 · 墨黑	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_milktea	甜美侧尾 · 奶茶	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_apricot	甜美侧尾 · 薄荷青	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_caramel	甜美侧尾 · 莓果红	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_baguette	甜美双辫 · 蜜杏	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_wisteria	甜美侧尾 · 紫藤	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_denim	甜美侧尾 · 星蓝	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_pink	甜美侧尾 · 樱粉	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_ice_wave	波浪双结 · 冰蓝	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_milktea_long	波浪双结 · 奶茶	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_honey_cascade	波浪双结 · 蜜杏	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_berry	香鬓双丸 · 莓红	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_sakura_bow	甜结长发 · 樱粉	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_ink	香鬓双丸 · 墨黑	否	Hair_head_oriental_buns	9829	9829	18092	18092	DressSort/ComicToon3D
+发型	hair_grape_gloss	波浪双结 · 葡萄	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_coral	甜美侧尾 · 珊瑚	否	Hair_Apricot	4119	4119	5400	5400	DressSort/ComicToon3D
+发型	hair_coral_wings	波浪双结 · 珊瑚	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_matcha	花环卷发 · 抹茶	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_navy_curl	波浪双结 · 墨蓝	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_glacier	甜结长发 · 冰蓝	否	Hair_head_princess_bow	8077	8077	11400	11400	DressSort/ComicToon3D
+发型	hair_cream_twins	甜心双尾 · 奶白	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_sakura	花环卷发 · 樱粉	是	Hair_head_flower_crown	9020	12608	11400	17952	DressSort/ComicToon3D
+发型	hair_tea_crown	金冠长卷 · 深棕	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_jewel	金冠长卷 · 紫藤	否	Hair_head_royal_crown	8499	8499	11400	11400	DressSort/ComicToon3D
+发型	hair_mint_hook	波浪双结 · 薄荷	否	Hair_milktea_long	6133	6133	6800	6800	DressSort/ComicToon3D
+发型	hair_maple_beret	珠花盘发 · 栗棕	否	Hair_head_maple_beret	16010	16010	29346	29346	DressSort/ComicToon3D
+发型	hair_lilac_streak	甜美双辫 · 紫藤	否	Hair_head_twin_braids	7990	7990	11400	11400	DressSort/ComicToon3D
+发型	hair_peach_bun	活力双丸 · 蜜桃	否	Hair_head_double_buns	13923	13923	25424	25424	DressSort/ComicToon3D
+发型	hair_cafe_tails	甜心双尾 · 咖啡	否	Hair_head_twin_tails	9912	9912	17868	17868	DressSort/ComicToon3D
+发型	hair_tennis_pony	高马尾 · 金黄	否	Hair_head_high_pony	15519	15519	28606	28606	DressSort/ComicToon3D
+发型	hair_sea_bob	法式短发 · 星蓝	是	Hair_head_french_bob	8277	8492	11400	11826	DressSort/ComicToon3D
+背饰	wing_aqua	湖水蝶翼	否	wing_aqua	5647	5647	11090	11090	DressSort/ComicToon3D
+背饰	wing_rose	蜜桃花瓣翼	否	wing_rose	5417	5417	10726	10726	DressSort/ComicToon3D
+背饰	wing_wisteria	紫藤心翼	否	wing_butterfly_cape	9965	9965	19370	19370	DressSort/ComicToon3D
+背饰	wing_sunflower	葵花光翼	否	wing_cloud_rainbow	3548	3548	7020	7020	DressSort/ComicToon3D
+背饰	wing_sea	海玻璃鳍	否	wing_crystal_fairy	4511	4511	8882	8882	DressSort/ComicToon3D
+背饰	wing_sakura	樱瓣蝶翼	否	wing_sakura_petal	4465	4465	8750	8750	DressSort/ComicToon3D
+背饰	wing_plum	李子金边燕尾	否	wing_rose	5417	5417	10726	10726	DressSort/ComicToon3D
+背饰	wing_pearl	珍珠贝翼	否	wing_angel_feather	4982	4982	9788	9788	DressSort/ComicToon3D
+背饰	wing_moon	银月长尾蛾	否	wing_star_halo	2724	2724	5400	5400	DressSort/ComicToon3D
+背饰	wing_mint	薄荷露翼	是	wing_ice_snowflake	1490	1884	604	748	DressSort/ComicToon3D
+背饰	wing_lilac	丁香蕾丝翼	否	wing_silk_ribbons	3482	3482	6944	6944	DressSort/ComicToon3D
+背饰	wing_glacier	冰川棱翼	否	wing_aqua	5647	5647	11090	11090	DressSort/ComicToon3D
+背饰	wing_cocoa	可可圆点翼	否	wing_lolita_bow	4986	4986	9544	9544	DressSort/ComicToon3D
+背饰	wing_angel_gold	金阳天使翼	否	wing_angel_feather	4982	4982	9788	9788	DressSort/ComicToon3D
+背饰	wing_crystal_amethyst	紫璃蝶翼	否	wing_crystal_fairy	4511	4511	8882	8882	DressSort/ComicToon3D
+背饰	wing_lolita_rose	玫瑰蝴蝶结	否	wing_lolita_bow	4986	4986	9544	9544	DressSort/ComicToon3D
+背饰	wing_plush_honey	蜂蜜猫背囊	否	wing_plush_bear	3209	3209	6302	6302	DressSort/ComicToon3D
+背饰	wing_plush_berry	草莓猫背囊	否	wing_plush_bear	3209	3209	6302	6302	DressSort/ComicToon3D
+背饰	wing_star_aurora	彩星光环	否	wing_star_halo	2724	2724	5400	5400	DressSort/ComicToon3D
+背饰	wing_sakura_peach	蜜桃花瓣翼	否	wing_sakura_petal	4465	4465	8750	8750	DressSort/ComicToon3D
+背饰	wing_ice_crystal	冰璃雪花翼	是	wing_ice_snowflake	1490	1884	604	748	DressSort/ComicToon3D
+背饰	wing_butterfly_amber	琥珀蝶披	否	wing_butterfly_cape	9965	9965	19370	19370	DressSort/ComicToon3D
+背饰	wing_cloud_cotton	彩云糖果翼	否	wing_cloud_rainbow	3548	3548	7020	7020	DressSort/ComicToon3D
+背饰	wing_silk_crimson	红金丝带	否	wing_silk_ribbons	3482	3482	6944	6944	DressSort/ComicToon3D
+背饰	wing_aqua_aurora	极光蝶翼	否	wing_aqua	5647	5647	11090	11090	DressSort/ComicToon3D
+背饰	wing_rose_champagne	香槟蝶翼	否	wing_rose	5417	5417	10726	10726	DressSort/ComicToon3D
+背饰	wing_angel_sakura	樱雪羽翼	否	wing_angel_feather	4982	4982	9788	9788	DressSort/ComicToon3D
+背饰	wing_crystal_emerald	翡翠仙翼	否	wing_crystal_fairy	4511	4511	8882	8882	DressSort/ComicToon3D
+背饰	wing_lolita_sky	晴空缎结	否	wing_lolita_bow	4986	4986	9544	9544	DressSort/ComicToon3D
+背饰	wing_plush_matcha	抹茶小熊	否	wing_plush_bear	3209	3209	6302	6302	DressSort/ComicToon3D
+背饰	wing_star_rose	绯星光环	否	wing_star_halo	2724	2724	5400	5400	DressSort/ComicToon3D
+背饰	wing_sakura_lilac	紫藤花翼	否	wing_sakura_petal	4465	4465	8750	8750	DressSort/ComicToon3D
+背饰	wing_ice_sapphire	蓝宝石雪翼	是	wing_ice_snowflake	1490	1884	604	748	DressSort/ComicToon3D
+背饰	wing_butterfly_jade	翠羽蝶披	否	wing_butterfly_cape	9965	9965	19370	19370	DressSort/ComicToon3D
+背饰	wing_cloud_lavender	薰衣草云虹	否	wing_cloud_rainbow	3548	3548	7020	7020	DressSort/ComicToon3D
+背饰	wing_silk_azure	碧霄仙绫	否	wing_silk_ribbons	3482	3482	6944	6944	DressSort/ComicToon3D
+背饰	spool_02	蜜糖小翅	否	wing_spool_02	4334	4334	8256	8256	DressSort/ComicToon3D
+背饰	spool_04	草莓花仙	否	wing_spool_04	7858	7858	15296	15296	DressSort/ComicToon3D
+背饰	spool_08	幸运蝶	否	wing_spool_08	7829	7829	15342	15342	DressSort/ComicToon3D
+背饰	spool_11	甜心天使	否	wing_spool_11	5958	5958	11724	11724	DressSort/ComicToon3D
+背饰	spool_14	浪花贝翼	否	wing_spool_14	7499	7499	14734	14734	DressSort/ComicToon3D
+背饰	spool_16	白羽之约	否	wing_spool_16	5331	5331	10442	10442	DressSort/ComicToon3D
+背饰	spool_20	碧海蝶翼	否	wing_spool_20	7180	7180	14120	14120	DressSort/ComicToon3D
+背饰	spool_23	水母幻光	否	wing_spool_23	6347	6347	11042	11042	DressSort/ComicToon3D
+背饰	spool_26	枫火之翼	否	wing_spool_26	5303	5303	10322	10322	DressSort/ComicToon3D
+背饰	spool_28	樱花雨	否	wing_spool_28	7292	7292	14056	14056	DressSort/ComicToon3D
+背饰	spool_32	霜雪之翼	是	wing_spool_32	3462	3462	4148	4148	DressSort/ComicToon3D
+背饰	spool_35	织梦星河	否	wing_spool_35	7803	7803	13602	13602	DressSort/ComicToon3D
+背饰	spool_39	极光雪翼	是	wing_spool_39	3462	3462	4148	4148	DressSort/ComicToon3D

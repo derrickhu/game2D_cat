@@ -5,7 +5,7 @@ namespace DressSort
 {
     /// <summary>
     /// 看广告的按钮：薄荷绿胶囊，文字左侧固定一枚播放标。
-    /// 图标用 Pack/ad，和活动页锁列上的是同一张。
+    /// 和活动页、关卡共用视频场记板，旧版图仅在缺图时兜底。
     /// </summary>
     public static class AdButton
     {
@@ -18,7 +18,8 @@ namespace DressSort
             return db.craftBtnMint;
         }
 
-        public static Sprite Mark(GameDatabase db) => db != null ? db.packAd : null;
+        public static Sprite Mark(GameDatabase db) =>
+            Ui3DKits.GetSprite(Ui3DKits.Keys.IcoAdPlay) ?? (db != null ? db.packAd : null);
 
         /// <summary>换成广告按钮的底，并在文字左边放上播放标。</summary>
         public static void Apply(Button button, GameDatabase db)

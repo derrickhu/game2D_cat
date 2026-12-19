@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_lolita_rose
   displayName: "\u73AB\u7470\u8774\u8776\u7ED3"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.949020, g: 0.470588, b: 0.611765, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

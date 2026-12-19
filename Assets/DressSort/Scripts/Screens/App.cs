@@ -13,6 +13,7 @@ namespace DressSort
         DressUp,
         Pack,
         Workshop,
+        Studio,
     }
 
     /// <summary>
@@ -23,6 +24,25 @@ namespace DressSort
     {
         protected App app;
         protected RectTransform root;
+        protected FirstOutfitGuide guide;
+
+        protected void HideGuide()
+        {
+            if (guide != null) guide.Close();
+            guide = null;
+        }
+
+        protected void GuideAction(RectTransform target, string title, string detail,
+            ScrollRect scroll = null, RectTransform pause = null, int move = 0, int total = 0)
+        {
+            if (target == null) { HideGuide(); return; }
+            if (guide == null) guide = FirstOutfitGuide.Create((RectTransform)transform, () =>
+            {
+                app.Wardrobe.SkipFirstOutfit();
+                HideGuide();
+            }, scroll, pause);
+            guide.Point(target, title, detail, move, total);
+        }
 
         public void Init(App owner, RectTransform frame)
         {
@@ -47,7 +67,6 @@ namespace DressSort
 
         /// <summary>刚通关的那一关，Reward 页要用。</summary>
         public LevelDef PendingLevel { get; set; }
-        public int PendingStars { get; set; }
 
         public LevelDef CurrentLevel { get; set; }
 
@@ -57,11 +76,15 @@ namespace DressSort
         /// <summary>刚通关那一关掉的材料，奖励页要显示。</summary>
         public int[] PendingMaterials { get; set; }
 
+        /// <summary>刚通关时实际入账的纽扣。仅供本次结算展示。</summary>
+        public int PendingButtons { get; set; }
+
         /// <summary>这关的图纸是新到手的。已经有的图纸不再当新奖励展示。</summary>
         public bool PendingNewPrint { get; set; }
 
         /// <summary>刚拿到的图纸在哪个页签。工坊打开时跳过去。</summary>
         public ItemSlot PendingPrintSlot { get; set; }
+        public ItemDef PendingPrint { get; set; }
 
         public bool OpenPrintTab { get; set; }
 
@@ -70,6 +93,7 @@ namespace DressSort
 
         /// <summary>体力不够回到首页时，弹出看广告恢复体力。</summary>
         public bool OfferEnergyAd { get; set; }
+        public bool ShowPackLimitOnReturn { get; set; }
 
         readonly Dictionary<ScreenId, Panel> panels = new Dictionary<ScreenId, Panel>();
         readonly Dictionary<ScreenId, RectTransform> safeRoots = new Dictionary<ScreenId, RectTransform>();
@@ -79,13 +103,10 @@ namespace DressSort
         CameraDirector3D cameraDirector;
         HeroStageSingleton heroStage;
         Image pageCover;
-        RectTransform[] wipeTiles;
-        float[] wipeDelays;
-        RectTransform pageCoverEmblem;
-        RectTransform pageCoverHanger;
-        RectTransform pageCoverSparkA;
-        RectTransform pageCoverSparkB;
-        CanvasGroup pageCoverEmblemGroup;
+        RectTransform cloudKitten, cloudSparkA, cloudSparkB;
+        CanvasGroup cloudGroup;
+        Material skyMaterial;
+        static readonly int CloudRevealId = Shader.PropertyToID("_Reveal");
         Coroutine pageTransition;
         int pageTransitionSeq;
         CanvasGroup gameInput;
@@ -97,6 +118,7 @@ namespace DressSort
         public HeroStageSingleton HeroStage => heroStage;
 
         bool booted;
+        LoadingScreenView launch;
 
         void Awake()
         {
@@ -124,11 +146,18 @@ namespace DressSort
             booted = true;
             if (Application.isPlaying)
             {
+                launch = LoadingScreenView.Open(captureCamera);
                 Sfx.Install();
-                CdnPortraits.Warm();
                 Analytics.Ensure();
                 CloudSync.Imported += OnCloudImported;
-                CloudSync.Startup(() => FinishBoot(captureCamera));
+                float waiting = Time.realtimeSinceStartup;
+                CloudSync.Startup(() =>
+                {
+                    if (this == null) return;
+                    float building = Time.realtimeSinceStartup;
+                    FinishBoot(captureCamera);
+                    Debug.Log($"[LaunchScene] {current} save={(building - waiting) * 1000:F0}ms build={(Time.realtimeSinceStartup - building) * 1000:F0}ms");
+                });
                 return;
             }
             FinishBoot(captureCamera);
@@ -136,52 +165,111 @@ namespace DressSort
 
         void FinishBoot(Camera captureCamera)
         {
+            if (Application.isPlaying)
+            {
+                GmAccess.Changed += RefreshGm;
+                CloudSync.WipedRemotely += OnRemoteWipe;
+            }
             BindChrome(database);
             UiKit.Skin = database;
-            Wardrobe = new WardrobeService(database);
-            database.SelectBg(Wardrobe.EquippedBg);
             ClearBuiltUi();
             BuildCanvas(captureCamera);
-            BuildPanels();
+            if (Application.isPlaying && captureCamera == null)
+            {
+                ResolveEdition();
+                if (launch != null) launch.SceneReady();
+                return;
+            }
+            EnterWardrobe(false);
+        }
+
+        void ResolveEdition()
+        {
+            bool reconnect = CloudSync.NeedsReconnect;
+            if (!reconnect && !WardrobeService.IsLegacy2D(WardrobeService.RawLocal))
+            {
+                EnterWardrobe(true);
+                return;
+            }
+
+            // Don't construct a wardrobe or a home panel until the player consents.
+            // Both normally write starter rewards, daily state and recovered energy.
+            PopupView.Open<EditionWelcomePopup>("EditionWelcome", (RectTransform)canvas.transform, this, () =>
+            {
+                if (reconnect) ResolveEdition();
+                else
+                {
+                    EnterWardrobe(true);
+                    CloudSync.FlushNow("3d-welcome");
+                }
+            });
+        }
+
+        void EnterWardrobe(bool live)
+        {
+            Wardrobe = new WardrobeService(database);
+            // In play mode create just the destination. Offline capture tools also
+            // inspect inactive panels before Show, so keep their eager setup.
+            if (!Application.isPlaying)
+                foreach (ScreenId id in System.Enum.GetValues(typeof(ScreenId))) EnsurePanel(id);
             BuildPageCover();
 
             // 纯新手首次进游戏直接进第 1 关交互引导，减少首屏冷流失；编辑器离线截图仍走首页
-            if (Application.isPlaying && captureCamera == null && !Wardrobe.HasEnteredTutorial)
+            var step = live ? Wardrobe.FirstOutfit : FirstOutfitStep.None;
+            if (live && !Wardrobe.HasEnteredTutorial)
             {
                 Wardrobe.MarkTutorialEntered();
                 LevelDef first = LevelAt(1);
-                if (first != null && Wardrobe.SpendEnergy())
-                {
-                    CurrentLevel = first;
-                    Show(ScreenId.Game);
-                }
-                else
-                {
-                    Show(ScreenId.Home);
-                }
+                if (!StartLevel(first)) Show(ScreenId.Home);
             }
-            else
-            {
-                Show(ScreenId.Home);
-            }
+            else if (step == FirstOutfitStep.Make) OpenFirstWorkshop();
+            else if (step == FirstOutfitStep.Wear || step == FirstOutfitStep.Save) Show(ScreenId.DressUp);
+            else Show(ScreenId.Home); // 首关中途退出后由玩家决定是否再次付体力进入。
 
             if (Application.isPlaying && !Application.isEditor)
                 StartCoroutine(SettleGm());
-#if UNITY_EDITOR
-            if (Application.isPlaying && captureCamera == null)
-                StartCoroutine(PlayBootSplash());
-#endif
+        }
+
+        void OnRemoteWipe()
+        {
+            if (Wardrobe == null) return;
+            Wardrobe.Reload();
+            RestartFresh();
+        }
+
+        public void RestartFresh()
+        {
+            if (pageTransition != null) StopCoroutine(pageTransition);
+            pageTransition = null;
+            pageTransitionSeq++;
+            if (pageCover != null) pageCover.gameObject.SetActive(false);
+            PendingLevel = CurrentLevel = null;
+            PendingPrint = null;
+            PendingPrintSlot = ItemSlot.Dress;
+            Notice = null;
+            PendingMaterials = null;
+            PendingButtons = 0;
+            PendingNewPrint = OpenPrintTab = OfferEnergyAd = ShowPackLimitOnReturn = false;
+            GmPlay = false;
+            if (Wardrobe.HasEnteredTutorial) { ApplyShow(ScreenId.Home); return; }
+            Wardrobe.MarkTutorialEntered();
+            CurrentLevel = LevelAt(1);
+            if (CurrentLevel != null && Wardrobe.TryEnterLevel(CurrentLevel))
+            {
+                ApplyShow(ScreenId.Game);
+                PanelOf<GamePanel>(ScreenId.Game).ShowResetStatus();
+            }
+            else ApplyShow(ScreenId.Home);
         }
 
         void OnCloudImported()
         {
             if (Wardrobe == null) return;
             Wardrobe.Reload();
-            SetBackground(Wardrobe.EquippedBg);
-            // 局内（主线关 / 领奖 / 活动专车）收到延迟云存档恢复时不得重进当前页，
-            // 否则活动页会二次触发 TryBeginPack()，轻则白扣每日次数，重则当场被踢回首页。
-            if (current != ScreenId.Game && current != ScreenId.Reward && current != ScreenId.Pack)
-                Show(current);
+            // A late save is a data refresh, not navigation. In particular, never cancel
+            // an in-flight switch, replay the cloud cover or enter a paid run again.
+            if (current == ScreenId.Home || current == ScreenId.DressUp || current == ScreenId.Workshop || current == ScreenId.Studio)
+                panels[current].OnShow();
         }
 
         public void SetDatabase(GameDatabase value) => database = value;
@@ -203,9 +291,15 @@ namespace DressSort
 
         void RefreshGm()
         {
-            PanelOf<HomePanel>(ScreenId.Home)?.RefreshGm();
-            PanelOf<WorkshopPanel>(ScreenId.Workshop)?.RefreshGm();
-            PanelOf<GamePanel>(ScreenId.Game)?.RefreshGm();
+            if (GmPlay && !GmAccess.Levels)
+            {
+                // Cancel even a pending covered navigation, keeping GmPlay until Game.OnHide.
+                Notice = "选关权限已结束";
+                Navigate(ScreenId.Home);
+            }
+            if (panels.TryGetValue(ScreenId.Home, out var home)) ((HomePanel)home).RefreshGm();
+            if (panels.TryGetValue(ScreenId.Workshop, out var workshop)) ((WorkshopPanel)workshop).RefreshGm();
+            if (panels.TryGetValue(ScreenId.Game, out var game)) ((GamePanel)game).RefreshGm();
         }
 
         static void BindChrome(GameDatabase db)
@@ -220,35 +314,15 @@ namespace DressSort
                 db.uiBtnWhite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ui + "btn_white.png");
                 db.uiCard = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ui + "card.png");
                 db.uiCardOn = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ui + "card_on.png");
-                db.uiLane = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ui + "lane.png");
             }
-
-            if (db.uiBgs == null || db.uiBgs.Count == 0 || db.uiBg == null || db.uiBg.name == "bg")
-            {
-                db.uiBgs = new List<Sprite>
-                {
-                    LoadUiSprite(ui + "Bgs/bg_room"),
-                    LoadUiSprite(ui + "Bgs/bg_boutique"),
-                    LoadUiSprite(ui + "Bgs/bg_sky"),
-                    LoadUiSprite(ui + "Bgs/bg_garden"),
-                    LoadUiSprite(ui + "Bgs/bg_stage"),
-                };
-                db.uiBgIndex = 4;
-                db.uiBg = db.uiBgs[4] != null ? db.uiBgs[4] : LoadUiSprite(ui + "bg");
-            }
-
-            if (db.pageLoading == null)
-                db.pageLoading = LoadUiSprite("Assets/DressSort/Art/Loading/page_yellow");
 
             {
                 const string dressup = ui + "DressUp/";
-                db.dressupTray = LoadUiSprite(dressup + "tray");
                 db.dressupBtnCream = LoadUiSprite(dressup + "btn_cream");
                 db.dressupBtnPeach = LoadUiSprite(dressup + "btn_peach");
                 db.dressupSave = LoadUiSprite(dressup + "btn_save");
                 db.dressupCard = LoadUiSprite(dressup + "card");
                 db.dressupCardOn = LoadUiSprite(dressup + "card_on");
-                db.dressupCardLock = LoadUiSprite(dressup + "card_lock");
             }
 
             {
@@ -266,25 +340,12 @@ namespace DressSort
                 }
                 if (db.iconHomeEnergy == null)
                     db.iconHomeEnergy = LoadUiSprite(home + "icon_home_energy");
-                if (db.labelHomeCircle == null)
-                {
-                    db.labelHomeCircle = LoadUiSprite(home + "label_home_circle");
-                    db.labelHomeRank = LoadUiSprite(home + "label_home_rank");
-                    db.labelHomeCheckin = LoadUiSprite(home + "label_home_checkin");
-                    db.labelHomeWorkshop = LoadUiSprite(home + "label_home_workshop");
-                    db.labelHomeQuest = LoadUiSprite(home + "label_home_quest");
-                    db.labelHomeEvent = LoadUiSprite(home + "label_home_event");
-                }
-                if (db.homeRedDot == null)
-                    db.homeRedDot = LoadUiSprite(home + "red_dot");
             }
 
-            if (db.socialBoardStar == null || db.socialClose == null || db.socialBoardStage == null)
+            if (db.socialBoardStar == null || db.socialClose == null)
             {
                 const string social = ui + "Social/";
                 if (db.socialBoardStar == null) db.socialBoardStar = LoadUiSprite(social + "board_rank");
-                if (db.socialBoardStage == null) db.socialBoardStage = LoadUiSprite(social + "board_stage");
-                if (db.socialBoardBlue == null) db.socialBoardBlue = LoadUiSprite(social + "board_club");
                 if (db.socialRibbonPink == null) db.socialRibbonPink = LoadUiSprite(social + "ribbon_rank");
                 if (db.socialRibbonRose == null) db.socialRibbonRose = LoadUiSprite(social + "ribbon_checkin");
                 if (db.socialClose == null) db.socialClose = LoadUiSprite(social + "social_close");
@@ -296,7 +357,6 @@ namespace DressSort
             {
                 db.btnGameUndo = LoadUiSprite(ui + "Game/btn_undo");
                 db.btnGameShuffle = LoadUiSprite(ui + "Game/btn_shuffle");
-                db.btnGameBack = LoadUiSprite(ui + "Game/btn_back");
                 db.btnGameSteps = LoadUiSprite(ui + "DressUp/tab_track");
                 db.btnGameGear = LoadUiSprite(ui + "Game/btn_gear");
             }
@@ -321,8 +381,6 @@ namespace DressSort
             }
             if (db.gameAlarm == null)
                 db.gameAlarm = LoadUiSprite(ui + "Game/alarm");
-            if (db.gameGuidePointer == null)
-                db.gameGuidePointer = LoadUiSprite(ui + "Game/guide_pointer");
             if (db.boardPuff == null || db.boardBurst == null)
             {
                 db.boardPuff = LoadUiSprite(ui + "Game/fx_puff");
@@ -331,24 +389,20 @@ namespace DressSort
             if (db.mysteryItem == null)
                 db.mysteryItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDef>(
                     "Assets/DressSort/Data/Items/mystery.asset");
-            if (db.packBtn == null || db.packCheck == null)
+            if (db.packCheck == null)
             {
-                db.packBtn = LoadUiSprite(ui + "Pack/btn_pack");
-                db.packRefill = LoadUiSprite(ui + "Pack/btn_refill");
                 db.packLock = LoadUiSprite(ui + "Pack/lock");
                 db.packAd = LoadUiSprite(ui + "Pack/ad");
                 db.packCheck = LoadUiSprite(ui + "Pack/check");
             }
-            if (db.boardBgs == null || db.boardBgs.Count < GameDatabase.BoardThemes.Length
+            if (db.boardHangers == null || db.boardHangers.Count < GameDatabase.BoardThemes.Length
                 || db.boardRods == null || db.boardRods.Count < GameDatabase.BoardThemes.Length)
             {
-                db.boardBgs = new List<Sprite>();
                 db.boardHangers = new List<Sprite>();
                 db.boardRods = new List<Sprite>();
                 foreach (string theme in GameDatabase.BoardThemes)
                 {
                     bool shop = theme == "shop";
-                    db.boardBgs.Add(LoadUiSprite(ui + "Bgs/" + (shop ? "bg_shop" : "board_" + theme)));
                     db.boardHangers.Add(LoadUiSprite(ui + "Game/hanger_" + (shop ? "closet" : theme)));
                     db.boardRods.Add(LoadUiSprite(ui + "Game/" + (shop ? "rod" : "rod_" + theme)));
                 }
@@ -374,7 +428,7 @@ namespace DressSort
                     UnityEditor.EditorUtility.SetDirty(db);
             }
 
-            if (db.uiBtnTeal != null || db.uiBg != null)
+            if (db.uiBtnTeal != null)
                 UnityEditor.EditorUtility.SetDirty(db);
 #endif
         }
@@ -391,7 +445,6 @@ namespace DressSort
             string reward = ui + "Reward/";
             db.craftBtnMint = LoadUiSprite(ui + "Workshop/btn_mint");
             db.adBtn = LoadUiSprite(ui + "Social/btn_green");
-            db.rewardBg = LoadUiSprite(reward + "bg_reward");
             db.rewardGiftClosed = LoadUiSprite(reward + "gift_closed");
             db.rewardGiftBase = LoadUiSprite(reward + "gift_base");
             db.rewardGiftLid = LoadUiSprite(reward + "gift_lid");
@@ -475,6 +528,7 @@ namespace DressSort
         void LateUpdate()
         {
             if (!booted || canvas == null) return;
+            if (Application.isPlaying) GmAccess.Tick();
             ScreenFit.Apply(ActiveCamera, canvas);
             foreach (var pair in safeRoots)
                 ScreenFit.ApplySafeArea(pair.Value);
@@ -499,15 +553,24 @@ namespace DressSort
         static bool Is3DScreen(ScreenId id) =>
             id == ScreenId.Home || id == ScreenId.DressUp || id == ScreenId.Game;
 
-        void BuildPanels()
+        void EnsurePanel(ScreenId id)
         {
-            Add<HomePanel>(ScreenId.Home);
-            Add<GamePanel>(ScreenId.Game);
-            gameInput = panels[ScreenId.Game].gameObject.AddComponent<CanvasGroup>();
-            Add<RewardPanel>(ScreenId.Reward);
-            Add<DressUpPanel>(ScreenId.DressUp);
-            Add<PackPanel>(ScreenId.Pack);
-            Add<WorkshopPanel>(ScreenId.Workshop);
+            if (panels.ContainsKey(id) || canvas == null) return;
+            switch (id)
+            {
+                case ScreenId.Home: Add<HomePanel>(id); break;
+                case ScreenId.Game:
+                    Add<GamePanel>(id);
+                    gameInput = panels[id].gameObject.AddComponent<CanvasGroup>();
+                    break;
+                case ScreenId.Reward: Add<RewardPanel>(id); break;
+                case ScreenId.DressUp: Add<DressUpPanel>(id); break;
+                case ScreenId.Pack: Add<PackPanel>(id); break;
+                case ScreenId.Workshop: Add<WorkshopPanel>(id); break;
+                case ScreenId.Studio: Add<StudioPanel>(id); break;
+            }
+            // A panel created at the midpoint of a transition belongs below the cover.
+            if (pageCover != null) pageCover.transform.SetAsLastSibling();
         }
 
         void Add<T>(ScreenId id) where T : Panel
@@ -516,7 +579,7 @@ namespace DressSort
 
             // 3D 页面（Home / DressUp / Game）不铺不透明 2D Backdrop，让真 3D 精品屋与 3D 衣柜直通透显！
             if (!Is3DScreen(id))
-                UiKit.Backdrop(frame, database.ActiveBg);
+                UiKit.Backdrop(frame, Ui3DKits.GetSprite(id == ScreenId.Studio ? "cloud_sky" : "lobby_day"));
 
             RectTransform safe = UiKit.Stretch(frame, "Safe");
             ScreenFit.ApplySafeArea(safe);
@@ -528,206 +591,91 @@ namespace DressSort
             panels[id] = panel;
         }
 
-#if UNITY_EDITOR
-        IEnumerator PlayBootSplash()
-        {
-            string path = System.IO.Path.GetFullPath("Assets/DressSort/Art/Loading/loading.mp4");
-            if (!System.IO.File.Exists(path) || canvas == null)
-                yield break;
-
-            RectTransform frame = UiKit.Stretch(canvas.transform, "BootSplash");
-            frame.SetAsLastSibling();
-            var raw = frame.gameObject.AddComponent<RawImage>();
-            raw.color = Color.white;
-            raw.raycastTarget = true;
-
-            var player = frame.gameObject.AddComponent<UnityEngine.Video.VideoPlayer>();
-            player.playOnAwake = false;
-            player.renderMode = UnityEngine.Video.VideoRenderMode.RenderTexture;
-            player.audioOutputMode = UnityEngine.Video.VideoAudioOutputMode.None;
-            player.isLooping = false;
-            player.url = "file://" + path;
-            var rt = new RenderTexture(720, 1280, 0);
-            player.targetTexture = rt;
-            raw.texture = rt;
-            player.Prepare();
-            float wait = 0f;
-            while (!player.isPrepared && wait < 2f)
-            {
-                wait += Time.unscaledDeltaTime;
-                yield return null;
-            }
-
-            if (player.isPrepared)
-            {
-                player.Play();
-                while (player.isPlaying)
-                    yield return null;
-            }
-
-            player.Stop();
-            if (rt != null)
-                rt.Release();
-            if (Application.isPlaying)
-                Destroy(frame.gameObject);
-            else
-                DestroyImmediate(frame.gameObject);
-        }
-#endif
-
         void BuildPageCover()
         {
             RectTransform frame = UiKit.Stretch(canvas.transform, "PageLoading");
             pageCover = frame.gameObject.AddComponent<Image>();
-            // 透明触控拦截层：在草莓珊瑚菱格软包波浪翻屏期间锁住误触
-            pageCover.color = new Color(0f, 0f, 0f, 0f);
+            pageCover.sprite = Ui3DKits.GetSprite("cloud_sky");
             pageCover.raycastTarget = true;
-
-            // 1. 奢华精品屋 3D 草莓粉桃菱格软包波浪砖（两层 100% 互锁无缝，暖珊瑚粉 × 蜜桃粉交错色彩明快高级！）
-            Sprite tileSp = Ui3DKits.GetSprite("wipe_quilt_tile", false) ?? database.pageLoading;
-            const int cols = 6;
-            const int rows = 12;
-            const float step = 224f;
-            const float tileSize = 272f;
-            var tiles = new List<RectTransform>(cols * rows * 2);
-            var delays = new List<float>(cols * rows * 2);
-            for (int layerIdx = 0; layerIdx < 2; layerIdx++)
+            // The centre becomes opaque first. The scene swap only happens behind a fully opaque sky.
+            Shader shader = Resources.Load<Shader>("Dress3D/Shaders/CloudReveal");
+            if (shader != null && shader.isSupported)
             {
-                float half = layerIdx == 1 ? step * 0.5f : 0f;
-                for (int r = 0; r < rows; r++)
-                {
-                    for (int c = 0; c < cols; c++)
-                    {
-                        float x = (c - (cols - 1) * 0.5f) * step + half;
-                        float y = (r - (rows - 1) * 0.5f) * step + half;
-                        Image tile = UiKit.Icon(frame, "QuiltTile", tileSp, new Vector2(0.5f, 0.5f),
-                            new Vector2(x, y), new Vector2(tileSize, tileSize));
-                        tile.raycastTarget = false;
-                        tile.preserveAspect = true;
-                        // 交错暖草莓珊瑚与柔和蜜桃奶油色调，宛如精品高定绗缝墙波浪盛开
-                        bool alt = ((c + r + layerIdx) % 2) == 1;
-                        tile.color = alt ? new Color(1.00f, 0.93f, 0.87f, 1f) : Color.white;
-                        tile.rectTransform.localScale = Vector3.zero;
-                        tiles.Add(tile.rectTransform);
-                        float nx = Mathf.Clamp01((x + 600f) / 1200f);
-                        float ny = Mathf.Clamp01(1f - (y + 1250f) / 2500f);
-                        delays.Add((nx * 0.55f + ny * 0.45f) * 0.14f);
-                    }
-                }
+                skyMaterial = new Material(shader) { name = "Cloud reveal" };
+                pageCover.material = skyMaterial;
             }
-            wipeTiles = tiles.ToArray();
-            wipeDelays = delays.ToArray();
 
-            // 2. 转场中段轻盈浮现的精品屋 3D 金衣架圆章（画龙点睛，强化《一裙又一裙》品牌印记）
-            pageCoverEmblem = UiKit.Rect(frame, "BoutiqueEmblem", new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(360f, 360f));
-            pageCoverEmblemGroup = pageCoverEmblem.gameObject.AddComponent<CanvasGroup>();
-            pageCoverEmblemGroup.alpha = 0f;
-            pageCoverEmblemGroup.blocksRaycasts = false;
-
-            Image aura = UiKit.Icon(pageCoverEmblem, "Aura", BoardFx.Glow, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(390f, 390f));
-            aura.raycastTarget = false;
-            aura.color = new Color(1f, 0.90f, 0.72f, 0.55f);
-
-            Image shadow = UiKit.Icon(pageCoverEmblem, "DiscShadow", UiKit.Circle, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -12f), new Vector2(224f, 224f));
-            shadow.raycastTarget = false;
-            shadow.color = new Color(0.58f, 0.16f, 0.28f, 0.28f);
-
-            Image disc = UiKit.Icon(pageCoverEmblem, "Disc", UiKit.Circle, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(216f, 216f));
-            disc.raycastTarget = false;
-            disc.color = new Color32(0xFF, 0xFD, 0xF8, 0xFF);
-
-            Image rim = UiKit.Icon(pageCoverEmblem, "Rim", BoardFx.Ring, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(198f, 198f));
-            rim.raycastTarget = false;
-            rim.color = new Color32(0xF0, 0xC6, 0x7A, 0xDA);
-
-            Sprite hangerSp = Ui3DKits.GetSprite("atelier_hanger", false)
-                ?? Ui3DKits.GetSprite("wardrobe_hanger", false)
-                ?? database.pageLoading;
-            Image hanger = UiKit.Icon(pageCoverEmblem, "Hanger", hangerSp, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(146f, 106f));
-            hanger.preserveAspect = true;
-            hanger.raycastTarget = false;
-            pageCoverHanger = hanger.rectTransform;
-
-            Sprite sparkSp = Ui3DKits.GetSprite("stage_spark", false) ?? BoardFx.Glow;
-            Image sparkA = UiKit.Icon(pageCoverEmblem, "SparkA", sparkSp, new Vector2(0.5f, 0.5f),
-                new Vector2(88f, 72f), new Vector2(46f, 46f));
-            sparkA.raycastTarget = false;
-            sparkA.color = new Color32(0xFF, 0xDE, 0x78, 0xF0);
-            pageCoverSparkA = sparkA.rectTransform;
-
-            Image sparkB = UiKit.Icon(pageCoverEmblem, "SparkB", sparkSp, new Vector2(0.5f, 0.5f),
-                new Vector2(-90f, -60f), new Vector2(32f, 32f));
-            sparkB.raycastTarget = false;
-            sparkB.color = new Color32(0xFF, 0xE8, 0xB8, 0xEA);
-            pageCoverSparkB = sparkB.rectTransform;
-
+            var center = Vector2.one * .5f;
+            var kitten = UiKit.Icon(frame, "CloudKitten", Ui3DKits.GetSprite("cloud_kitten") ??
+                Ui3DKits.GetSprite("lobby_cat"), center, Vector2.zero, new Vector2(574, 500));
+            cloudKitten = kitten.rectTransform;
+            cloudGroup = kitten.gameObject.AddComponent<CanvasGroup>();
+            cloudGroup.blocksRaycasts = false;
+            Sprite star = Ui3DKits.GetSprite("stage_spark");
+            cloudSparkA = UiKit.Icon(cloudKitten, "GlintLeft", star, center,
+                new Vector2(-266, 155), Vector2.one * 76).rectTransform;
+            cloudSparkB = UiKit.Icon(cloudKitten, "GlintRight", star, center,
+                new Vector2(272, 30), Vector2.one * 57).rectTransform;
             frame.SetAsLastSibling();
             frame.gameObject.SetActive(false);
         }
 
+        void OnDestroy()
+        {
+            GmAccess.Changed -= RefreshGm;
+            CloudSync.WipedRemotely -= OnRemoteWipe;
+            CloudSync.Imported -= OnCloudImported;
+            if (launch != null) launch.HideImmediate();
+            if (skyMaterial == null) return;
+            if (Application.isPlaying) Destroy(skyMaterial);
+            else DestroyImmediate(skyMaterial);
+        }
+
         public void DebugShowPageCover(float progress)
         {
-            if (pageCover == null || wipeTiles == null) return;
-            bool show = progress > 0.001f && progress < 0.999f;
+            if (pageCover == null) return;
+            bool show = progress > 0f && progress < 1f;
             pageCover.gameObject.SetActive(show);
             if (!show) return;
             pageCover.transform.SetAsLastSibling();
-            bool covering = progress <= 0.5f;
-            float u = covering ? progress * 2f : (progress - 0.5f) * 2f;
-            ApplyQuiltWave(covering, u);
+            ApplyCloudCover(progress);
         }
 
-        void ApplyQuiltWave(bool covering, float u)
+        // Both halves share one continuous path, including the frame in which the panels switch.
+        void ApplyCloudCover(float phase)
         {
-            if (wipeTiles == null) return;
-            u = Mathf.Clamp01(u);
-            const float tileDur = 0.14f;
-            float totalSpan = 0.14f + tileDur;
-            float elapsed = u * totalSpan;
-            for (int i = 0; i < wipeTiles.Length; i++)
-            {
-                RectTransform rt = wipeTiles[i];
-                if (rt == null) continue;
-                float k = Mathf.Clamp01((elapsed - wipeDelays[i]) / tileDur);
-                float s = covering
-                    ? Ease.OutBack(k, 1.14f) * 1.08f
-                    : (1f - Ease.OutQuad(k)) * 1.08f;
-                rt.localScale = Vector3.one * Mathf.Max(0f, s);
-            }
-
-            float phase = covering ? u * 0.5f : 0.5f + u * 0.5f;
-            if (pageCoverEmblemGroup != null && pageCoverEmblem != null)
-            {
-                float emK = covering
-                    ? Mathf.Clamp01((u - 0.35f) / 0.55f)
-                    : Mathf.Clamp01(1f - u / 0.55f);
-                pageCoverEmblemGroup.alpha = Mathf.SmoothStep(0f, 1f, emK);
-                float es = covering
-                    ? Mathf.Lerp(0.76f, 1.02f, Ease.OutBack(emK, 1.35f))
-                    : Mathf.Lerp(1.06f, 0.84f, 1f - emK);
-                pageCoverEmblem.localScale = Vector3.one * es;
-            }
-            if (pageCoverHanger != null)
-                pageCoverHanger.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(phase * Mathf.PI * 2f) * 6.5f);
-            if (pageCoverSparkA != null)
-            {
-                pageCoverSparkA.localScale = Vector3.one * (0.72f + 0.34f * Mathf.Sin(phase * Mathf.PI));
-                pageCoverSparkA.localRotation = Quaternion.Euler(0f, 0f, phase * 42f);
-            }
-            if (pageCoverSparkB != null)
-            {
-                pageCoverSparkB.localScale = Vector3.one * (0.65f + 0.38f * Mathf.Sin((phase + 0.25f) * Mathf.PI));
-                pageCoverSparkB.localRotation = Quaternion.Euler(0f, 0f, -phase * 36f);
-            }
+            float reveal = Mathf.InverseLerp(.5f, 1f, phase);
+            float sky = Mathf.Clamp01(phase / .39f);
+            if (skyMaterial != null)
+                skyMaterial.SetFloat(CloudRevealId, reveal);
+            else
+                sky *= 1f - Mathf.SmoothStep(0f, 1f, reveal);
+            pageCover.color = new Color(1, 1, 1, sky);
+            float enter = Mathf.InverseLerp(.07f, .50f, phase);
+            // Lift off with the first cells so the centre is clear when the dresses land.
+            float leave = Mathf.InverseLerp(0f, .32f, reveal);
+            float rise = Ease.OutCubic(enter);
+            float fly = leave * leave;
+            cloudGroup.alpha = Mathf.SmoothStep(0f, 1f, enter * 2.25f)
+                             * Mathf.SmoothStep(1f, 0f, leave);
+            cloudKitten.anchoredPosition = new Vector2(-78f * (1f - rise) + 40f * fly,
+                -138f * (1f - rise) + 35f * Mathf.Sin(phase * Mathf.PI) + 120f * fly);
+            cloudKitten.localScale = Vector3.one * (.68f + .32f * Ease.OutBack(enter, 1.6f) - .28f * fly);
+            cloudKitten.localRotation = Quaternion.Euler(0, 0, 9f * (1f - rise) - 7f * fly
+                - 3.5f * Mathf.Sin(phase * Mathf.PI * 2f));
+            cloudSparkA.localScale = Vector3.one * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.13f, .66f, phase));
+            cloudSparkB.localScale = Vector3.one * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.31f, .84f, phase));
         }
 
         public bool PageCovered => pageCover != null && pageCover.gameObject.activeInHierarchy;
+
+        public void OpenFirstWorkshop()
+        {
+            PendingPrint = Wardrobe.FirstDress;
+            PendingPrintSlot = ItemSlot.Dress;
+            OpenPrintTab = true;
+            Show(ScreenId.Workshop);
+        }
 
         public void ShowFitting(ItemDef item)
         {
@@ -748,10 +696,24 @@ namespace DressSort
 
         public void Show(ScreenId id)
         {
+            if (id == ScreenId.Game && Application.isPlaying)
+            {
+                StartLevel(CurrentLevel);
+                return;
+            }
+            Navigate(id);
+        }
+
+        void Navigate(ScreenId id)
+        {
+            // A repeated navigation event must never redeal a live board.
+            if (!firstShow && current == id && !RewardOverGame &&
+                (id == ScreenId.Game || id == ScreenId.Pack)) return;
             // 通关时保留棋盘、相机和音乐。只有离开关卡才走整页切换。
             if (current == ScreenId.Game && id == ScreenId.Reward)
             {
                 if (RewardOverGame) return;
+                EnsurePanel(id);
                 RewardOverGame = true;
                 gameInput.interactable = gameInput.blocksRaycasts = false;
                 var reward = panels[id];
@@ -763,6 +725,12 @@ namespace DressSort
             {
                 DismissReward();
                 panels[ScreenId.Game].OnShow();
+                return;
+            }
+
+            if (!firstShow && id == ScreenId.Home && current == id && pageTransition == null)
+            {
+                panels[id].OnShow();
                 return;
             }
 
@@ -795,23 +763,23 @@ namespace DressSort
             for (float t = 0f; t < coverDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                ApplyQuiltWave(true, t / coverDur);
+                ApplyCloudCover(.5f * t / coverDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
-            ApplyQuiltWave(true, 1f);
+            ApplyCloudCover(.5f);
             ApplyShow(id);
             yield return null;
             if (seq != pageTransitionSeq) yield break;
-            const float revealDur = 0.26f;
+            const float revealDur = 0.40f;
             for (float t = 0f; t < revealDur; t += Time.unscaledDeltaTime)
             {
                 if (seq != pageTransitionSeq) yield break;
-                ApplyQuiltWave(false, t / revealDur);
+                ApplyCloudCover(.5f + .5f * t / revealDur);
                 yield return null;
             }
             if (seq != pageTransitionSeq) yield break;
-            ApplyQuiltWave(false, 1f);
+            ApplyCloudCover(1f);
             pageCover.gameObject.SetActive(false);
             pageTransition = null;
         }
@@ -828,12 +796,11 @@ namespace DressSort
                 previous.gameObject.SetActive(false);
             }
 
+            EnsurePanel(id);
             current = id;
             bool instantCam = !Application.isPlaying;
             cameraDirector?.SetTarget(id, instantCam);
             heroStage?.SetScreen(id, instantCam);
-            if (Wardrobe != null)
-                heroStage?.SetRoomSkin(Wardrobe.EquippedBg);
 
             BgmId bgm = BgmId.Lobby;
             if (id == ScreenId.Game)
@@ -855,6 +822,7 @@ namespace DressSort
         /// <summary>材料结算点「下一关」。体力不够或全部通关就回首页。</summary>
         public void ContinueAfterClear()
         {
+            if (!RewardOverGame || pageTransition != null) return;
             LevelDef next = NextLevel;
             if (next == null)
             {
@@ -862,61 +830,51 @@ namespace DressSort
                 Show(ScreenId.Home);
                 return;
             }
-            if (!Wardrobe.SpendEnergy())
+            if (!EnterLevel(next))
             {
                 Notice = "体力不够了";
                 OfferEnergyAd = true;
                 Show(ScreenId.Home);
-                return;
             }
-            CurrentLevel = next;
-            Show(ScreenId.Game);
         }
 
         public bool StartLevel(LevelDef level)
         {
-            if (level == null) return false;
+            if (pageTransition != null || current == ScreenId.Game) return false;
+            return EnterLevel(level);
+        }
+
+        bool EnterLevel(LevelDef level)
+        {
+            if (!Wardrobe.TryEnterLevel(level)) return false;
             GmPlay = false;
-            if (!Wardrobe.SpendEnergy())
-                return false;
             CurrentLevel = level;
-            Show(ScreenId.Game);
+            Navigate(ScreenId.Game);
             return true;
         }
 
-        /// <summary>指定关卡直接开玩。不扣体力，通关也不推进存档。真机上直接拒绝。</summary>
+        /// <summary>指定关卡直接开玩。不扣体力，通关也不推进存档。仅限有选关权限的账号或开发工具。</summary>
         public void StartGm(LevelDef level)
         {
-            if (!WxBridge.AllowGm || level == null) return;
+            if (!GmAccess.Levels || level == null) return;
             GmPlay = true;
             CurrentLevel = level;
-            Show(ScreenId.Game);
+            Navigate(ScreenId.Game);
         }
 
-        public T PanelOf<T>(ScreenId id) where T : Panel =>
-            panels.TryGetValue(id, out Panel panel) ? panel as T : null;
+        public T PanelOf<T>(ScreenId id) where T : Panel
+        {
+            // ShowFitting sets the pending outfit before navigating to DressUp.
+            EnsurePanel(id);
+            return panels.TryGetValue(id, out Panel panel) ? panel as T : null;
+        }
 
-        public LevelDef LevelAt(int index) => LevelCatalog.Get(database, index, Wardrobe);
+        public LevelDef LevelAt(int index) => LevelCatalog.Get(database, index);
 
         public int LevelCount => LevelCatalog.Count;
 
         /// <summary>每关只玩一次，永远接着打下一关。全部通关返回 null。</summary>
         public LevelDef NextLevel => LevelAt(Wardrobe.LevelsCleared + 1);
 
-        /// <summary>切换全页背景（同时驱动 3D 精品屋舞台主题配色）。</summary>
-        public void SetBackground(int index)
-        {
-            database.SelectBg(index);
-            heroStage?.SetRoomSkin(index);
-            Sprite bg = database.ActiveBg;
-            foreach (var pair in panels)
-            {
-                Transform backdrop = pair.Value.transform.Find("Backdrop");
-                if (backdrop == null) continue;
-                var image = backdrop.GetComponent<Image>();
-                if (image != null)
-                    image.sprite = bg;
-            }
-        }
     }
 }

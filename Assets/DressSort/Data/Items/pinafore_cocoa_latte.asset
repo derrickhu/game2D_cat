@@ -15,10 +15,6 @@ MonoBehaviour:
   id: pinafore_cocoa_latte
   displayName: "\u53EF\u53EF\u62FF\u94C1\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.611765, g: 0.427451, b: 0.305882, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

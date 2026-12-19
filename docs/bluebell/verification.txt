@@ -1,0 +1,57 @@
+一裙又一裙　1.0.52　2026-12-15
+
+定向测试与播放模式
+BERRY layout + palette + sound PASS
+BELL atlas PASS 32
+BELL PASS All240Items_HaveStudio3DIconSource_NoFlat2DFallback
+BELL PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+BELL PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+BELL PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+BERRY PASS checkin
+BERRY PASS signed
+BERRY PASS quest
+BERRY PASS claimed
+BERRY PASS circle
+BERRY PASS workshop
+BERRY PASS craft
+BERRY PASS wear actionable
+BERRY PASS wear opens closet
+BERRY PASS save returns home
+BERRY PASS return
+BERRY PASS lesson
+BERRY PASS move
+BERRY PASS undo
+BERRY PASS resume
+BERRY PASS reward overlay
+BERRY PASS next level
+BERRY END errors=0 frames=799
+
+微信导出与网络验证
+引擎构建成功，Ui3DCore 共打包 170 张精灵。解压数据包 60.93 MiB。
+✅ WASM 二进制存在: wasmcode/ec3439abc44136f4.wasm.br (4.78 MB)
+=== [Layer 3/4] 真实 WASM 解压与 WebAssembly.Module 编译 ===
+✅ WASM 编译通过 (21.69 MB, imports=768)
+✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+CDN HEAD 校验，对照本地字节数一致
+cefc222178273c0c.data.bin.br    200    53622974 B
+cefc222178273c0c.data.bin       200    53622974 B
+ArtPacks/ArtPackManifest.json   200       36921 B
+
+微信开发者工具及版本中心
+✅ 上传成功！版本 1.0.52 已推送至微信公众平台「版本管理 → 开发版本」
+微信实传包体: TOTAL=8.45 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.78 MB
+📋 已自动同步体验版 v1.0.52 到经分版本管理中心
+
+底座审计，改前和改后扫描结果一致。已补充嵌套的游戏脚本路径，扫描 70 个业务文件。
+  [FAIL[P0]] 0b. 严禁业务目录拷贝统一包源码或手写重复底座协议
+  [FAIL[P0]] 1. 统一登录主路径 (PublishAuthClient / PublishAuth) + [Identity] 日志
+  [FAIL[P0]] 2. 本地主备双槽 (统一包) + CloudBase 云存档 (pull/push/409/onHide)
+  [FAIL[P0]] 2b. 云存档防回档检视 (重启冻结锁 + 双端单调进度防回退 + 服务端历史快照)
+  [FAIL[P0]] 4. 旁路 GameManage + 双轨GM与标配清档 (GameManageClient + 认领码 + 一键清档)
+  [FAIL[P0]] 5. 微信官方隐私门 + 原生按钮防穿透 + 剪贴板 (统一包)
+  [FAIL[P0]] 6. 头像个人中心与合规设置 (玩家ID复制 + 音量/手感 + 统一动态版本号 + FiveTapTrigger 5连点诊断窗)
+  [FAIL[P0]] 7. 激励广告防重入/multiton + 启动即开转发
+  [FAIL[P0]] 8. 合规启动 Loading 页 (loading-cover.json v2.0 完整套件 + PublishLoadingView/统一常量 + 动态版本号 + 著作权人 + WxLoadingPage.Hide)
+Summary: 3/12 passed (P0 failed=9)

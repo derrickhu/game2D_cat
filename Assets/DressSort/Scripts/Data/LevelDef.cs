@@ -18,11 +18,6 @@ namespace DressSort
         [Tooltip("发牌种子，固定后这一关每次都是同一个布局")]
         public int seed = 1;
 
-        public int shuffles = 3;
-
-        [Tooltip("「交换」道具次数：手里那件和架上任意一件对调")]
-        public int swaps = 2;
-
         [Tooltip("包裹数：盖住的格子落到列底才拆开")]
         public int parcels;
 

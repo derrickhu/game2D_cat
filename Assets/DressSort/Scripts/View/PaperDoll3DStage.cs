@@ -55,67 +55,6 @@ namespace DressSort
             "macaron_lemon", "macaron_pistachio", "sea_coral", "sea_peach", "cherry_red", "mystery",
         };
 
-        struct HairDyeSpec
-        {
-            public string headArch;   // "hair_apricot" (短发侧马尾) | "hair_milktea_long" (温柔长卷发)
-            public float baseLuma;    // 原贴图头发中位 sRGB 明度（Gamma 空间精确对齐）
-            public float weight;      // 0 = 100% 原始无损混元3D贴图, 1 = 启用像素级纯头发 Alpha 遮罩换色
-            public Color dyeColor;    // 清透哑光手办主发色
-            public Color shadowColor; // 温润发丝暗部色
-
-            public HairDyeSpec(string arch, bool original, string hexMain = "#FFFFFF", string hexShadow = "#CCCCCC")
-            {
-                headArch = arch;
-                baseLuma = arch == "hair_milktea_long" ? 0.700f : 0.820f;
-                weight = original ? 0.0f : 1.0f;
-                dyeColor = ParseHex(hexMain);
-                shadowColor = ParseHex(hexShadow);
-            }
-        }
-
-        static Color ParseHex(string hex)
-        {
-            return ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.white;
-        }
-
-        // 全衣柜 30 款发型映射：严格保留原版高颜值混元 3D 双头模与五官瓷肌，通过像素级 Alpha 遮罩只染头发不染脸！
-        static readonly Dictionary<string, HairDyeSpec> HairCatalog = new Dictionary<string, HairDyeSpec>
-        {
-            // === 短发侧马尾 + 饼干发卡（hair_apricot 原版高颜值头模，18 款）===
-            { "hair_apricot",       new HairDyeSpec("hair_apricot",      true) },
-            { "hair_milktea",       new HairDyeSpec("hair_apricot",      false, "#CCA27E", "#A27756") },
-            { "hair_denim",         new HairDyeSpec("hair_apricot",      false, "#6E90B8", "#4C6B94") },
-            { "hair_pink",          new HairDyeSpec("hair_apricot",      false, "#F49CB8", "#D46D90") },
-            { "hair_wisteria",      new HairDyeSpec("hair_apricot",      false, "#C6ACE8", "#9B7EC9") },
-            { "hair_caramel",       new HairDyeSpec("hair_apricot",      false, "#C8824C", "#985A2E") },
-            { "hair_sea_bob",       new HairDyeSpec("hair_apricot",      false, "#5CA4D8", "#3B7CB4") },
-            { "hair_coral_wings",   new HairDyeSpec("hair_apricot",      false, "#F08E7A", "#C96354") },
-            { "hair_baguette",      new HairDyeSpec("hair_apricot",      false, "#E4A862", "#BA7B3C") },
-            { "hair_berry",         new HairDyeSpec("hair_apricot",      false, "#B06B74", "#82444F") },
-            { "hair_sakura",        new HairDyeSpec("hair_apricot",      false, "#F6B6C6", "#D688A0") },
-            { "hair_ink",           new HairDyeSpec("hair_apricot",      false, "#44465A", "#2B2D3E") },
-            { "hair_jewel",         new HairDyeSpec("hair_apricot",      false, "#A484CA", "#7A5BA4") },
-            { "hair_peach_bun",     new HairDyeSpec("hair_apricot",      false, "#F5C6AE", "#D4987E") },
-            { "hair_glacier",       new HairDyeSpec("hair_apricot",      false, "#A6D4EE", "#78AED2") },
-            { "hair_maple_beret",   new HairDyeSpec("hair_apricot",      false, "#A66248", "#783F2C") },
-            { "hair_tennis_pony",   new HairDyeSpec("hair_apricot",      false, "#F2D278", "#CFA44B") },
-            { "hair_coral",         new HairDyeSpec("hair_apricot",      false, "#F2847C", "#CA5A56") },
-
-            // === 温柔长卷发 + 粉色双蝴蝶结（hair_milktea_long 原版高颜值头模，12 款）===
-            { "hair_milktea_long",  new HairDyeSpec("hair_milktea_long", true) },
-            { "hair_ice_wave",      new HairDyeSpec("hair_milktea_long", false, "#84C6F2", "#589AD2") },
-            { "hair_honey_cascade", new HairDyeSpec("hair_milktea_long", false, "#EEA452", "#C67730") },
-            { "hair_grape_gloss",   new HairDyeSpec("hair_milktea_long", false, "#7E5CA8", "#583A84") },
-            { "hair_lilac_streak",  new HairDyeSpec("hair_milktea_long", false, "#CBB0F0", "#9E7ED0") },
-            { "hair_navy_curl",     new HairDyeSpec("hair_milktea_long", false, "#4B6494", "#314672") },
-            { "hair_mint_hook",     new HairDyeSpec("hair_milktea_long", false, "#66BCC0", "#42949C") },
-            { "hair_cream_twins",   new HairDyeSpec("hair_milktea_long", false, "#F4E2B8", "#D0B482") },
-            { "hair_sakura_bow",    new HairDyeSpec("hair_milktea_long", false, "#F49AB6", "#D26B8D") },
-            { "hair_tea_crown",     new HairDyeSpec("hair_milktea_long", false, "#78584A", "#52392E") },
-            { "hair_cafe_tails",    new HairDyeSpec("hair_milktea_long", false, "#8E6550", "#644232") },
-            { "hair_matcha",        new HairDyeSpec("hair_milktea_long", false, "#8EB46A", "#668A46") },
-        };
-
         static int s_nextStudioSlot;
 
         int studioSlot;
@@ -130,6 +69,7 @@ namespace DressSort
         Camera maskCam;
         Transform turntabRoot;
         GameObject heroInstance;
+        StudioFootwear footwear;
         readonly Dictionary<string, Transform> boneMap = new Dictionary<string, Transform>();
 
         // 缓存初始姿态用于增量程序化动画（呼吸/转圈/角色空间骨骼微动作/弹簧跟动）
@@ -143,6 +83,10 @@ namespace DressSort
         Material faceMat;
         Material bodyMat;
         Material dressMat;
+        Material atelierMat;
+        string pinnedDressPack, pinnedHeadPack;
+        static readonly int SwingId = Shader.PropertyToID("_Swing");
+        float ribbonSwing, ribbonSpeed, pendantSwing, pendantSpeed;
         Material hairMat;
         Material wingMat;
         Material uiMat;
@@ -377,7 +321,7 @@ namespace DressSort
             GameObject rigPrefab = Resources.Load<GameObject>(ResBase + "Models/hero_chibi_rig");
             if (rigPrefab == null)
             {
-                Debug.LogWarning("[一裙又一裙] 未找到 3D 素体 Resources/Dress3D/Models/hero_chibi_rig，回退 2D 纸娃娃");
+                Debug.LogWarning("[一裙又一裙] 缺少 3D 素体 Resources/Dress3D/Models/hero_chibi_rig");
                 return;
             }
 
@@ -408,6 +352,7 @@ namespace DressSort
             heroInstance.transform.localScale = Vector3.one;
 
             CacheSkeleton(heroInstance.transform);
+            footwear = new StudioFootwear(heroInstance.transform, boneMap);
 
             // 创建 5 套盲盒手办哑光 PVC 材质（强化立体层次与饱和度，降低 bodyMat faceSoft 让手臂双腿饱满立体！）
             faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.78f, 0.22f, 0.14f, 24f, 0.12f);
@@ -417,6 +362,9 @@ namespace DressSort
             bodyMat = CreateToonMat("Mat_Body", ResBase + "Textures/body_skin", 0.0f, 0.34f, 0.42f, 0.18f, 24f, 0.15f);
             dressMat = CreateToonMat("Mat_Dress", ResBase + "Textures/tpl_teal_sailor", 0.0f, 0.08f, 0.62f, 0.20f, 22f, 0.16f);
             dressMat.SetFloat("_SubPartMode", 1.0f);
+            Shader fabric = Resources.Load<Shader>(ResBase + "Shaders/AtelierFabric");
+            if (fabric != null && fabric.isSupported)
+                atelierMat = new Material(fabric) { name = "Atelier" };
 
             hairMat = CreateToonMat("Mat_Hair", ResBase + "Textures/hair_apricot", 0.0f, 0.72f, 0.22f, 0.22f, 26f, 0.16f);
             wingMat = CreateToonMat("Mat_Wing", ResBase + "Textures/wing_aqua", 0.0f, 0.36f, 1.00f, 0.26f, 16f, 0.22f);
@@ -587,6 +535,12 @@ namespace DressSort
             Set(bodyMat, .61f, 0);
             Set(hairMat, .88f, .18f);
             Set(dressMat, .93f, 1);
+            if (atelierMat != null)
+            {
+                atelierMat.SetVector("_LightDir", key);
+                atelierMat.SetVector("_RoomFill", sky);
+                atelierMat.SetVector("_FloorFill", floor);
+            }
             Set(wingMat, 1, .65f);
         }
 
@@ -663,12 +617,13 @@ namespace DressSort
         }
 
         /// <summary>热换装核心入口：与旧版 PaperDoll.Show 保持 100% 接口一致。</summary>
-        public void Show(ItemDef dress, ItemDef wingItem, ItemDef hair)
+        public void Show(ItemDef dress, ItemDef wingItem, ItemDef hair, ItemDef shoes = null)
         {
             if (!IsReady) return;
             EquipDress(dress);
             EquipHair(hair);
             EquipWings(wingItem);
+            footwear?.Wear(shoes);
         }
 
         /// <summary>
@@ -704,12 +659,11 @@ namespace DressSort
             else
                 archetypeKey = "peterpan_puff";
 
-            // 优先匹配专属手绘 1024px 母版贴图（草莓系共享 tpl_strawberry；新母版可配 tpl_p0_lolita / tpl_p0_pinafore）
-            string bespokeKey = (id == "berry_buns" || id == "candy_berry") ? "strawberry" : id;
-            string bespokePath = ResBase + "Textures/tpl_" + bespokeKey;
-            if (Resources.Load<Texture2D>(bespokePath) != null)
+            // Only used while the actual Atelier mesh is unavailable. The
+            // starter sailor and a tintable fabric cover all fallback silhouettes.
+            if (id == "teal_sailor")
             {
-                textureResPath = bespokePath;
+                textureResPath = ResBase + "Textures/tpl_teal_sailor";
                 useMaskTint = false;
                 fabricCol = Color.white;
                 trimCol = new Color(1.0f, 0.992f, 0.978f, 1f);
@@ -717,27 +671,12 @@ namespace DressSort
                 return;
             }
 
-            textureResPath = PatternBaseTexPath(WardrobeStyleCatalog.PatternKeyOf(id));
+            textureResPath = FallbackFabric;
             useMaskTint = true;
             ComputeZoneTints(dress, out fabricCol, out trimCol, out accentCol);
         }
 
-        /// <summary>花纹键 → Resources 中的 tpl_base_* 中性白底贴图路径（新纹未落盘时优雅回退至既有格纹/波点/纯色基底）。</summary>
-        static string PatternBaseTexPath(string patternKey)
-        {
-            string baseTexName = "tpl_base_" + (string.IsNullOrEmpty(patternKey) ? "solid" : patternKey);
-            string candidatePath = ResBase + "Textures/" + baseTexName;
-            if (Resources.Load<Texture2D>(candidatePath) == null)
-            {
-                if (baseTexName == "tpl_base_plaid" || baseTexName == "tpl_base_stripe")
-                    candidatePath = ResBase + "Textures/tpl_base_gingham";
-                else if (baseTexName == "tpl_base_heart" || baseTexName == "tpl_base_lace")
-                    candidatePath = ResBase + "Textures/tpl_base_polka";
-                if (Resources.Load<Texture2D>(candidatePath) == null)
-                    candidatePath = ResBase + "Textures/tpl_base_solid";
-            }
-            return candidatePath;
-        }
+        const string FallbackFabric = ResBase + "Textures/tpl_base_solid";
 
         /// <summary>
         /// 3 区语义染色配色（Starter tpl_* 与 6 套 Wave-2 重建廓形共用，且与 Blender Sunlit Board25D/Icons 渲染公式严格一致）：
@@ -761,9 +700,70 @@ namespace DressSort
             accentCol.a = 1f;
         }
 
+        // The atelier cut can differ from the legacy fallback silhouette.
+        // Only bare shoulders need the separate upper-arm skin on this rig.
+        public static bool AtelierShowsUpperArms(string id) =>
+            id == "orange_slice" || id == "blueberry" || id == "coral_sun" ||
+            id == "peach_dance" || id == "lemon_raincoat" || id == "berry_buns" ||
+            id == "starfish_dress" || id == "candy_grape" || id == "fruit_melon" ||
+            id == "candy_blueberry" || id == "candy_berry";
+
         void EquipDress(ItemDef dress)
         {
             int req = ++dressReqSerial;
+            string id = GameDatabase.CanonicalId(dress != null ? dress.id : "teal_sailor");
+            string key = "atelier_" + id;
+            if (atelierMat == null || string.IsNullOrEmpty(id))
+            {
+                EquipLegacyDress(dress, req);
+                return;
+            }
+            if (loadedDressArchetype == key && activeDressGo != null) return;
+
+            void Wear(GameObject prefab, string pack)
+            {
+                if (this == null || req != dressReqSerial || atelierMat == null) return;
+                var next = MountSkinnedPartFromPrefab(prefab, atelierMat, "Pelvis");
+                if (next == null)
+                {
+                    EquipLegacyDress(dress, req);
+                    return;
+                }
+                ArtPackLoader.PinPack(pack, true);
+                ReleaseDress();
+                pinnedDressPack = pack;
+                activeDressGo = next;
+                loadedDressArchetype = key;
+                if (torsoInnerGo != null) torsoInnerGo.SetActive(false);
+                if (upperArmsGo != null) upperArmsGo.SetActive(AtelierShowsUpperArms(id));
+            }
+
+            var local = Resources.Load<GameObject>(ResBase + "Models/" + key);
+            if (local != null)
+            {
+                Wear(local, null);
+                return;
+            }
+            string path = ArtPackLoader.ArtCdnRoot + "Dresses/Atelier/" + key + ".fbx";
+            ArtPackLoader.LoadAssetByArtCdnPath<GameObject>(path,
+                prefab => Wear(prefab, ArtPackLoader.ResolvePackIdForPath(path)));
+            // Cold start: keep a fully clothed avatar until the first bundle arrives.
+            if (activeDressGo == null) EquipStarterDress(dress);
+        }
+
+        void ReleaseDress()
+        {
+            if (activeDressGo != null)
+            {
+                activeDressGo.SetActive(false);
+                SafeDestroy(activeDressGo);
+            }
+            ArtPackLoader.PinPack(pinnedDressPack, false);
+            pinnedDressPack = null;
+        }
+
+        void EquipLegacyDress(ItemDef dress, int req)
+        {
             if (WardrobeStyleCatalog.TryGetArtCdnDressVisual(dress, out WardrobeStyleCatalog.DressVisual cdnVis))
             {
                 bool appliedSync = false;
@@ -795,7 +795,7 @@ namespace DressSort
             string archetype = "cdn_" + vis.silhouetteId;
             if (loadedDressArchetype != archetype || activeDressGo == null)
             {
-                if (activeDressGo != null) SafeDestroy(activeDressGo);
+                ReleaseDress();
                 activeDressGo = MountSkinnedPartFromPrefab(assets.modelPrefab, dressMat, "Pelvis");
                 loadedDressArchetype = archetype;
             }
@@ -807,7 +807,7 @@ namespace DressSort
 
             Texture2D tex = null;
             if (!string.IsNullOrEmpty(vis.patternHint) && vis.patternHint != "solid")
-                tex = Resources.Load<Texture2D>(PatternBaseTexPath(vis.patternHint));
+                tex = Resources.Load<Texture2D>(FallbackFabric);
             if (tex == null)
                 tex = assets.albedoTex;
             dressMat.mainTexture = tex != null ? tex : Texture2D.whiteTexture;
@@ -835,7 +835,7 @@ namespace DressSort
 
             if (loadedDressArchetype != archetype || activeDressGo == null)
             {
-                if (activeDressGo != null) SafeDestroy(activeDressGo);
+                ReleaseDress();
                 activeDressGo = MountSkinnedPart(ResBase + "Models/" + archetype, dressMat);
                 loadedDressArchetype = archetype;
             }
@@ -881,6 +881,7 @@ namespace DressSort
                 return;
             }
 
+            PinHead(null);
             string archetype = hv.headModelId;
             if (loadedHairArchetype != archetype || activeHairGo == null)
             {
@@ -892,12 +893,22 @@ namespace DressSort
             Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (hTex != null) hairMat.mainTexture = hTex;
             Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + archetype);
-            if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
+            hairMat.SetTexture("_FaceExprTex", exprTex);
             ApplyHairDyeParams(hv);
+        }
+
+        // Keep the worn head alive even when another request finishes out of order.
+        void PinHead(string next)
+        {
+            if (pinnedHeadPack == next) return;
+            ArtPackLoader.PinPack(next, true);
+            ArtPackLoader.PinPack(pinnedHeadPack, false);
+            pinnedHeadPack = next;
         }
 
         void ApplyLoadedHeadAssets(ArtPackLoader.HeadAssets assets, WardrobeStyleCatalog.HairDyeVisual hv)
         {
+            PinHead(hv.packId);
             string archetype = "cdn_" + hv.headModelId;
             if (loadedHairArchetype != archetype || activeHairGo == null)
             {
@@ -907,12 +918,13 @@ namespace DressSort
             }
 
             if (assets.albedoTex != null) hairMat.mainTexture = assets.albedoTex;
-            if (assets.exprTex != null) hairMat.SetTexture("_FaceExprTex", assets.exprTex);
+            hairMat.SetTexture("_FaceExprTex", assets.exprTex);
             ApplyHairDyeParams(hv);
         }
 
         void EquipStarterHairFallback(WardrobeStyleCatalog.HairDyeVisual hv)
         {
+            PinHead(null);
             const string fallbackArch = "hair_apricot";
             if (loadedHairArchetype != fallbackArch || activeHairGo == null)
             {
@@ -923,7 +935,7 @@ namespace DressSort
             Texture2D hTex = Resources.Load<Texture2D>(ResBase + "Textures/" + fallbackArch);
             if (hTex != null) hairMat.mainTexture = hTex;
             Texture2D exprTex = Resources.Load<Texture2D>(ResBase + "Textures/expr_" + fallbackArch);
-            if (exprTex != null) hairMat.SetTexture("_FaceExprTex", exprTex);
+            hairMat.SetTexture("_FaceExprTex", exprTex);
             ApplyHairDyeParams(hv);
         }
 
@@ -981,7 +993,7 @@ namespace DressSort
 
             Texture2D wTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (wTex != null) wingMat.mainTexture = wTex;
-            wingMat.SetColor("_Color", wv.useOriginalTex ? Color.white : wv.tintColor);
+            SetWingPalette(wv.paletteRow);
         }
 
         void ApplyLoadedWingAssets(ArtPackLoader.WingAssets assets, WardrobeStyleCatalog.WingVisual wv)
@@ -995,7 +1007,7 @@ namespace DressSort
             }
             if (activeWingGo != null) activeWingGo.SetActive(true);
             if (assets.albedoTex != null) wingMat.mainTexture = assets.albedoTex;
-            wingMat.SetColor("_Color", wv.useOriginalTex ? Color.white : wv.tintColor);
+            SetWingPalette(wv.paletteRow);
         }
 
         void EquipStarterWingFallback(ItemDef wingItem)
@@ -1014,10 +1026,15 @@ namespace DressSort
             if (activeWingGo != null) activeWingGo.SetActive(true);
             Texture2D wTex = Resources.Load<Texture2D>(ResBase + "Textures/" + archetype);
             if (wTex != null) wingMat.mainTexture = wTex;
-            Color tint = (id == "wing_aqua" || id == "wing_rose")
-                ? Color.white
-                : Color.Lerp(Color.white, wingItem != null ? wingItem.accent : Color.white, 0.48f);
-            wingMat.SetColor("_Color", tint);
+            SetWingPalette(0);
+        }
+
+        void SetWingPalette(int row)
+        {
+            // A row contains the independent colours of enamel, piping and gems.
+            // Reset it even on a mesh cache hit or a temporary offline fallback.
+            wingMat.mainTextureOffset = new Vector2(0f, .25f * row);
+            wingMat.SetFloat("_WingFinish", 1f);
         }
 
         /// <summary>
@@ -1155,7 +1172,7 @@ namespace DressSort
             bool hair = slot == ItemSlot.Hair;
             bool wings = slot == ItemSlot.Wings;
             fittingStart = fitting;
-            fittingPeak = hair ? new Vector3(-9, .78f, 0) :
+            fittingPeak = slot == ItemSlot.Shoes ? new Vector3(33, .48f, 7) : hair ? new Vector3(-9, .78f, 0) :
                 wings ? new Vector3(52, .12f, 16) : new Vector3(-24, .2f, 9);
             fittingTime = 0;
             fittingDuration = hair ? .58f : wings ? .88f : .74f;
@@ -1261,9 +1278,10 @@ namespace DressSort
             activeFaceCell = cell;
             if (hairMat != null)
             {
-                if (cell < 0)
+                // Idle uses the original expression painted on the head.
+                if (cell < 0 || hairMat.GetTexture("_FaceExprTex") == null)
                 {
-                    hairMat.SetFloat("_FaceExprWeight", 0.0f);
+                    hairMat.SetFloat("_FaceExprWeight", 0f);
                 }
                 else
                 {
@@ -1569,8 +1587,16 @@ namespace DressSort
                 hairLag = Mathf.Clamp(hairLag, -28, 28);
                 Spring(ref hemTwist, ref hemVelocity, twistTarget, 152, 15, h);
                 Spring(ref trailingTwist, ref trailingVelocity, hemTwist, 112, 14, h);
+                Spring(ref ribbonSwing, ref ribbonSpeed, twistTarget + 2f * sway, 176, 14, h);
+                Spring(ref pendantSwing, ref pendantSpeed, ribbonSwing, 98, 10, h);
             }
 
+            // Bind-space masks anchor the knot; the tips lag one spring behind the loops.
+            if (atelierMat != null)
+                atelierMat.SetVector(SwingId, new Vector4(
+                    ribbonSwing * .00087f, pendantSwing * .00104f,
+                    .0021f * breathe + totalHop * .063f,
+                    .0005f * Mathf.Abs(pendantSwing) + totalHop * .045f));
             float waveS = Mathf.Sin(animClock * 2.35f) * 1.25f;
             float bias = (hemTwist - trailingTwist) * .45f + sway * .76f;
             float spread = skirtFlare + waveS;
@@ -1624,7 +1650,9 @@ namespace DressSort
         public void OnDrag(PointerEventData eventData)
         {
             float dx = eventData.delta.x;
-            if (Mathf.Abs(dx) > 1.5f) draggedMoved = true;
+            // EventSystem 已判断拖动阈值。慢拖、纵向拖动都不应再触发轻点转圈。
+            draggedMoved = true;
+            twirlRemain = 0f;
             float deg = -dx * 0.48f;
             yawDeg += deg;
             yawVel = deg / Mathf.Max(Time.deltaTime, 0.016f);
@@ -1638,6 +1666,12 @@ namespace DressSort
         public void OnPointerClick(PointerEventData eventData)
         {
             if (draggedMoved) return;
+            var tap = GetComponentInParent<PaperDoll>()?.TapAction;
+            if (tap != null)
+            {
+                tap();
+                return;
+            }
             debugPoseLocked = false;
             Sfx.Play(SfxId.Tap);
             hopPhase = 0.88f;
@@ -1661,12 +1695,15 @@ namespace DressSort
             fitting = Vector3.zero;
             fittingDuration = 0;
             hemTwist = hemVelocity = trailingTwist = trailingVelocity = 0;
+            ribbonSwing = ribbonSpeed = pendantSwing = pendantSpeed = 0;
             if (!directWorldMode && studioRoot != null)
                 studioRoot.SetActive(false);
         }
 
         void OnDestroy()
         {
+            footwear?.Dispose();
+            PinHead(null);
             if (shadowGo != null) SafeDestroy(shadowGo);
             if (contactGo != null) SafeDestroy(contactGo);
             if (rigCam != null) rigCam.targetTexture = null;
@@ -1686,6 +1723,8 @@ namespace DressSort
             }
             if (faceMat != null) SafeDestroy(faceMat);
             if (bodyMat != null) SafeDestroy(bodyMat);
+            ArtPackLoader.PinPack(pinnedDressPack, false);
+            if (atelierMat != null) SafeDestroy(atelierMat);
             if (dressMat != null) SafeDestroy(dressMat);
             if (hairMat != null) SafeDestroy(hairMat);
             if (wingMat != null) SafeDestroy(wingMat);

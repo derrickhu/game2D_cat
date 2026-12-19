@@ -1,0 +1,138 @@
+PASS FixedLevels_NoFreeToolsNeeded_AndNoStockBasedReroll
+PASS Crafting_AllRecipesFit_AndDyesMatchGreenAndLegacyVariants
+PASS AllGrantSources_RespectCapacity_OldStockAndFirstClear
+PASS Video_NoFallbackOrDuplicateSettlement
+PASS GameDatabase_HasFullPhase1CatalogCounts_AndZeroArtCdnIconLeaks
+PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+PASS TaskCatalog_Has30Tiers_PreservesLegacyIndices_AndValidReferences
+PASS WardrobeService_MigratesLegacyV2Save_WithoutBreakingProgressOrTasks
+PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+PASS event cloud reload x2
+PASS BothFixedTrips_WinWithoutAds_AndResumeExactly
+PASS Delivery_TripClaimsAreOrderedCappedAndPersistent
+PASS PackUiSprites_AllBerryKeysExistInUi3DCore
+Exiting batchmode successfully now!
+
+Play Mode 720
+PASS home -> event
+PASS fabric shader
+PASS boarding moved to seat
+PASS refill
+PASS exit checkpoint
+PASS resume preserves trip and seats
+PASS ad rack requested
+PASS ad cancelled without reward
+PASS ad retry
+PASS ad opened once
+PASS restart same play
+PASS blocked board
+PASS delay rescue ad
+PASS error returns to decision
+PASS delayed ad rescue
+PASS second blockage
+PASS delayed clothing return once
+PASS ready 0/0
+PASS right material 0
+PASS reward pending
+PASS credit once 0/0
+PASS car checkpoint
+PASS replay no reward
+PASS ready 0/1
+PASS right material 1
+PASS credit once 0/1
+PASS ready 0/2
+PASS right material 3
+PASS no video full
+PASS credit once 0/2
+PASS ready 0/3
+PASS right material 4
+PASS no video one slot
+PASS credit once 0/3
+PASS end receipt
+PASS double and full receipts
+PASS second trip
+PASS last trip resume from home
+PASS ready 1/0
+PASS right material 2
+PASS credit once 1/0
+PASS ready 1/1
+PASS right material 5
+PASS credit once 1/1
+PASS ready 1/2
+PASS right material 6
+PASS credit once 1/2
+PASS ready 1/3
+PASS right material 7
+PASS credit once 1/3
+PASS end receipt
+PASS no third trip
+END errors=0 frames=0
+Seat assertions: 48
+
+Play Mode 1170
+PASS home -> event
+PASS fabric shader
+PASS boarding moved to seat
+PASS refill
+PASS exit checkpoint
+PASS resume preserves trip and seats
+PASS ad rack requested
+PASS ad cancelled without reward
+PASS ad retry
+PASS ad opened once
+PASS restart same play
+PASS blocked board
+PASS delay rescue ad
+PASS error returns to decision
+PASS delayed ad rescue
+PASS second blockage
+PASS delayed clothing return once
+PASS ready 0/0
+PASS right material 0
+PASS reward pending
+PASS credit once 0/0
+PASS car checkpoint
+PASS replay no reward
+PASS ready 0/1
+PASS right material 1
+PASS credit once 0/1
+PASS ready 0/2
+PASS right material 3
+PASS no video full
+PASS credit once 0/2
+PASS ready 0/3
+PASS right material 4
+PASS no video one slot
+PASS credit once 0/3
+PASS end receipt
+PASS double and full receipts
+PASS second trip
+PASS last trip resume from home
+PASS ready 1/0
+PASS right material 2
+PASS credit once 1/0
+PASS ready 1/1
+PASS right material 5
+PASS credit once 1/1
+PASS ready 1/2
+PASS right material 6
+PASS credit once 1/2
+PASS ready 1/3
+PASS right material 7
+PASS credit once 1/3
+PASS end receipt
+PASS no third trip
+END errors=0 frames=0
+Seat assertions: 48
+
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [redacted]，data.bin 解压体积 61.67 MiB / 96.00 MiB (PASS)
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+33c4a20cd2fb4571.data.bin.br 200 54419805 54419805
+33c4a20cd2fb4571.data.bin 200 54419805 54419805
+ArtPacks/ArtPackManifest.json 200 36921 36921
+✅ 上传成功！版本 1.0.56 已推送至微信公众平台「版本管理 → 开发版本」
+   微信实传包体: TOTAL=8.44 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.78 MB
+  📋 已自动同步体验版 v1.0.56 到经分版本管理中心

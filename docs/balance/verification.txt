@@ -1,0 +1,106 @@
+regress.log:LOOM h=0 n=850 pass+6=850 avgSpare=35.4 greedy=596 random=1
+regress.log:LOOM h=1 n=150 pass+6=30 avgSpare=5.2 greedy=19 random=0
+regress.log:LOOM base=1152 tasks=79 costs=3562
+regress.log:LOOM PASS FixedLevels_NoFreeToolsNeeded_AndNoStockBasedReroll
+regress.log:LOOM PASS Crafting_AllRecipesFit_AndDyesMatchGreenAndLegacyVariants
+regress.log:LOOM PASS AllGrantSources_RespectCapacity_OldStockAndFirstClear
+regress.log:LOOM PASS Video_NoFallbackOrDuplicateSettlement
+regress.log:LOOM PASS GameDatabase_HasFullPhase1CatalogCounts_AndZeroArtCdnIconLeaks
+regress.log:LOOM PASS WardrobeStyleCatalog_MapsAll120Dresses_84Hairs_36Wings
+regress.log:LOOM PASS Progression1000Levels_HasZeroEmptyUnlockSlots_AndFullCraftRecipes
+regress.log:LOOM PASS TaskCatalog_Has30Tiers_PreservesLegacyIndices_AndValidReferences
+regress.log:LOOM PASS WardrobeService_MigratesLegacyV2Save_WithoutBreakingProgressOrTasks
+regress.log:LOOM PASS LevelCatalog_CielabSilhouettePalettes_AndDeterministicSolvabilityUpTo1000
+regress.log:LOOM PASS event cloud reload x2
+play4.log:LOOM PASS level 11 playable
+play4.log:LOOM PASS ad mark Btn_交换
+play4.log:LOOM PASS ad mark Btn_撤回
+play4.log:LOOM PASS ad mark Btn_随机
+play4.log:LOOM PASS no ad for empty undo
+play4.log:LOOM PASS normal move
+play4.log:LOOM PASS block double tap and board input
+play4.log:LOOM PASS cancel and late success
+play4.log:LOOM PASS rewarded undo exactly once
+play4.log:LOOM PASS covered target rejected
+play4.log:LOOM PASS swap waits for video
+play4.log:LOOM PASS swap error no effect
+play4.log:LOOM PASS successful swap
+play4.log:LOOM PASS first hook guarded
+play4.log:LOOM PASS hook stored
+play4.log:LOOM PASS repeat hook still gated
+play4.log:LOOM PASS paid manual retrieval
+play4.log:LOOM PASS shuffle request
+play4.log:LOOM PASS stale callback cannot apply or unlock new request
+play4.log:LOOM PASS single shuffle
+play4.log:LOOM PASS no ads required
+play4.log:LOOM PASS reward opened
+play4.log:LOOM PASS double offer
+play4.log:LOOM PASS cancel double
+play4.log:LOOM PASS double paid once
+play4.log:LOOM PASS next level
+play4.log:LOOM PASS out of steps
+play4.log:LOOM PASS cancelled revive has no steps
+play4.log:LOOM PASS revive +5 once
+play4.log:LOOM PASS second revive +8
+play4.log:LOOM PASS no third steps ad
+play4.log:LOOM PASS full storage hides double
+play4.log:LOOM PASS no ad when capped
+play4.log:LOOM PASS full storage can continue
+play4.log:LOOM END errors=0 frames=0
+playTall.log:LOOM PASS level 11 playable
+playTall.log:LOOM PASS ad mark Btn_交换
+playTall.log:LOOM PASS ad mark Btn_撤回
+playTall.log:LOOM PASS ad mark Btn_随机
+playTall.log:LOOM PASS no ad for empty undo
+playTall.log:LOOM PASS normal move
+playTall.log:LOOM PASS block double tap and board input
+playTall.log:LOOM PASS cancel and late success
+playTall.log:LOOM PASS rewarded undo exactly once
+playTall.log:LOOM PASS covered target rejected
+playTall.log:LOOM PASS swap waits for video
+playTall.log:LOOM PASS swap error no effect
+playTall.log:LOOM PASS successful swap
+playTall.log:LOOM PASS first hook guarded
+playTall.log:LOOM PASS hook stored
+playTall.log:LOOM PASS repeat hook still gated
+playTall.log:LOOM PASS paid manual retrieval
+playTall.log:LOOM PASS shuffle request
+playTall.log:LOOM PASS stale callback cannot apply or unlock new request
+playTall.log:LOOM PASS single shuffle
+playTall.log:LOOM PASS no ads required
+playTall.log:LOOM PASS reward opened
+playTall.log:LOOM PASS double offer
+playTall.log:LOOM PASS cancel double
+playTall.log:LOOM PASS double paid once
+playTall.log:LOOM PASS next level
+playTall.log:LOOM PASS out of steps
+playTall.log:LOOM PASS cancelled revive has no steps
+playTall.log:LOOM PASS revive +5 once
+playTall.log:LOOM PASS second revive +8
+playTall.log:LOOM PASS no third steps ad
+playTall.log:LOOM PASS full storage hides double
+playTall.log:LOOM PASS no ad when capped
+playTall.log:LOOM PASS full storage can continue
+playTall.log:LOOM END errors=0 frames=0
+
+LOOM h=0 n=850 pass+6=850 avgSpare=35.4 greedy=596 add5=637 add13=683 withTwoAttempts=721 withFourAttempts=799 alarm=39
+LOOM h=1 n=150 pass+6=30 avgSpare=5.2 greedy=19 add5=27 add13=42 withTwoAttempts=34 withFourAttempts=48 alarm=23
+
+场景 | 第5/10/20/50/100/300/500/1000关累计制作 | 裙/发/翼 | 期末库存 | 峰值 | 实际入库 | 受限量 | 翻倍次数
+主线与任务 | 2/3/4/8/12/32/49/91 | 39/34/18 | 26 | 46 | 1231 | 0 | —
+主线全翻倍 | 3/4/7/13/22/56/88/167 | 72/61/34 | 15 | 52 | 2383 | 0 | 1000/1000
+含每日奖励 | 2/4/5/11/19/47/70/129 | 45/49/35 | 57 | 80 | 1833 | 597 | —
+含每日奖励且翻倍 | 3/5/9/18/29/70/111/207 | 93/80/34 | 71 | 87 | 3084 | 668 | 1232/1899
+只领不制作 | 0/0/0/0/0/0/0/0 | 0/0/0 | 114 | 114 | 114 | 2360 | 40/1899
+每天仅过5关且全领 | 3/6/11/20/34/80/126/231 | 112/83/36 | 74 | 102 | 3501 | 1543 | 1362/2799
+
+[一裙又一裙] 转换结果：SUCCEED，AppID 已核对为 [redacted]，data.bin 解压体积 61.67 MiB / 96.00 MiB (PASS)
+  ✅ WASM ↔ framework.js ABI 100% 对齐（768/768）
+汇总: PASS=6 | FAIL=0
+✅ 全部 4 层自测门禁通过！
+b492dd008fbddba0.data.bin.br 200 54417326 54417326
+b492dd008fbddba0.data.bin 200 54417326 54417326
+ArtPacks/ArtPackManifest.json 200 36921 36921
+✅ 上传成功！版本 1.0.55 已推送至微信公众平台「版本管理 → 开发版本」
+   微信实传包体: TOTAL=8.44 MB | main=3.66 MB | /data-package/=0.00 MB | /wasmcode/=4.78 MB
+  📋 已自动同步体验版 v1.0.55 到经分版本管理中心

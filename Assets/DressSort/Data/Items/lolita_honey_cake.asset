@@ -15,10 +15,6 @@ MonoBehaviour:
   id: lolita_honey_cake
   displayName: "\u8702\u871C\u86CB\u7CD5\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.960784, g: 0.721569, b: 0.294118, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

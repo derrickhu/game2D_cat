@@ -8,35 +8,16 @@ using UnityEngine;
 
 namespace DressSort.EditorTools
 {
-    /// <summary>
-    /// 按需 CDN ArtPacks AssetBundle 构建器（Phase 1 千关扩容：LZ4 压缩 + 32 位 MD5 内容命名）：
-    /// - 扫描 Assets/DressSort/ArtCdn/（严格位于 Resources/ 之外，0 污染首包 data.bin）：
-    ///   * ArtCdn/Heads/<headId>/（不含 *_icon.png）→ 每头独立分包 <headId>（单包仅 ~1.5–2 MB，换头按需秒下）
-    ///   * ArtCdn/Wings/<wingId>/（不含 *_icon.png）→ wings_wave2
-    ///   * ArtCdn/Dresses/<dressId>/（不含 *_icon.png）→ dresses_wave2
-    ///   * 全部 *_icon.png + ArtCdn/Icons/*.png → ui_icons_wave2（集中打包轻量 256² 缩略图，打开换装页无需拉 10 个头包！）
-    ///   * ArtCdn/Props/prop_ch* → props_chapters；其余 Meta 道具 → props_meta
-    ///   * ArtCdn/Board25D/*.png → <=36 张打为 board25d_wave2；>36 张自动按序对半拆为 board25d_ch2_5 + board25d_ch6_10（保单包 <10 MB）
-    /// - 同时向后兼容扫描 Assets/DressSort/ArtPacks/<packId>/ 子目录；
-    /// - 构建前自动调用 Dress3DAssetImporter.EnsureArtCdnImportSettings() 锁死全量 WeixinMiniGame ASTC_4x4 Q100 与 HairMask Alpha；
-    /// - 输出 `<packId>_<32md5>.bundle` 与含完整 `assets` 反向索引的 `ArtPackManifest.json` 至
-    ///   `Library/CdnOut/StreamingAssets/ArtPacks/`，统一由 `Tools/upload_cdn.py` 增量同步至共享 CDN。
-    /// </summary>
+    /// <summary>按需分发发型、背饰与穿戴裙装。棋盘和衣橱图标只用本地图集。</summary>
     public static class ArtPackBuilder
     {
         public const string ArtCdnRoot = "Assets/DressSort/ArtCdn";
-        public const string LegacySourceRoot = "Assets/DressSort/ArtPacks";
         public const string StageDirRel = "Library/ArtPackBuildStage";
         public const string CdnPacksRel = "Library/CdnOut/StreamingAssets/ArtPacks";
         /// <summary>影子工程回传镜像目录（与 wechat-minigame/minigame 平级，绝不进微信代码包，但会被影子导出自动 rsync 回主仓供 upload_cdn.py 上传！）。</summary>
         public const string ShadowMirrorRel = "wechat-minigame/cdn_artpacks";
         public const string PublicBaseUrl =
             "https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/dresssort/StreamingAssets/ArtPacks/";
-
-        /// <summary>单包翅膀最大款式数（5 款 × ~1 MB ≈ ~5.2 MB LZ4，超过则自动按款式目录对半拆为 wings_wave2_a + wings_wave2_b，保证全部分包 < 7 MB）。</summary>
-        const int WingsSplitThreshold = 5;
-        /// <summary>单包 Board25D 最大精灵数（36 张 × 256 KiB ASTC_4x4 ≈ 9 MiB 原始 / ~5 MiB LZ4，超过则自动拆分为 ch2_5 + ch6_10）。</summary>
-        const int Board25DSplitThreshold = 36;
 
         [Serializable]
         public class PackEntry
@@ -51,7 +32,7 @@ namespace DressSort.EditorTools
         [Serializable]
         public class ManifestDoc
         {
-            public int version = 2;
+            public int version = 3;
             public string baseUrl = PublicBaseUrl;
             public string generatedUtc;
             public PackEntry[] packs;
@@ -64,7 +45,7 @@ namespace DressSort.EditorTools
             if (AssetDatabase.IsValidFolder("Assets/DressSort/Resources/ArtCdn"))
                 throw new InvalidOperationException("[ArtPackBuilder] 检测到 Assets/DressSort/Resources/ArtCdn！严禁将 CDN 资产放进 Resources/，请移回 Assets/DressSort/ArtCdn！");
 
-            // 先统一校准全部 ArtCdn 模型与贴图导入配置（ASTC_4x4 Q100、HairMask Alpha、Board25D/Icons Sprite 无 Mip）
+            // 先统一校准全部 ArtCdn 模型与贴图导入配置（ASTC_4x4 Q100、HairMask Alpha）
             Dress3DAssetImporter.EnsureArtCdnImportSettings();
 
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
@@ -75,9 +56,7 @@ namespace DressSort.EditorTools
             List<AssetBundleBuild> builds = CollectBuilds(out Dictionary<string, string[]> packAssetMap);
             if (builds.Count == 0)
             {
-                WriteEmptyManifest(outDir);
-                Debug.Log($"[ArtPackBuilder] {ArtCdnRoot} 暂无待打包资产，已生成空清单：{Path.Combine(outDir, "ArtPackManifest.json")}");
-                return;
+                throw new InvalidDataException("未生成任何 3D 穿戴分包，请核对 ArtCdn。");
             }
 
             if (Directory.Exists(stageDir))
@@ -109,8 +88,7 @@ namespace DressSort.EditorTools
                 string srcPath = Path.Combine(stageDir, bundleName);
                 if (!File.Exists(srcPath))
                 {
-                    Debug.LogError($"[ArtPackBuilder] 找不到构建产物：{srcPath}");
-                    continue;
+                    throw new FileNotFoundException("3D 穿戴分包构建产物缺失", srcPath);
                 }
 
                 byte[] raw = File.ReadAllBytes(srcPath);
@@ -137,7 +115,7 @@ namespace DressSort.EditorTools
 
             var doc = new ManifestDoc
             {
-                version = 2,
+                version = 3,
                 baseUrl = PublicBaseUrl,
                 generatedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
                 packs = entries.ToArray(),
@@ -211,7 +189,7 @@ namespace DressSort.EditorTools
             // 1. Phase 1 主目录：Assets/DressSort/ArtCdn/
             if (AssetDatabase.IsValidFolder(ArtCdnRoot))
             {
-                // 1a) 10 新头模：每个头独立打成一个小包 <headId>（*_icon.png 统一归入 ui_icons_wave2）
+                // 1a) 10 新头模：每个头独立打成一个小包 <headId>
                 string headsRoot = ArtCdnRoot + "/Heads";
                 if (AssetDatabase.IsValidFolder(headsRoot))
                 {
@@ -221,111 +199,44 @@ namespace DressSort.EditorTools
                         if (ShouldSkipFolderName(headId)) continue;
                         foreach (string ap in FindPackableAssets(subDir))
                         {
-                            if (IsUiIconAsset(ap))
-                                AddAsset(ArtPackLoader.PackUiIconsWave2, ap);
-                            else
-                                AddAsset(headId, ap);
+                            if (IsUiIconAsset(ap)) continue;
+                            AddAsset(headId, ap);
                         }
                     }
                 }
 
-                // 1b) 10 新翅膀/背饰：按款式目录分组，>5 款自动拆为 wings_wave2_a (5款) + wings_wave2_b (5款)，
-                //     确保同款 .fbx 与 _albedo.png 同包且每包严格 <7 MB（*_icon.png 归入 ui_icons_wave2）
+                // Regular wings and Studio wings are independently requested.
+                // Keep each FBX and its polish palette together in the same pack.
                 string wingsRoot = ArtCdnRoot + "/Wings";
                 if (AssetDatabase.IsValidFolder(wingsRoot))
                 {
-                    var wingDirs = new List<string>();
                     foreach (string subDir in SortedSubFolders(wingsRoot))
                     {
                         string wingId = Path.GetFileName(subDir).ToLowerInvariant();
-                        if (!ShouldSkipFolderName(wingId))
-                            wingDirs.Add(subDir);
-                    }
-                    int halfWings = (wingDirs.Count + 1) / 2;
-                    for (int i = 0; i < wingDirs.Count; i++)
-                    {
-                        string targetPack = wingDirs.Count <= WingsSplitThreshold
-                            ? ArtPackLoader.PackWingsWave2
-                            : (i < halfWings ? "wings_wave2_a" : "wings_wave2_b");
-                        foreach (string ap in FindPackableAssets(wingDirs[i]))
-                        {
-                            if (IsUiIconAsset(ap))
-                                AddAsset(ArtPackLoader.PackUiIconsWave2, ap);
-                            else
-                                AddAsset(targetPack, ap);
-                        }
+                        if (ShouldSkipFolderName(wingId)) continue;
+                        string pack = ArtPackLoader.WingPack(wingId);
+                        foreach (string ap in FindPackableAssets(subDir))
+                            if (!IsUiIconAsset(ap)) AddAsset(pack, ap);
                     }
                 }
 
-                // 1c) 6 新混元裙轮廓 → dresses_wave2（*_icon.png 归入 ui_icons_wave2）
+                // 1c) 6 新混元裙轮廓 → dresses_wave2
                 string dressesRoot = ArtCdnRoot + "/Dresses";
                 if (AssetDatabase.IsValidFolder(dressesRoot))
                 {
+                    // Bound the size of a cold try-on download. CollectBuilds sorts paths
+                    // and the manifest supplies the exact asset-to-pack mapping.
+                    int tailored = 0;
                     foreach (string ap in FindPackableAssets(dressesRoot))
                     {
-                        if (IsUiIconAsset(ap))
-                            AddAsset(ArtPackLoader.PackUiIconsWave2, ap);
+                        if (IsUiIconAsset(ap)) continue;
+                        if (ap.StartsWith(dressesRoot + "/Atelier/", StringComparison.Ordinal))
+                            AddAsset("atelier_" + (tailored++ / 8).ToString("D2"), ap);
                         else
                             AddAsset(ArtPackLoader.PackDressesWave2, ap);
                     }
                 }
 
-                // 1d) 额外工作室 256² 缩略图目录 → ui_icons_wave2
-                string iconsRoot = ArtCdnRoot + "/Icons";
-                if (AssetDatabase.IsValidFolder(iconsRoot))
-                {
-                    foreach (string ap in FindPackableAssets(iconsRoot))
-                        AddAsset(ArtPackLoader.PackUiIconsWave2, ap);
-                }
-
-                // 1e) 12 Meta & 章节地标道具 → props_meta (6) / props_chapters (6)
-                string propsRoot = ArtCdnRoot + "/Props";
-                if (AssetDatabase.IsValidFolder(propsRoot))
-                {
-                    foreach (string subDir in SortedSubFolders(propsRoot))
-                    {
-                        string propId = Path.GetFileName(subDir).ToLowerInvariant();
-                        if (ShouldSkipFolderName(propId)) continue;
-                        string targetPack = propId.StartsWith("prop_ch", StringComparison.OrdinalIgnoreCase)
-                            ? ArtPackLoader.PackPropsChapters
-                            : ArtPackLoader.PackPropsMeta;
-                        foreach (string ap in FindPackableAssets(subDir))
-                            AddAsset(targetPack, ap);
-                    }
-                }
-
-                // 1f) Wave-2 棋盘柔胶 2.5D 挂裙 → <=36 张打为 board25d_wave2，>36 张自动拆为 board25d_ch2_5 & board25d_ch6_10
-                string board25DRoot = ArtCdnRoot + "/Board25D";
-                if (AssetDatabase.IsValidFolder(board25DRoot))
-                {
-                    List<string> b25Assets = FindPackableAssets(board25DRoot);
-                    if (b25Assets.Count <= Board25DSplitThreshold)
-                    {
-                        foreach (string ap in b25Assets)
-                            AddAsset(ArtPackLoader.PackBoard25DWave2, ap);
-                    }
-                    else
-                    {
-                        int half = (b25Assets.Count + 1) / 2;
-                        for (int i = 0; i < b25Assets.Count; i++)
-                        {
-                            string pack = i < half ? "board25d_ch2_5" : "board25d_ch6_10";
-                            AddAsset(pack, b25Assets[i]);
-                        }
-                    }
-                }
-            }
-
-            // 2. 向后兼容：Assets/DressSort/ArtPacks/<packId>/
-            if (AssetDatabase.IsValidFolder(LegacySourceRoot))
-            {
-                foreach (string dir in SortedSubFolders(LegacySourceRoot))
-                {
-                    string packId = Path.GetFileName(dir).ToLowerInvariant();
-                    if (ShouldSkipFolderName(packId)) continue;
-                    foreach (string ap in FindPackableAssets(dir))
-                        AddAsset(packId, ap);
-                }
             }
 
             var result = new List<AssetBundleBuild>(packBuckets.Count);
@@ -382,21 +293,6 @@ namespace DressSort.EditorTools
             }
             list.Sort(StringComparer.Ordinal);
             return list;
-        }
-
-        static void WriteEmptyManifest(string outDir)
-        {
-            var doc = new ManifestDoc
-            {
-                version = 2,
-                baseUrl = PublicBaseUrl,
-                generatedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-                packs = Array.Empty<PackEntry>(),
-            };
-            File.WriteAllText(
-                Path.Combine(outDir, "ArtPackManifest.json"),
-                JsonUtility.ToJson(doc, true) + "\n",
-                new UTF8Encoding(false));
         }
 
         static BuildTarget ResolveWeixinBuildTarget()

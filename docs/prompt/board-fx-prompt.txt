@@ -1,0 +1,5 @@
+2 × 2 transparent sprite sheet for a cozy dress-up puzzle game, each object isolated within a quadrant. Clean rounded 2.5D inflated shapes, smooth ambient occlusion, creamy key light from the upper left, warm bounce and cool periwinkle lower shading. Readable at small sizes. No outlines, text, checkerboard, shadows on the ground or extra flecks.
+Top left — plump whipped cream cloud puff of five connected lobes, warm ivory top, powder blue underside and lavender creases, asymmetrical domed silhouette.
+Top right — smaller compact three-bubble cloud, soft pearl white with a hint of pink reflected light.
+Lower left — four-point twinkle with a white core and a golden mango halo fading within the cell.
+Lower right — four-point glint with white core and iridescent ice blue, lilac and pink rim. Rounded tapered points and slightly taller vertical tips.

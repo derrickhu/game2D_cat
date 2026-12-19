@@ -6,16 +6,16 @@ using UnityEngine.UI;
 namespace DressSort
 {
     /// <summary>
-    /// 把 PackBoard 画进七条衣架，管所有动效：点选抬起、抛物线倒衣服、排满变绿、
-    /// 一列飞进车窗、坐满开车换车、补充时衣服从门里一件件弹进列里、看广告收回。
-    /// 动效期间 Busy，面板这时不接点击。
+    /// 将 PackBoard 的顶端连续同款叠到目标箱，整箱打包送上专车。
+    /// 视图只反映棋盘的合法操作和固定款式，不参与出货、解锁或奖励计算。
     /// </summary>
     public class PackView : MonoBehaviour
     {
         PackHud hud;
         BoardFx fx;
         PackBoard board;
-        ItemDef[] palette;
+        Sprite[] folds;
+        RectTransform transit;
         readonly List<Image>[] items = new List<Image>[PackBoard.ColumnCount];
         readonly bool[] laneWasReady = new bool[PackBoard.ColumnCount];
         readonly bool[] laneWasOpen = new bool[PackBoard.ColumnCount];
@@ -32,6 +32,7 @@ namespace DressSort
             var view = hud.gameObject.AddComponent<PackView>();
             view.hud = hud;
             view.fx = fx;
+            view.transit = UiKit.Stretch(hud.fxLayer, "Transit");
             for (int i = 0; i < view.items.Length; i++)
                 view.items[i] = new List<Image>();
             return view;
@@ -39,14 +40,22 @@ namespace DressSort
 
         // The panel owns the intro and refill coroutines. Leaving cancels them before
         // their last frame, so the previous run must not block the next OnShow.
-        void OnDisable() => Busy = false;
+        void OnDisable()
+        {
+            Busy = false;
+            if (!transit) return;
+            // Discard unfinished flights when the panel is disabled during a transition.
+            for (int i = transit.childCount - 1; i >= 0; --i) UiKit.Discard(transit.GetChild(i));
+        }
 
         public void Bind(PackBoard next, ItemDef[] dresses)
         {
             StopAllCoroutines();
             Busy = false;
             board = next;
-            palette = dresses;
+            folds = new Sprite[dresses.Length];
+            for (int i = 0; i < dresses.Length; ++i)
+                folds[i] = Ui3DKits.GetSprite("parcel_fold_" + dresses[i].id) ?? dresses[i].ResolveIcon();
             painted = false;
             readyStreak = 0;
             for (int i = 0; i < laneWasReady.Length; i++)
@@ -58,6 +67,7 @@ namespace DressSort
             {
                 ClearStack(c);
                 if (hud.lanes[c] != null) hud.lanes[c].rectTransform.localScale = Vector3.one;
+                hud.readyMarks[c].rectTransform.localScale = Vector3.one;
             }
             PaintLanes(false);
         }
@@ -70,9 +80,7 @@ namespace DressSort
 
         public Sprite SpriteFor(int type)
         {
-            if (palette == null || type < 0 || type >= palette.Length || palette[type] == null)
-                return hud.Mystery;
-            return palette[type].ResolveIcon();
+            return folds != null && type >= 0 && type < folds.Length ? folds[type] : hud.Mystery;
         }
 
         // ------------------------------------------------------------ 画面
@@ -93,28 +101,33 @@ namespace DressSort
             if (board == null) return;
             for (int c = 0; c < items.Length; c++)
             {
-                ClearStack(c);
-                if (!board.IsOpen(c)) continue;
-                IReadOnlyList<PackBoard.Cell> column = board.Column(c);
-                for (int row = 0; row < column.Count; row++)
-                    items[c].Add(Spawn(c, row, column[row]));
+                // Row zero is the top. Paint bottom first so each fold overlaps the one below it.
+                var pile = items[c];
+                var cells = board.Column(c);
+                int count = board.IsOpen(c) ? cells.Count : 0;
+                while (pile.Count > count)
+                {
+                    UiKit.Discard(pile[pile.Count - 1]);
+                    pile.RemoveAt(pile.Count - 1);
+                }
+                while (pile.Count < count)
+                {
+                    var piece = UiKit.Icon(hud.stacks[c], "Fold", null, new Vector2(.5f, 0f),
+                        Vector2.zero, PackHud.FoldSize);
+                    Ui3DKits.AddSoftShadow(piece, Vector2.down * 5, new Color32(47, 40, 54, 80));
+                    pile.Add(piece);
+                }
+                for (int row = count - 1; row >= 0; --row)
+                {
+                    var piece = pile[row];
+                    piece.sprite = cells[row].Revealed ? SpriteFor(cells[row].Type) : hud.Mystery;
+                    var rect = piece.rectTransform;
+                    if (rect.GetSiblingIndex() != count - 1 - row) rect.SetSiblingIndex(count - 1 - row);
+                    Place(rect, row, count);
+                }
             }
             PaintLanes(celebrate);
             ApplyLift();
-        }
-
-        Image Spawn(int column, int row, PackBoard.Cell cell)
-        {
-            Sprite sprite = cell.Revealed ? SpriteFor(cell.Type) : hud.Mystery;
-            Image image = UiKit.Icon(hud.stacks[column], "Dress", sprite, new Vector2(0.5f, 0f),
-                Vector2.zero, new Vector2(PackHud.Item, PackHud.Item));
-            Image shadow = UiKit.Icon(image.transform, "Shadow", UiKit.Circle, new Vector2(0.5f, 0f),
-                new Vector2(0f, 6f), new Vector2(PackHud.Item * 0.6f, 14f));
-            shadow.preserveAspect = false;
-            shadow.color = new Color(0.45f, 0.24f, 0.2f, 0.22f);
-            shadow.transform.SetAsFirstSibling();
-            Place(image.rectTransform, row, board.Column(column).Count);
-            return image;
         }
 
         static void Place(RectTransform rect, int row, int count)
@@ -122,7 +135,7 @@ namespace DressSort
             rect.anchorMin = new Vector2(0.5f, 0f);
             rect.anchorMax = new Vector2(0.5f, 0f);
             rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(PackHud.Item, PackHud.Item);
+            rect.sizeDelta = PackHud.FoldSize;
             rect.anchoredPosition = PackHud.SlotPosition(row, count);
             rect.localScale = Vector3.one;
             rect.localRotation = Quaternion.identity;
@@ -136,7 +149,8 @@ namespace DressSort
                 bool open = board.IsOpen(c);
                 bool ready = board.IsFullUniform(c);
                 bool selected = open && c == board.Selected;
-                hud.PaintLane(c, open, board.IsAdColumn(c), ready, selected, open ? null : board.LockHint(c));
+                bool receive = board.Selected >= 0 && board.CanMove(board.Selected, c);
+                hud.PaintLane(c, open, board.IsAdColumn(c), ready, selected, board.Column(c).Count, receive);
                 bool justReady = ready && !laneWasReady[c];
                 bool justOpened = open && painted && !laneWasOpen[c];
                 laneWasReady[c] = ready;
@@ -158,19 +172,19 @@ namespace DressSort
         {
             int column = board.Selected;
             if (column < 0 || column >= items.Length) return;
-            int count = board.GroupSize(column);
+            int count = board.LiftCount(column);
             int total = board.Column(column).Count;
-            float bob = Mathf.Sin(Time.unscaledTime * 6f) * 5f;
+            float bob = Mathf.Sin(Time.unscaledTime * 5f) * 4f;
             List<Image> stack = items[column];
             for (int i = 0; i < count && i < stack.Count; i++)
             {
                 if (stack[i] == null) continue;
                 RectTransform rect = stack[i].rectTransform;
                 Vector2 pos = PackHud.SlotPosition(i, total);
-                pos.y += 44f + bob;
+                pos.y += 39f + bob;
                 rect.anchoredPosition = pos;
-                rect.localScale = Vector3.one * 1.08f;
-                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 4f + i) * 3f);
+                rect.localScale = Vector3.one * 1.045f;
+                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 4f + i * .3f) * 2f);
             }
         }
 
@@ -198,7 +212,7 @@ namespace DressSort
             {
                 if (source >= 0 && source != column && board.TopsMatch(source, column))
                 {
-                    Blocked = "这一列已经满了";
+                    Blocked = board.Column(column).Count >= PackBoard.ColumnHeight ? "这箱已经满了" : "混装箱只能往外搬";
                     Sfx.Play(SfxId.Deny);
                     fx.Shake(hud.lanes[column].rectTransform, 9f, 0.22f);
                     yield break;
@@ -208,14 +222,20 @@ namespace DressSort
                 if (before >= 0) SettleColumn(before);
                 if (board.Selected >= 0)
                 {
-                    Sfx.Play(SfxId.Lift);
+                    Sfx.Play(SfxId.FabricLift);
                     WxBridge.Vibrate(WxBridge.Buzz.Light);
                 }
-                else if (board.IsOpen(column) && board.Column(column).Count == 0 && before < 0)
+                else if (before >= 0)
+                {
+                    Sfx.Play(SfxId.HandCatch);
+                }
+                else if (board.IsOpen(column) && board.Column(column).Count == 0)
                 {
                     Sfx.Play(SfxId.Deny);
                 }
                 PaintLanes(true);
+                ApplyLift();
+                if (board.Selected >= 0) hud.ShowHint(null);
                 yield break;
             }
 
@@ -231,25 +251,28 @@ namespace DressSort
             }
             board.Tap(column);
 
-            RectTransform parent = hud.stacks[column];
+            // Fly above the neighbouring stacks in either direction, even when moving left.
+            RectTransform layer = transit;
             int destCount = board.Column(column).Count;
-            var starts = new List<Vector2>();
-            var goals = new List<Vector2>();
-            for (int i = 0; i < moving.Count; i++)
+            var starts = new Vector2[moving.Count];
+            var goals = new Vector2[moving.Count];
+            for (int i = moving.Count - 1; i >= 0; --i)
             {
                 RectTransform rect = moving[i].rectTransform;
-                rect.SetParent(parent, true);
-                rect.SetAsLastSibling();
-                goals.Add(PackHud.SlotPosition(i, destCount));
-                rect.position = origins[i];
-                starts.Add(rect.anchoredPosition);
+                rect.SetParent(layer, false);
+                rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+                starts[i] = layer.InverseTransformPoint(origins[i]);
+                goals[i] = layer.InverseTransformPoint(hud.SlotWorld(column, destCount - 1 - i));
+                rect.anchoredPosition = starts[i];
             }
-            float span = Mathf.Abs(column - source) * PackHud.LanePitch;
-            float duration = 0.2f + span / 4200f;
+            hud.PaintLane(source, true, false, false, false, board.Column(source).Count, false);
+            float offset = PackHud.LaneX(column) - PackHud.LaneX(source);
+            float span = Mathf.Abs(offset);
+            float duration = 0.16f + span / 5600f;
             float arc = 70f + span * 0.12f;
-            const float gap = 0.035f;
+            const float gap = 0.024f;
             float total = duration + gap * Mathf.Max(0, moving.Count - 1);
-            float dir = Mathf.Sign(column - source);
+            float dir = Mathf.Sign(offset);
             var landed = new bool[moving.Count];
             float t = 0f;
             while (t < total)
@@ -265,6 +288,10 @@ namespace DressSort
                         if (!landed[i])
                         {
                             landed[i] = true;
+                            // The last piece (index zero) settles the whole stack.
+                            // Sparse intermediate contacts avoid an eight-voice burst.
+                            if (i == 0) Sfx.Play(SfxId.Land);
+                            else if (i >= 2 && (moving.Count - 1 - i) % 3 == 0) Sfx.Play(SfxId.Hop);
                             rect.anchoredPosition = goals[i];
                             rect.localRotation = Quaternion.identity;
                             StartCoroutine(Squish(rect));
@@ -287,11 +314,14 @@ namespace DressSort
                 moving[i].rectTransform.localRotation = Quaternion.identity;
                 StartCoroutine(Squish(moving[i].rectTransform));
             }
-            Sfx.Play(SfxId.Land);
+            if (!landed[0]) Sfx.Play(SfxId.Land);
             WxBridge.Vibrate(WxBridge.Buzz.Light);
-            fx.Puff(moving[moving.Count - 1].rectTransform.position + new Vector3(0f, -PackHud.Item * 0.4f, 0f), 90f);
-            fx.Shake(hud.lanes[column].rectTransform, 4f, 0.12f);
-            yield return new WaitForSeconds(0.1f);
+            fx.Puff(moving[moving.Count - 1].rectTransform.TransformPoint(Vector3.down * 40f), 90f);
+            yield return new WaitForSeconds(.08f);
+            items[source].RemoveRange(0, moving.Count);
+            items[column].InsertRange(0, moving);
+            foreach (var piece in moving)
+                piece.rectTransform.SetParent(hud.stacks[column], false);
 
             Refresh();
             yield return PlayFlips(snap, source, column, pour);
@@ -384,8 +414,9 @@ namespace DressSort
             fx.Flash(lane.position, 420f, new Color(0.7f, 1f, 0.7f, 0.65f));
             fx.RingWave(top, 220f, new Color(0.5f, 0.95f, 0.5f, 1f));
             fx.Sparkles(top, 10, 420f);
-            fx.FloatWord(top + new Vector3(0f, 40f, 0f), streak >= 2 ? "连排" + streak + "列！" : "排满啦！",
-                new Color32(0x4C, 0xC2, 0x5A, 0xFF), 44);
+            if (streak >= 2)
+                fx.FloatWord(hud.boxes[column].rectTransform.TransformPoint(Vector3.up * 55f),
+                    "连装" + streak + "箱！", new Color32(26, 128, 111, 255), 44);
 
             Image mark = hud.readyMarks[column];
             if (mark != null) mark.rectTransform.localScale = Vector3.zero;
@@ -423,9 +454,9 @@ namespace DressSort
         {
             RectTransform lane = hud.lanes[column].rectTransform;
             Sfx.Play(SfxId.Unlock);
-            fx.Burst(lane.position, 300f);
-            fx.Sparkles(lane.position, 12, 480f);
-            fx.FloatWord(lane.position, "新衣架", new Color32(0xFF, 0x9E, 0x3D, 0xFF), 44);
+            fx.Burst(hud.boxes[column].transform.position, 170f);
+            fx.Sparkles(hud.boxes[column].transform.position, 9, 270f);
+            fx.FloatWord(hud.boxes[column].rectTransform.TransformPoint(Vector3.up * 100f), "新箱子", new Color32(0xFF, 0x9E, 0x3D, 0xFF), 44);
             float t = 0f;
             const float duration = 0.4f;
             while (t < duration)
@@ -441,16 +472,24 @@ namespace DressSort
         // ------------------------------------------------------------ 上车
 
         /// <summary>
-        /// 排满的列一列列飞进车窗。坐满一辆时先开走，onCarDone 里弹奖励，回来后开进下一辆。
+        /// 同款收进箱子，整箱飞进车窗。坐满一辆时先开走，onCarDone 里弹奖励，回来后开进下一辆。
         /// </summary>
         public IEnumerator PlayBoard(List<PackBoard.Boarding> list, System.Func<int, IEnumerator> onCarDone)
         {
             if (list == null || list.Count == 0) yield break;
             Busy = true;
+            StopAllCoroutines();
+            // A quick boarding can interrupt PopReady on a different, waiting pair.
+            for (int c = 0; c < items.Length; c++)
+            {
+                hud.readyMarks[c].rectTransform.localScale = Vector3.one;
+                hud.lanes[c].rectTransform.localScale = Vector3.one;
+                SettleColumn(c);
+            }
             for (int i = 0; i < list.Count; i++)
             {
                 PackBoard.Boarding b = list[i];
-                yield return FlyToSeat(b, i);
+                yield return FlyToSeat(b, i > 0 && !list[i - 1].CarDone);
                 hud.SetProgress(b.Car, b.Seat + 1, PackBoard.SeatsOf(b.Car));
                 if (!b.CarDone) continue;
 
@@ -460,86 +499,88 @@ namespace DressSort
                 if (onCarDone != null) yield return onCarDone(b.Car);
                 if (b.Won) break;
                 hud.ShowCar(b.Car + 1);
+                if (board.IsDaily)
+                {
+                    hud.ShowOrder(board, SpriteFor(board.PriorityType));
+                    yield return PlayIntro();
+                    readyStreak = 0;
+                    yield break;
+                }
+                // Keep any remaining full columns visible for their flight into the next car.
                 yield return DriveIn();
-                Refresh();
             }
             readyStreak = 0;
             Refresh();
             Busy = false;
         }
 
-        IEnumerator FlyToSeat(PackBoard.Boarding b, int order)
+        IEnumerator FlyToSeat(PackBoard.Boarding b, bool followsSeat)
         {
             int c = b.Column;
-            if (hud.readyMarks[c] != null) hud.readyMarks[c].enabled = false;
-            var flying = new List<Image>(items[c]);
-            items[c].Clear();
-            Sprite icon = SpriteFor(b.Type);
-            RectTransform seat = hud.SeatRect(b.Seat);
-            Vector3 target = hud.SeatWorld(b.Seat);
-            RectTransform layer = fx.Layer;
-            var starts = new List<Vector2>();
-            for (int i = 0; i < flying.Count; i++)
-            {
-                RectTransform rect = flying[i].rectTransform;
-                rect.SetParent(layer, true);
-                rect.SetAsLastSibling();
-                starts.Add(rect.anchoredPosition);
-            }
-            Vector2 goal = layer.InverseTransformPoint(target);
-            hud.PaintLane(c, true, false, false, false, null);
-            Sfx.Play(SfxId.Whoosh);
-            fx.Flash(hud.lanes[c].rectTransform.position, 380f, new Color(1f, 1f, 0.85f, 0.6f), 0.22f);
+            var lane = hud.lanes[c].rectTransform;
+            lane.localScale = Vector3.one;
+            hud.readyMarks[c].enabled = false;
+            var pile = items[c];
+            var bin = hud.boxes[c].rectTransform;
+            var seat = hud.SeatRect(b.Seat);
+            var target = hud.SeatWorld(b.Seat);
+            var icon = SpriteFor(b.Type);
+            var layer = transit;
 
-            const float flight = 0.34f;
-            const float gap = 0.04f;
-            float total = flight + gap * Mathf.Max(0, flying.Count - 1);
-            float t = 0f;
-            bool stamped = false;
-            var arrived = new bool[flying.Count];
-            while (t < total || !stamped)
+            // Gather the stack into the mouth, bottom fold first. The front lip stays in front.
+            // An immediate second parcel starts on the previous seat's impact.
+            // In that case only sound its clasp as the last fold slips inside.
+            if (!followsSeat) Sfx.Play(SfxId.Pack);
+            const float gather = .24f;
+            for (float t = 0; t < gather; t += Time.deltaTime)
             {
-                t += Time.deltaTime;
-                for (int i = 0; i < flying.Count; i++)
+                if (followsSeat && t >= .14f)
                 {
-                    if (arrived[i] || flying[i] == null) continue;
-                    float u = (t - i * gap) / flight;
-                    if (u < 0f) continue;
-                    RectTransform rect = flying[i].rectTransform;
-                    if (u >= 1f)
-                    {
-                        arrived[i] = true;
-                        rect.gameObject.SetActive(false);
-                        if (!stamped)
-                        {
-                            stamped = true;
-                            hud.SetSeat(b.Seat, icon);
-                            Sfx.Play(SfxId.Seat);
-                            WxBridge.Vibrate(WxBridge.Buzz.Medium);
-                            fx.Burst(target, 200f);
-                            fx.Sparkles(target, 10, 380f, 44f);
-                            fx.FloatWord(target + new Vector3(0f, 60f, 0f), "上车啦", new Color32(0xFF, 0x7A, 0x9A, 0xFF), 40);
-                            if (seat != null) StartCoroutine(Pop(seat, 1.35f));
-                            StartCoroutine(CarBump());
-                        }
-                        continue;
-                    }
-                    float e = u * u * (3f - 2f * u);
-                    Vector2 pos = Vector2.Lerp(starts[i], goal, e);
-                    pos.y += Mathf.Sin(u * Mathf.PI) * 160f;
-                    rect.anchoredPosition = pos;
-                    rect.localScale = Vector3.one * Mathf.Lerp(1.1f, 0.45f, e);
-                    rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(u * Mathf.PI) * 20f);
+                    Sfx.Play(SfxId.HangerClip);
+                    followsSeat = false;
                 }
-                if (flying.Count == 0 && !stamped)
+                for (int i = 0; i < pile.Count; i++)
                 {
-                    stamped = true;
-                    hud.SetSeat(b.Seat, icon);
+                    float u = Mathf.Clamp01((t - .013f * (pile.Count - 1 - i)) / .14f);
+                    var rect = pile[i].rectTransform;
+                    rect.anchoredPosition = Vector2.Lerp(PackHud.SlotPosition(i, pile.Count), Vector2.up * 53, u * u);
+                    rect.localScale = new Vector3(1f - .25f * u, 1f - .86f * u, 1f);
                 }
                 yield return null;
             }
-            for (int i = flying.Count - 1; i >= 0; i--)
-                UiKit.Discard(flying[i]);
+            ClearStack(c);
+            var start = (Vector2)layer.InverseTransformPoint(bin.position);
+            var end = (Vector2)layer.InverseTransformPoint(target);
+            var parcel = UiKit.Icon(layer, "Parcel", hud.boxes[c].sprite, Vector2.one * .5f, start, bin.sizeDelta);
+            UiKit.Icon(parcel.transform, "Contents", icon, Vector2.one * .5f, Vector2.up * 53, PackHud.FoldSize * .86f);
+            var lip = UiKit.Icon(parcel.transform, "Front", parcel.sprite, Vector2.one * .5f, Vector2.zero, bin.sizeDelta);
+            lip.type = Image.Type.Filled;
+            lip.fillMethod = Image.FillMethod.Vertical;
+            lip.fillOrigin = (int)Image.OriginVertical.Bottom;
+            lip.fillAmount = .75f;
+            UiKit.Icon(parcel.transform, "Sealed", hud.Check, Vector2.one * .5f, Vector2.down * 15, Vector2.one * 59);
+            hud.PaintLane(c, true, false, false, false, 0, false);
+            fx.Sparkles(bin.position, 5, 165, 30);
+            Sfx.Play(SfxId.Whoosh);
+            const float flight = .38f;
+            for (float t = 0; t < flight; t += Time.deltaTime)
+            {
+                float u = t / flight;
+                float ease = u * u * (3f - 2f * u);
+                float arch = Mathf.Sin(u * Mathf.PI);
+                var rect = parcel.rectTransform;
+                rect.anchoredPosition = Vector2.Lerp(start, end, ease) + Vector2.up * (118f * arch);
+                rect.localScale = Vector3.one * Mathf.Lerp(1f, seat.rect.width / bin.rect.width * .83f, ease);
+                rect.localRotation = Quaternion.Euler(0, 0, -Mathf.Sign(end.x - start.x) * arch * 11);
+                yield return null;
+            }
+            UiKit.Discard(parcel);
+            hud.SetSeat(b.Seat, icon);
+            Sfx.Play(SfxId.Seat);
+            WxBridge.Vibrate(WxBridge.Buzz.Medium);
+            fx.Sparkles(target, 8, 250f, 38f);
+            StartCoroutine(Pop(seat, 1.28f));
+            StartCoroutine(CarBump());
             laneWasReady[c] = false;
         }
 
@@ -576,11 +617,11 @@ namespace DressSort
         IEnumerator DriveAway(int car)
         {
             RectTransform root = hud.carRoot;
-            Sfx.Play(SfxId.CarDepart);
+            Sfx.PlaySting(SfxId.CarDepart);
             WxBridge.Vibrate(WxBridge.Buzz.Heavy);
-            fx.FloatWord(root.position + new Vector3(0f, root.rect.height * 0.9f, 0f), "满员发车！",
+            fx.FloatWord(root.TransformPoint(Vector3.up * (root.rect.height * .78f)), "满载出发！",
                 new Color32(0xFF, 0x5D, 0x73, 0xFF), 56);
-            fx.Confetti(root.position + new Vector3(0f, root.rect.height * 0.6f, 0f), 26, 1300f, 0.8f);
+            fx.Confetti(root.TransformPoint(Vector3.up * (root.rect.height * .6f)), 26, 1300f, 0.8f);
             Vector2 home = root.anchoredPosition;
             float t = 0f;
             while (t < 0.28f)
@@ -617,7 +658,6 @@ namespace DressSort
             RectTransform node = hud.Node(car);
             if (node != null)
             {
-                Sfx.Play(SfxId.GiftPop);
                 fx.Burst(node.position, 180f);
                 fx.Sparkles(node.position, 8, 320f, 40f);
                 StartCoroutine(Pop(node, 1.5f));
@@ -635,9 +675,9 @@ namespace DressSort
             {
                 if (hud.seats[i] != null) hud.seats[i].rectTransform.localScale = Vector3.zero;
             }
-            Sfx.Play(SfxId.CarArrive);
+            Sfx.PlaySting(SfxId.CarArrive);
             float t = 0f;
-            const float duration = 0.6f;
+            const float duration = 0.42f;
             while (t < duration)
             {
                 t += Time.deltaTime;
@@ -648,7 +688,7 @@ namespace DressSort
             }
             root.anchoredPosition = new Vector2(0f, y);
             root.localRotation = Quaternion.identity;
-            yield return CarBump();
+            StartCoroutine(CarBump());
             int seats = PackBoard.SeatsOf(board.Car);
             for (int i = 0; i < seats && i < hud.seats.Length; i++)
             {
@@ -676,8 +716,11 @@ namespace DressSort
         {
             Busy = true;
             for (int c = 0; c < items.Length; c++)
+            {
                 ClearStack(c);
-            PaintLanes(false);
+                hud.PaintLane(c, board.IsOpen(c), board.IsAdColumn(c), false, false, 0, false);
+                laneWasReady[c] = false;
+            }
             yield return DriveIn();
             var counts = new int[PackBoard.ColumnCount];
             // 列与列交错着落，看起来像一把撒下去。
@@ -695,8 +738,9 @@ namespace DressSort
                     order.Add(new PackBoard.Drop { Column = c, Type = column[row].Type });
                 }
             }
-            yield return Rain(order, counts, 0.035f);
-            Refresh();
+            Sfx.Play(SfxId.DealIn);
+            yield return Rain(order, counts, 0.021f, true);
+            Refresh(false);
             Busy = false;
         }
 
@@ -711,9 +755,8 @@ namespace DressSort
             for (int c = 0; c < counts.Length; c++)
                 counts[c] = items[c].Count;
             Sfx.Play(SfxId.Gate);
-            StartCoroutine(Wobble(hud.washer != null ? hud.washer.rectTransform : null, 0.6f));
             yield return new WaitForSeconds(0.12f);
-            yield return Rain(drops, counts, 0.06f);
+            yield return Rain(drops, counts, 0.04f);
             Refresh();
             var flips = new List<RectTransform>();
             for (int c = 0; c < PackBoard.ColumnCount; c++)
@@ -751,42 +794,36 @@ namespace DressSort
         }
 
         /// <summary>按顺序从门口弹出，先往上抛再落进列顶，落地小弹一下。counts 是每列现有件数，会被改写。</summary>
-        IEnumerator Rain(List<PackBoard.Drop> drops, int[] counts, float interval)
+        IEnumerator Rain(List<PackBoard.Drop> drops, int[] counts, float interval, bool intro = false)
         {
-            RectTransform layer = fx.Layer;
-            Vector2 mouth = layer.InverseTransformPoint(hud.GateMouth());
+            RectTransform layer = transit;
+            Vector2 mouth = layer.InverseTransformPoint(hud.DropOrigin);
+            var landedCounts = (int[])counts.Clone();
             var flyers = new List<RectTransform>();
             var goals = new List<Vector2>();
-            var columns = new List<int>();
-            var rows = new List<int>();
             for (int i = 0; i < drops.Count; i++)
             {
                 int c = drops[i].Column;
                 int fromBottom = counts[c]++;
                 Vector2 goal = layer.InverseTransformPoint(hud.SlotWorld(c, fromBottom));
-                Image img = UiKit.Icon(layer, "Drop", hud.Mystery, new Vector2(0.5f, 0.5f), mouth,
-                    new Vector2(PackHud.Item, PackHud.Item));
+                int row = board.Column(c).Count - 1 - fromBottom;
+                var cell = board.Column(c)[row];
+                bool shown = intro && cell.Revealed;
+                Image img = UiKit.Icon(layer, "Drop", shown ? SpriteFor(cell.Type) : hud.Mystery, new Vector2(0.5f, 0.5f), mouth,
+                    PackHud.FoldSize);
                 img.rectTransform.localScale = Vector3.zero;
                 flyers.Add(img.rectTransform);
                 goals.Add(goal);
-                columns.Add(c);
-                rows.Add(fromBottom);
             }
 
-            const float flight = 0.42f;
+            const float flight = 0.34f;
             const float bounce = 0.14f;
             float total = interval * Mathf.Max(0, drops.Count - 1) + flight + bounce;
             var landed = new bool[drops.Count];
-            var fed = 0;
             float t = 0f;
             while (t < total)
             {
                 t += Time.deltaTime;
-                while (fed < drops.Count && t >= fed * interval)
-                {
-                    if (fed % 3 == 0) StartCoroutine(hud.FeedQueue(Mathf.Min(0.16f, interval * 2.5f)));
-                    fed++;
-                }
                 for (int i = 0; i < flyers.Count; i++)
                 {
                     float u = (t - i * interval) / flight;
@@ -796,21 +833,24 @@ namespace DressSort
                     {
                         // 往上抛一点再落：横向匀速，竖向抛物线
                         Vector2 a = mouth;
+                        a.x = Mathf.Lerp(mouth.x, goals[i].x, intro ? 1f : .60f);
                         Vector2 b = goals[i];
                         float x = Mathf.Lerp(a.x, b.x, u);
-                        float apex = Mathf.Max(a.y, b.y) + 120f;
+                        float apex = Mathf.Max(a.y, b.y) + 30f;
                         float y = (1f - u) * (1f - u) * a.y + 2f * (1f - u) * u * apex + u * u * b.y;
                         rect.anchoredPosition = new Vector2(x, y);
                         rect.localScale = Vector3.one * Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(u * 2f));
-                        rect.localRotation = Quaternion.Euler(0f, 0f, (1f - u) * 360f * (i % 2 == 0 ? 1f : -1f));
+                        rect.localRotation = Quaternion.Euler(0f, 0f, (1f - u) * 16f * (i % 2 == 0 ? 1f : -1f));
                         continue;
                     }
                     if (!landed[i])
                     {
                         landed[i] = true;
+                        int c = drops[i].Column;
+                        hud.ShowCount(c, ++landedCounts[c]);
                         rect.localRotation = Quaternion.identity;
                         if (i % 2 == 0 || i == flyers.Count - 1) Sfx.Play(SfxId.Hop);
-                        if (i % 4 == 0) fx.Puff(rect.position + new Vector3(0f, -PackHud.Item * 0.4f, 0f), 70f);
+                        if (i % 4 == 0) fx.Puff(rect.TransformPoint(Vector3.down * 40f), 70f);
                     }
                     float v = Mathf.Clamp01((u - 1f) * flight / bounce);
                     float hop = Mathf.Sin(v * Mathf.PI) * 18f;
@@ -824,29 +864,12 @@ namespace DressSort
                 UiKit.Discard(flyers[i]);
         }
 
-        static IEnumerator Wobble(RectTransform rect, float duration)
-        {
-            if (rect == null) yield break;
-            Vector2 home = rect.anchoredPosition;
-            float t = 0f;
-            while (t < duration)
-            {
-                t += Time.deltaTime;
-                float k = 1f - t / duration;
-                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 50f) * 4f * k);
-                rect.anchoredPosition = home + new Vector2(Mathf.Sin(t * 70f) * 4f * k, 0f);
-                yield return null;
-            }
-            rect.localRotation = Quaternion.identity;
-            rect.anchoredPosition = home;
-        }
-
         /// <summary>看广告收回：顶上的衣服飞回门里。</summary>
         public IEnumerator PlayRevive(List<PackBoard.Drop> taken)
         {
             Busy = true;
-            RectTransform layer = fx.Layer;
-            Vector2 mouth = layer.InverseTransformPoint(hud.GateMouth());
+            RectTransform layer = transit;
+            Vector2 mouth = layer.InverseTransformPoint(hud.DropOrigin);
             var flyers = new List<RectTransform>();
             var starts = new List<Vector2>();
             var used = new int[PackBoard.ColumnCount];
@@ -857,11 +880,13 @@ namespace DressSort
                 if (row >= items[c].Count || items[c][row] == null) continue;
                 RectTransform rect = items[c][row].rectTransform;
                 rect.SetParent(layer, true);
+                rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
                 flyers.Add(rect);
                 starts.Add(rect.anchoredPosition);
             }
+            for (int c = 0; c < used.Length; c++)
+                if (used[c] > 0) items[c].RemoveRange(0, used[c]);
             Sfx.Play(SfxId.Whoosh);
-            StartCoroutine(Wobble(hud.washer != null ? hud.washer.rectTransform : null, 0.5f));
             float t = 0f;
             const float flight = 0.4f;
             const float gap = 0.03f;
@@ -887,16 +912,14 @@ namespace DressSort
             Busy = false;
         }
 
-        /// <summary>全部送达：彩纸雨 + 横幅。</summary>
+        /// <summary>彩纸雨接入结算弹窗，标题只出现一次。</summary>
         public IEnumerator PlayFinale()
         {
             Busy = true;
-            Sfx.Play(SfxId.Finale);
+            Sfx.Play(SfxId.Win);
             StartCoroutine(fx.ConfettiRain(80, 1.6f));
-            yield return fx.Banner("全部送达！", 1.1f);
-            fx.ClearBanners();
+            yield return new WaitForSeconds(.45f);
             Busy = false;
         }
     }
 }
-

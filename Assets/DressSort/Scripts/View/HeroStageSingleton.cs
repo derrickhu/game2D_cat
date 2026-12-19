@@ -5,7 +5,7 @@ namespace DressSort
 {
     /// <summary>
     /// 全局唯一 3D 精品屋舞台与 Option B 黏土人单例管理器：
-    /// 1. 彻底替代旧版 Home / DressUp / Showcase 各自建独立 PaperDoll3DStage 的 3 倍显存浪费（VRAM 直降 60%+）；
+    /// 1. 彻底替代旧版 Home / DressUp 各自建独立 PaperDoll3DStage 的 3 倍显存浪费（VRAM 直降 60%+）；
     /// 2. 搭建真实 3D Ch.1 奶油甜心精品屋微缩沙盘（自动加载 room_ch1_boutique / prop_lucky_cat / prop_heart_mirror，
     ///    资产未落盘时提供高完成度程序化 3D 精品屋兜底，资产落盘即无缝切换）；
     /// 3. 支持 Phase 0 双方案同框对比开关：
@@ -34,6 +34,7 @@ namespace DressSort
         GameObject catContactShadow;
 
         Material roomMat;
+        BoutiqueKitten kitten;
         Material propCatMat;
         Material propMirrorMat;
         Material floorAccentMat;
@@ -44,35 +45,16 @@ namespace DressSort
         RectTransform activeHostSlot;
         ScreenId activeScreen = ScreenId.Home;
         bool syncToWorldPlinth = true;
-        int currentRoomSkin = 4;
 
         ItemDef curDress;
         ItemDef curWing;
-        ItemDef curHair;
+        ItemDef curHair, curShoes;
 
         // 精品屋可点击摆件微动动画状态
         Vector3 catBaseLocalPos = new Vector3(0.74f, -0.18f, 0.24f);
         float idleClock;
         float catBounceTimer;
         float mirrorPulseTimer;
-
-        static readonly Color[] RoomWallTints =
-        {
-            new Color(0.99f, 0.96f, 0.92f, 1f), // 0 更衣室：暖奶油杏
-            new Color(1.00f, 0.95f, 0.94f, 1f), // 1 精品店：奶油甜心粉
-            new Color(0.93f, 0.97f, 1.00f, 1f), // 2 云台：晴空粉蓝
-            new Color(0.94f, 0.99f, 0.94f, 1f), // 3 花园：春露薄荷奶
-            new Color(0.99f, 0.96f, 0.95f, 1f), // 4 秀台：香槟奶油白
-        };
-
-        static readonly Color[] RoomRugTints =
-        {
-            new Color(0.95f, 0.80f, 0.84f, 1f),
-            new Color(0.98f, 0.78f, 0.84f, 1f),
-            new Color(0.82f, 0.90f, 0.99f, 1f),
-            new Color(0.84f, 0.94f, 0.86f, 1f),
-            new Color(0.98f, 0.84f, 0.88f, 1f),
-        };
 
         public PaperDoll3DStage SharedDollStage => sharedStage;
         public bool IsReady => sharedStage != null && sharedStage.IsReady;
@@ -128,10 +110,10 @@ namespace DressSort
             BuildRoomGeometry();
             BuildInteractiveProps();
             BuildWorldContactShadow();
-            SetRoomSkin(currentRoomSkin);
+            ApplyRoomColors();
         }
 
-        SpriteRenderer backdrop, podium;
+        SpriteRenderer backdrop;
         Sprite dayRoom, showRoom, gameTopRoom;
         float gameStageHorizonVpY = 0.778f;
 
@@ -171,19 +153,13 @@ namespace DressSort
 
         void BuildRoomGeometry()
         {
-            var room = Ui3DKits.GetSprite("lobby_room");
-            var baseArt = Ui3DKits.GetSprite("lobby_plinth");
+            var room = Ui3DKits.GetSprite("lobby_day");
             gameTopRoom = Ui3DKits.GetSprite("sunlit_game_top");
             if (room)
             {
                 showRoom = room;
-                dayRoom = Ui3DKits.GetSprite("lobby_day") ?? room;
+                dayRoom = room;
                 backdrop = StageLayer(room, -60);
-                if (baseArt)
-                {
-                    podium = StageLayer(baseArt, -50);
-                    podium.gameObject.SetActive(false); // 阳光精品屋使用实景针织圆毯，隐藏旧椭圆底座
-                }
                 propTrimMat = MakeBoutiqueMat("Mat_BoutiqueGold", null,
                     new Color(0.94f, 0.80f, 0.56f, 1f), 0.34f, 28f, 0.24f);
                 return;
@@ -285,26 +261,14 @@ namespace DressSort
             }
         }
 
-        void BuildInteractiveProps()
+        void BuildFallbackCat()
         {
-            // 可点击 3D 招财精品猫 & 心形镜：稳稳坐落于大理石圆台顶面 (y=0.00, r≈0.57 < 圆台金边 r=0.72)，
-            // 0 陷台穿模且投影落于 x∈[225, 845]，与首页左右 3+3 悬浮图标及换装间花边栏彻底 0 重叠！
-            bool hasRealRoom = Resources.Load<GameObject>(StagesRes + "room_ch1_boutique") != null;
-            Vector3 catPos = hasRealRoom ? new Vector3(0.50f, 0.00f, -0.09f) : new Vector3(0.46f, 0.00f, -0.08f);
-            Vector3 mirPos = hasRealRoom ? new Vector3(-0.56f, 0.00f, -0.08f) : new Vector3(-0.46f, 0.00f, -0.06f);
-
-            luckyCatAnchor = new GameObject("Prop_LuckyCat_Anchor").transform;
-            luckyCatAnchor.SetParent(boutiqueRoot.transform, false);
-            luckyCatAnchor.localPosition = catPos;
-            luckyCatAnchor.localRotation = Quaternion.Euler(0f, -24f, 0f);
-            catBaseLocalPos = catPos;
-
             propCatMat = MakeBoutiqueMat("Mat_PropLuckyCat", PropsRes + "prop_lucky_cat",
                 new Color(0.99f, 0.96f, 0.92f, 1f), 0.24f, 28f, 0.12f);
             propCatMat.SetFloat("_IsFace", 0.14f);
             propCatMat.SetFloat("_BounceStrength", 0.24f);
             propCatMat.SetVector("_SurfaceWeights", new Vector4(0f, 0f, 0.55f, 0f));
-            propCatMat.SetVector("_RoomFill", new Vector4(1f, 0.94f, 0.84f, 0.65f));
+            propCatMat.SetVector("_RoomFill", new Vector4(0.84f, 0.90f, 1f, 0.65f));
             GameObject catPrefab = Resources.Load<GameObject>(PropsRes + "prop_lucky_cat");
             if (catPrefab != null)
             {
@@ -333,6 +297,24 @@ namespace DressSort
                 CreatePrimitivePart(luckyCatAnchor, "CatPaw", PrimitiveType.Sphere,
                     new Vector3(0.12f, 0.26f, -0.06f), new Vector3(0.07f, 0.11f, 0.07f), new Vector3(0f, 0f, -24f), creamMat);
             }
+        }
+
+        void BuildInteractiveProps()
+        {
+            // 可点击 3D 招财精品猫 & 心形镜：稳稳坐落于大理石圆台顶面 (y=0.00, r≈0.57 < 圆台金边 r=0.72)，
+            // 0 陷台穿模且投影落于 x∈[225, 845]，与首页左右 3+3 悬浮图标及换装间花边栏彻底 0 重叠！
+            bool hasRealRoom = Resources.Load<GameObject>(StagesRes + "room_ch1_boutique") != null;
+            Vector3 catPos = hasRealRoom ? new Vector3(0.50f, 0.00f, -0.09f) : new Vector3(0.46f, 0.00f, -0.08f);
+            Vector3 mirPos = hasRealRoom ? new Vector3(-0.56f, 0.00f, -0.08f) : new Vector3(-0.46f, 0.00f, -0.06f);
+
+            luckyCatAnchor = new GameObject("Prop_LuckyCat_Anchor").transform;
+            luckyCatAnchor.SetParent(boutiqueRoot.transform, false);
+            luckyCatAnchor.localPosition = catPos;
+            catBaseLocalPos = catPos;
+
+            kitten = BoutiqueKitten.Create(luckyCatAnchor);
+            luckyCatAnchor.localRotation = Quaternion.Euler(0, kitten != null ? 9f : -24f, 0);
+            if (kitten == null) BuildFallbackCat();
             var catCol = luckyCatAnchor.gameObject.AddComponent<BoxCollider>();
             catCol.center = new Vector3(0f, 0.25f, 0f);
             catCol.size = new Vector3(0.42f, 0.52f, 0.42f);
@@ -381,22 +363,22 @@ namespace DressSort
             Texture2D shoeTex = MakeSoftShadowTex(64, twoLobes: true);
             Texture2D ovalTex = MakeSoftShadowTex(64, twoLobes: false);
 
-            // 1. 人物脚底紧贴接触影 (AO Contact Shadow)：深暖焦糖棕，牢牢把两只小皮鞋“钉”在针织圆毯上！
+            // 1. 人物脚底紧贴接触影 (AO Contact Shadow)：柔和蓝紫，牢牢把两只小皮鞋“钉”在针织圆毯上！
             worldContactShadow = MakeShadowQuad("WorldHeroContactShadow", boutiqueRoot.transform,
                 new Vector3(0f, 0.008f, -0.055f), new Vector3(0.82f, 0.54f, 1f),
-                bubbleSh, shoeTex, new Color(0.22f, 0.13f, 0.11f, 0.86f), 2993);
+                bubbleSh, shoeTex, new Color(0.19f, 0.14f, 0.27f, 0.85f), 2993);
 
             // 2. 人物左侧阳光斜射地面投影 (Directional Cast Shadow)：向右后方轻柔拖出，赋予实打实的重量与空间纵深！
             worldCastShadow = MakeShadowQuad("WorldHeroCastShadow", boutiqueRoot.transform,
                 new Vector3(0.18f, 0.004f, 0.11f), new Vector3(1.22f, 0.74f, 1f),
-                bubbleSh, ovalTex, new Color(0.30f, 0.18f, 0.15f, 0.50f), 2991);
+                bubbleSh, ovalTex, new Color(0.20f, 0.17f, 0.39f, 0.42f), 2991);
 
             // 3. 3D 小猫爪底接触与地面投影（贴合 luckyCatAnchor，彻底告别小猫悬空感！）
             if (luckyCatAnchor != null)
             {
                 catContactShadow = MakeShadowQuad("WorldCatContactShadow", luckyCatAnchor,
                     new Vector3(0.03f, 0.005f, 0.02f), new Vector3(0.52f, 0.42f, 1f),
-                    bubbleSh, ovalTex, new Color(0.23f, 0.13f, 0.11f, 0.82f), 2992);
+                    bubbleSh, ovalTex, new Color(0.20f, 0.14f, 0.30f, 0.80f), 2992);
             }
         }
 
@@ -533,11 +515,12 @@ namespace DressSort
             return tex;
         }
 
-        /// <summary>将全局唯一的 Option B 3D 黏土人挂载到当前激活界面（Home / DressUp / Showcase），0 重复 RT！</summary>
+        /// <summary>将全局唯一的 Option B 3D 黏土人挂载到当前激活界面（Home / DressUp），0 重复 RT！</summary>
         public PaperDoll3DStage AttachHost(RectTransform hostSlot, ScreenId screen, bool alignWith3DPlinth = true)
         {
             BuildBoutiqueWorld();
             activeHostSlot = hostSlot;
+            ResetCatOnScreenChange(screen);
             activeScreen = screen;
             if (backdrop) backdrop.sprite = screen == ScreenId.Home ? dayRoom : showRoom;
             syncToWorldPlinth = alignWith3DPlinth;
@@ -555,7 +538,7 @@ namespace DressSort
             ApplyRoomLight();
             ApplyRenderMode();
             if (curDress != null || curHair != null)
-                sharedStage?.Show(curDress, curWing, curHair);
+                sharedStage?.Show(curDress, curWing, curHair, curShoes);
             SyncDisplayToPlinth();
             return sharedStage;
         }
@@ -580,6 +563,13 @@ namespace DressSort
                 SyncDisplayToPlinth();
         }
 
+        void ResetCatOnScreenChange(ScreenId screen)
+        {
+            if (screen == activeScreen) return;
+            catBounceTimer = 0;
+            if (kitten != null) kitten.CancelPet();
+        }
+
         public void PlayGameCheer()
         {
             catBounceTimer = 0.56f;
@@ -589,12 +579,14 @@ namespace DressSort
         /// <summary>首页轻戳小猫：开心二连跳 + 轻摇耳朵。</summary>
         public void PlayCatTapJoy()
         {
-            catBounceTimer = 0.64f;
+            if (kitten != null) kitten.Pet();
+            if (catBounceTimer <= 0f) catBounceTimer = 0.64f;
         }
 
         public void SetScreen(ScreenId screen, bool instant = false)
         {
             BuildBoutiqueWorld();
+            ResetCatOnScreenChange(screen);
             activeScreen = screen;
             if (gameTopRoom == null) gameTopRoom = Ui3DKits.GetSprite("sunlit_game_top");
             if (backdrop)
@@ -604,14 +596,12 @@ namespace DressSort
                     : (screen == ScreenId.Home ? dayRoom : showRoom);
                 backdrop.color = Color.white;
             }
-            if (podium != null)
-                podium.gameObject.SetActive(false);
             if (heartMirrorAnchor != null)
                 heartMirrorAnchor.gameObject.SetActive(false);
             if (luckyCatAnchor != null)
             {
                 luckyCatAnchor.gameObject.SetActive(screen == ScreenId.Home || screen == ScreenId.Game || screen == ScreenId.DressUp);
-                luckyCatAnchor.localScale = Vector3.one * (screen == ScreenId.Game ? 1.42f : 1.0f);
+                luckyCatAnchor.localScale = Vector3.one * (screen == ScreenId.Game ? 1.48f : 1.09f);
                 catBaseLocalPos = screen == ScreenId.Game
                     ? new Vector3(0.52f, 0.00f, -0.08f)
                     : new Vector3(0.50f, 0.00f, -0.09f);
@@ -648,34 +638,33 @@ namespace DressSort
         {
             if (sharedStage == null) return;
             bool daylight = activeScreen == ScreenId.Home || activeScreen == ScreenId.Game;
-            // 阳光蜜桃精品屋暖晨光（仅点亮左侧拱形窗边缘，绝不泛白！）
-            Color sky = daylight ? new Color(1.00f, .94f, .82f) : new Color(.98f, .90f, .94f);
-            Color floor = daylight ? new Color(.96f, .80f, .64f) : new Color(.96f, .80f, .76f);
+            // 窗边冷天光与桃色地毯的漫反射分别控制，保留衣料原色。
+            Color sky = daylight ? new Color(.83f, .92f, 1f) : new Color(.88f, .92f, 1f);
+            Color floor = daylight ? new Color(1f, .84f, .80f) : new Color(1f, .86f, .85f);
             sharedStage.SetRoomLight(daylight, sky, floor);
         }
 
-        public void SetRoomSkin(int bgIndex)
+        void ApplyRoomColors()
         {
-            currentRoomSkin = Mathf.Clamp(bgIndex, 0, RoomWallTints.Length - 1);
             ApplyRoomLight();
             if (backdrop)
             {
                 backdrop.color = Color.white;
-                if (podium != null) podium.color = Color.white;
             }
             if (roomMat != null && roomMat.mainTexture == null)
-                roomMat.SetColor("_Color", RoomWallTints[currentRoomSkin]);
+                roomMat.SetColor("_Color", new Color(0.99f, 0.96f, 0.95f, 1f));
             if (floorAccentMat != null)
-                floorAccentMat.SetColor("_Color", RoomRugTints[currentRoomSkin]);
+                floorAccentMat.SetColor("_Color", new Color(0.98f, 0.84f, 0.88f, 1f));
         }
 
-        public void ShowOutfit(ItemDef dress, ItemDef wing, ItemDef hair)
+        public void ShowOutfit(ItemDef dress, ItemDef wing, ItemDef hair, ItemDef shoes=null)
         {
             curDress = dress;
             curWing = wing;
             curHair = hair;
+            curShoes = shoes;
             if (sharedStage != null && sharedStage.IsReady)
-                sharedStage.Show(dress, wing, hair);
+                sharedStage.Show(dress, wing, hair, shoes);
         }
 
         public void PlayFitting(ItemSlot slot)
@@ -740,8 +729,9 @@ namespace DressSort
                 }
                 else
                 {
-                    // Home & DressUp：等比 Cover 满屏，确保针织圆毯与拱形窗在 9:16 和 19.5:9 下 0 拉伸变形
-                    FitCover(cam, backdrop, feetVp.z + 2.5f, 0.5f, 1.01f, 1.01f);
+                    // 装扮抽屉遮住下方地板，可将地毯中心对齐脚底。
+                    float center = activeScreen == ScreenId.DressUp ? Mathf.Max(.5f, feetVp.y + .16f) : .5f;
+                    FitCover(cam, backdrop, feetVp.z + 2.5f, center, 1.01f, 1.01f);
                 }
             }
 
@@ -825,12 +815,17 @@ namespace DressSort
                     bounce = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2f)) * 0.13f * (1f - u * 0.35f);
                     hopTilt = Mathf.Sin(u * Mathf.PI * 4f) * 10f * (1f - u);
                 }
-                float sway = Mathf.Sin(idleClock * 2.2f) * 3.5f + hopTilt;
+                if (kitten != null)
+                {
+                    kitten.Animate(dt);
+                    bounce *= .34f;
+                }
+                float sway = kitten != null ? 0 : Mathf.Sin(idleClock * 2.2f) * 3.5f + hopTilt;
                 luckyCatAnchor.localPosition = new Vector3(catBaseLocalPos.x, catBaseLocalPos.y + bounce, catBaseLocalPos.z);
-                luckyCatAnchor.localRotation = Quaternion.Euler(0f, -24f, sway);
+                luckyCatAnchor.localRotation = Quaternion.Euler(0f, kitten != null ? 9f : -24f, sway);
                 if (catContactShadow != null)
                 {
-                    catContactShadow.transform.localPosition = new Vector3(0.03f, 0.005f - bounce, 0.02f);
+                    catContactShadow.transform.localPosition = new Vector3(0.03f, 0.005f - bounce / luckyCatAnchor.localScale.y, 0.02f);
                     catContactShadow.transform.localRotation = Quaternion.Euler(90f, 0f, -sway);
                 }
             }
@@ -885,8 +880,8 @@ namespace DressSort
 
             if (luckyCatAnchor != null && (hit.transform == luckyCatAnchor || hit.transform.IsChildOf(luckyCatAnchor)))
             {
-                catBounceTimer = 0.42f;
-                Sfx.Play(SfxId.Heart);
+                PlayCatTapJoy();
+                Sfx.Play(SfxId.Kitten);
                 WxBridge.Vibrate(WxBridge.Buzz.Light);
                 sharedStage?.PlayTwirlAndSmile();
             }

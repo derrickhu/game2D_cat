@@ -43,7 +43,7 @@ namespace DressSort
         }
 
         // 第 6 关包裹，第 11 关防尘罩，第 14 关专属列，第 19 关锁和钥匙，第 23 关限时闹钟。
-        // 前 9 关循序渐进保护新手，第 10 关起穿插难关（10、13、16、18、21、25、28、30）。
+        // 前 9 关循序渐进保护新手，第 10 关起穿插难关（10、16、21、25、30）。
         static readonly Plan[] Authored =
         {
             P(3, 3, 4, 20),
@@ -94,7 +94,7 @@ namespace DressSort
         static readonly Dictionary<int, LevelDef> cache = new Dictionary<int, LevelDef>();
         static GameDatabase cachedFor;
 
-        public static LevelDef Get(GameDatabase db, int index, WardrobeService wardrobe = null)
+        public static LevelDef Get(GameDatabase db, int index)
         {
             if (db == null || index < 1 || index > Count) return null;
             if (cachedFor != db)
@@ -102,7 +102,7 @@ namespace DressSort
                 cache.Clear();
                 cachedFor = db;
             }
-            if (wardrobe == null && cache.TryGetValue(index, out LevelDef level) && level != null)
+            if (cache.TryGetValue(index, out LevelDef level) && level != null)
                 return level;
 
             Plan plan = PlanFor(index);
@@ -115,30 +115,26 @@ namespace DressSort
             level.scrambleMoves = plan.scramble;
             level.moveLimit = plan.limit;
             level.seed = index * 7349 + 101;
-            level.shuffles = 3;
-            level.swaps = 2;
             level.parcels = plan.parcels;
             level.alarms = plan.alarms;
             level.dustCovers = plan.covers != null ? new List<int>(plan.covers) : new List<int>();
             level.locks = plan.locks != null ? new List<int>(plan.locks) : new List<int>();
             level.targets = plan.targets != null ? new List<int>(plan.targets) : new List<int>();
-            level.palette = BuildPalette(db, index, plan.columns, wardrobe);
+            level.palette = BuildPalette(db, index, plan.columns);
             level.mystery = db.mysteryItem;
             CraftCatalog.LevelReward reward = CraftCatalog.RewardFor(index);
             ItemDef item = reward.itemId != null ? db.Find(reward.itemId) : null;
             level.reward = reward.kind == CraftCatalog.Kind.Gift ? item : null;
             level.blueprint = reward.kind != CraftCatalog.Kind.Gift ? item : null;
-            if (wardrobe == null)
-                cache[index] = level;
+            cache[index] = level;
             return level;
         }
 
         /// <summary>
-        /// 前 10 关固定基础 8 色；第 11 关起将衣柜已解锁的棋盘可用裙子并入候选池，
-        /// 按人眼感知 CIELAB ΔE 色差 + 12 大廓形家族差异度贪心挑盘（Ch.1–Ch.10 章节签名廓形优先入场），
-        /// 保证 5~8 列关卡既常玩常新、又 0 撞色 0 撞轮廓！
+        /// 前十关用基础八色，之后从完整棋盘款中按章节、色差与廓形选款。
+        /// 不读存档。同一关重开、换装或换账号时，牌面保持一致。
         /// </summary>
-        static List<ItemDef> BuildPalette(GameDatabase db, int index, int columns, WardrobeService wardrobe)
+        static List<ItemDef> BuildPalette(GameDatabase db, int index, int columns)
         {
             var result = new List<ItemDef>(columns);
             if (index <= 2)
@@ -162,7 +158,6 @@ namespace DressSort
                 ItemDef candidate = db.items[i];
                 if (candidate == null || candidate.slot != ItemSlot.Dress || !candidate.boardEligible) continue;
                 if (candidate.id == "mystery") continue;
-                if (wardrobe != null && !wardrobe.IsUnlocked(candidate)) continue;
                 if (seen.Add(candidate.id))
                     pool.Add(candidate);
             }
@@ -179,7 +174,7 @@ namespace DressSort
                 sils[i] = WardrobeStyleCatalog.SilhouetteKeyOf(pool[i]);
             }
 
-            // 优先让当前章节招牌廓形或新解锁的进阶裙子登场第一件
+            // 优先让当前章节招牌廓形或进阶裙子登场第一件
             int seedIdx = -1;
             if (chapter != null && chapter.signatureSilhouettes != null)
             {
@@ -294,39 +289,44 @@ namespace DressSort
         public static string IntroFor(LevelDef def)
         {
             if (def == null) return "";
-            int i = def.index;
-            if (i == 1)
-                return "点高亮列，从上挂入，最下面一件回手";
             if (IsHard(def))
                 return "难关来了，善用临时挂钩和道具";
             return "";
         }
 
-        public static bool IsHard(LevelDef def)
-        {
-            if (def == null) return false;
-            if (def.index <= Authored.Length) return EarlyHard(def.index);
-            return def.index % 10 == 0;
-        }
+        public static bool IsHard(LevelDef def) => def != null && IsChallenge(def.index);
 
-        /// <summary>前期穿插的紧步数关，从第 10 关起开始加压。</summary>
-        static bool EarlyHard(int index)
+        // Each peak has exactly one fixed bonus. Mechanic introductions are kept clear.
+        public static CraftMat? ChallengeBonus(int index)
         {
-            switch (index)
+            if (index < 1 || index > Count) return null;
+            if (index <= 30)
             {
-                case 10:
-                case 13:
-                case 16:
-                case 18:
-                case 21:
-                case 25:
-                case 28:
-                case 30:
-                    return true;
-                default:
-                    return false;
+                switch (index)
+                {
+                    case 10: return CraftMat.DyeRed;
+                    case 16: return CraftMat.DyeBlack;
+                    case 21: return CraftMat.Stardust;
+                    case 25: return CraftMat.Cloth;
+                    case 30: return CraftMat.Stardust;
+                    default: return null;
+                }
+            }
+            switch (index % 100)
+            {
+                case 5: case 25: case 45: case 50: case 80: return CraftMat.Cloth;
+                case 10: case 40: case 70: case 85: return CraftMat.Hair;
+                case 20: case 60: case 90: return CraftMat.Lace;
+                case 30: case 65: return CraftMat.Stardust;
+                case 0: return CraftMat.DyeYellow;
+                default: return null;
             }
         }
+
+        public static bool IsChallenge(int index) => ChallengeBonus(index).HasValue;
+
+        // Leave room above a verified no-tool solution. A first +5 video covers a small detour.
+        static int ChallengeSpare(int index) => index <= 30 ? 7 : index <= 200 ? 6 : 5;
 
         static int FirstWith(Predicate<Plan> match)
         {
@@ -349,23 +349,23 @@ namespace DressSort
 
         static Plan PlanFor(int index)
         {
-            if (index <= Authored.Length)
-                return Authored[index - 1];
-            return Procedural(index);
+            if (index > Authored.Length) return Procedural(index);
+            Plan plan = Authored[index - 1];
+            plan.limit = IsChallenge(index)
+                ? plan.scramble + ChallengeSpare(index)
+                : Math.Max(plan.limit, plan.scramble + 16);
+            return plan;
         }
 
         /// <summary>
-        /// 第 31 关以后：每 100 关整体加难一档；每 10 关的第 10 关是难关，
-        /// 步数只比正解多两成左右，接着的两关松一口气。
-        /// 机制从已经教过的五种里随机组合，越往后叠得越多。
+        /// 后续每 100 关提高一档。难关后的第一关放松，整十关后再多留一关。
         /// </summary>
         static Plan Procedural(int index)
         {
             var rng = new System.Random(index * 92821 + 17);
             int tier = Math.Min(9, (index - Authored.Length - 1) / 100);
-            int beat = index % 10;
-            bool hard = beat == 0;
-            bool relax = beat == 1 || beat == 2;
+            bool hard = IsChallenge(index);
+            bool relax = IsChallenge(index - 1) || index % 10 == 2;
 
             float d = 0.4f + tier * 0.058f;
             if (hard) d += 0.2f;
@@ -377,9 +377,8 @@ namespace DressSort
             int height = Mathf.Clamp(5 + Mathf.RoundToInt(d * 3f + (float)(rng.NextDouble() - 0.5)), 5, 8);
             int cells = columns * height;
             int scramble = Mathf.RoundToInt(cells * (0.8f + 0.4f * d));
-            int spare = Mathf.RoundToInt(scramble * (0.9f - 0.35f * d)) + 6;
-            if (hard)
-                spare = Mathf.Max(8, Mathf.RoundToInt(scramble * 0.2f));
+            int spare = hard ? ChallengeSpare(index)
+                : Mathf.RoundToInt(scramble * (relax ? 0.9f : 0.66f - 0.24f * d)) + 6;
             int limit = scramble + spare;
 
             int want = hard ? 2 : relax ? 0 : 1;

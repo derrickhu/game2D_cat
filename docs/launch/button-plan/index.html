@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一裙又一裙 · 纽扣与碎片试算</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5fc;color:#232954;font:15px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1080px;margin:36px auto;padding:0 22px 35px}header{padding:28px 32px;background:#20295c;color:white;border-radius:26px 26px 0 0}h1{font-size:clamp(24px,3.2vw,34px);line-height:1.3;margin:10px 0}header p{color:#dce4ff;margin:0}small{font-size:13px;color:#657193}header small{color:#7af7cf;letter-spacing:1px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.4fr;gap:12px;background:white;border-radius:0 0 24px 24px;padding:23px 28px}label{font-size:14px;color:#555e89;display:block;font-weight:600}select{display:block;border:1px solid #d8ddf0;background:#f5f7ff;color:#192055;border-radius:12px;padding:9px 12px;margin-top:6px;width:100%;font:inherit;font-size:16px;cursor:pointer}select:focus{outline:3px solid #799bff}
+section,article{padding:22px 26px;background:white;border-radius:22px;box-shadow:0 3px 8px #2e377308}section,.cards{margin-top:18px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}article:first-child{background:#d5f8ec;color:#00624e}article b{display:block;line-height:1.28;font-size:31px;margin:8px 0}h2,h3{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0}p{margin:7px 0}.bar{display:grid;grid-template-columns:67px 1fr 118px;align-items:center;gap:10px;margin:12px 0}.bar span:last-child{text-align:right}.track{background:#edf0fb;border-radius:6px;overflow:hidden;height:18px;display:flex}.track i{display:block;background:#5369e3}.track i+i{background:#1fc492}.key{font-weight:600;color:#5264ce}.mint{color:#008663}.fine{color:#566185;font-size:14px}.tab{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:10px 12px;text-align:right;border-bottom:1px solid #eff0fb}th{font-size:13px;color:#606787;background:#f5f6fc}td:first-child,th:first-child{text-align:left}button{border:0;background:transparent;color:#4157c9;text-decoration:underline;font:inherit;font-weight:600;cursor:pointer;padding:0}
+footer{display:flex;justify-content:space-between;gap:14px;margin:18px 5px 0;color:#626c8c}
+@media(max-width:740px){main{margin-top:12px;padding:0 12px 25px}form{grid-template-columns:1fr 1fr;padding:18px}label:last-child{grid-column:1/-1}.cards{gap:8px}.cards article{padding:14px 9px}.cards b{font-size:21px}h3{font-size:13px}small{font-size:12px}.bar{grid-template-columns:58px minmax(8px,1fr) 100px;font-size:13px;gap:6px}header,section{padding:18px}footer{display:block}td,th{font-size:12px;padding:9px 5px}.cards article{min-width:0}}
+</style>
+<main>
+<header><small>一裙又一裙　/　玩法提案　·　离线模拟</small>
+<h1>纽扣能换来多少套新装扮？</h1>
+<p>按现有 1,000 关的真实列数计算。每组模拟 10,000 次，最长 90 天，调整选项即可重算。</p></header>
+<form id="options">
+<label>每天首通<select id="pace"><option value="3">3 关</option><option value="5">5 关</option><option value="10" selected>10 关</option><option value="20">20 关</option><option value="30">30 关</option></select></label>
+<label>每日任务<select id="task"><option value="0">不领取</option><option value="3">完成 2 项</option><option value="8" selected>完成 4 项</option></select></label>
+<label>单抽价格<select id="cost"><option>10</option><option selected>12</option><option>15</option><option>18</option><option>20</option></select></label>
+<label>常驻每款碎片<select id="need"><option>10</option><option selected>12</option><option>16</option><option>20</option></select></label>
+<label>每天逛店<select id="shop"><option value="0">不兑换</option><option value="1" selected>只看免费 4 款</option><option value="2">再看视频加 4 款</option></select></label>
+</form>
+<div aria-live="polite" id="out"></div>
+<section>
+<h2>试算时用了哪些规则？</h2>
+<p>常驻 8 双鞋和 4 款翅膀等概率。每抽获得同款 1、2 或 4 片，概率为 70%、25%、5%。每累计第 10 抽固定 4 片，单抽也累计。第 1、5、10 抽各另送 4 片迎新鞋碎片。第 10 抽集齐 12 片，独立于常驻池。</p>
+<p>每抽另得 1 张蝴蝶结券。超出合成需要的碎片按每片 1 券回收。商店 4 券换 1 片，每款每日最多 2 片。3 组各 4 款，按日轮换，视频另开下一组。</p>
+<p class="fine">假设从第 1 关、零余额开始，每天将足够的余额全部用于抽取，收齐常驻图纸后停止。每天抽完再逛店，模拟玩家先换当日最接近集齐的款。游戏排期与中奖概率不随库存改变。固定种子 20261219，表内为样本均值或标注的分位数。尚无真实玩家数据。</p>
+</section><footer><span>本页不会连接游戏账号、扣款或播放广告。</span><button id="reset">恢复建议值</button></footer>
+</main>
+<script>
+// 离线策划试算。与游戏、账户和广告接口完全隔离。金额均用整数。
+function forecast(levels, cfg) {
+  const {runs, pace, task, cost, need, shop}=cfg
+  const n=12, price=4, cap=2, days=[1,3,7,14,30]
+  let seed=20261219
+  function roll(){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    return seed/4294967296
+  }
+  const first=[],full=[],draws=[],rests=[]
+  const stats=days.map(day=>({day,has:0,count:0,exchange:0,spent:0,tickets:0,extra:0}))
+  const income=[0]
+  for (let d=1;d<=90;d++)
+    income[d]=income[d-1]+task+levels.slice((d-1)*pace,d*pace).reduce((x,y)=>x+y,0)
+  for(let r=0;r<runs;r++){
+    const pieces=new Uint8Array(n)
+    let owned=0, tickets=0, pulls=0, extra=0, trade=0, gross=0, firstAt=91, endAt=91
+    // 随机入场日，所有人共享同一份按日期轮换的商品表。
+    const offset=r%3
+    for(let day=1;day<=90;day++){
+      while(owned<n && (pulls+1)*cost<=income[day]){
+        const id=Math.floor(roll()*n), u=roll()
+        pulls++
+        const qty=pulls%10===0?4:u<.7?1:u<.95?2:4
+        const fit=Math.min(qty,need-pieces[id])
+        gross+=qty
+        tickets+=1+qty-fit
+        extra+=qty-fit
+        pieces[id]+=fit
+        if(fit && pieces[id]===need)owned++
+      }
+      if(shop && tickets>=price && owned<n){
+        // 仅为模拟玩家的购买行为。商品排期与掉落概率不读取进度。
+        const start=(day-1+offset)%3*4
+        const offers=[]
+        for(let i=0;i<shop*4;i++){
+          const id=(start+i)%n
+          if(pieces[id]<need)offers.push(id)
+        }
+        offers.sort((a,b)=>pieces[b]-pieces[a]||a-b)
+        for(const id of offers){
+          const buy=Math.min(cap,need-pieces[id],Math.floor(tickets/price))
+          if(!buy)break
+          pieces[id]+=buy
+          tickets-=buy*price
+          trade+=buy
+          if(pieces[id]===need)owned++
+        }
+      }
+      if(owned>0 && firstAt===91)firstAt=day
+      if(owned===n && endAt===91)endAt=day
+      const index=days.indexOf(day)
+      if(index>=0){
+        const t=stats[index]
+        t.has+=Number(owned>0)
+        t.count+=owned
+        t.exchange+=trade
+        t.spent+=cost*pulls
+        t.tickets+=tickets
+        t.extra+=extra
+      }
+      if(owned===n && day>=30)break
+    }
+    if(tickets!==pulls+extra-price*trade || tickets<0 ||
+       gross+trade-extra!==pieces.reduce((a,b)=>a+b,0) ||
+       owned!==pieces.filter(x=>x===need).length)throw Error('账目不一致')
+    first.push(firstAt)
+    full.push(endAt)
+    draws.push(pulls)
+    rests.push(tickets)
+  }
+  for(const t of stats){
+    for(const k of ['count','has','exchange','spent','tickets','extra'])t[k]/=runs
+    t.income=income[t.day]
+  }
+  function summary(a){
+    a.sort((x,y)=>x-y)
+    return [.1,.5,.9].map(q=>a[Math.ceil(runs*q)-1])
+  }
+  return {first:summary(first),full:summary(full),pulls:summary(draws),left:summary(rests),stats,ten:income.findIndex(x=>x>=cost*10)}
+}
+if(typeof module!=='undefined') module.exports=forecast
+</script><script>
+const levels='3445555566557567675686567678786667667666656676667765676766776566766667666667676766767566675676666767567676666756666666676666767666666766766766677666776667676777656776666766766767676676766767567676676766767677675666766667666676767867676676776667767677667767677766677667776676776767767676676766767667676676767777667676766766678676786777767677676776777767777777776677766777667777676776767667677676777767667786776766767677786667867678677777767867777677777777777777677777677776777777777676776767767677777876778677676677767778677786777877777777786777877777777777877777777787777677777788767777776776777777787777877878667777777867878678787777777778777787877877777787777777778778777877778877778777887677787778778787787877777778786787867878778787777877778787787778878777777787878877787887887788877788777878788877878778787787787878678787787877878788787777878788777888877877788787887878788888787887778877887878887788887878778788787887878788787787878888778887878878788887887778878788788878888888788788887788887888'.split('').map(Number)
+const q=id=>document.getElementById(id)
+const day=x=>x<1||x>90?'超过 90 天':'第 '+x+' 天'
+const fmt=n=>n.toFixed(1)
+function refresh(){
+ const cfg={runs:10000}
+ for(const el of q('options').elements) cfg[el.id]=+el.value
+ const t=forecast(levels,cfg), end=t.full[1], week=t.stats[2]
+ q('out').innerHTML=`<div class="cards">
+ <article><h3>迎新鞋图纸</h3><b>${day(t.ten)}</b><small>累计 10 抽 · 消耗 ${cfg.cost*10} 枚</small></article>
+ <article><h3>首张常驻图纸</h3><b>${day(t.first[1])}</b><small>中位数 · 不含迎新赠礼</small></article>
+ <article><h3>常驻 12 款集齐</h3><b>${day(end)}</b><small>中位数 · ${end>90?'持续观察':'约 '+t.pulls[1]+' 抽'}</small></article>
+ </div>
+ <section><h2>日常产出与消耗</h2>
+ <p class="fine"><span class="key">■ 抽取消耗</span>　<span class="mint">■ 剩余纽扣</span>　条形长度按累计收入缩放。</p>
+ ${t.stats.map(s=>`<div class="bar"><span>第 ${s.day} 天</span><div class="track"><i style="width:${100*s.spent/t.stats[4].income}%"></i><i style="width:${100*(s.income-s.spent)/t.stats[4].income}%"></i></div><span>${fmt(s.spent)} / ${s.income}</span></div>`).join('')}
+ <p>到第 7 天，约 <strong>${fmt(week.has*100)}%</strong> 的模拟玩家拿到至少 1 张常驻图纸。到第 30 天，平均剩余 <strong>${fmt(t.stats[4].income-t.stats[4].spent)}</strong> 枚纽扣。</p>
+ </section><section><h2>图纸与兑换进度</h2>
+ <div class="tab"><table><thead><tr><th>累计</th><th>常驻图纸</th><th>商店换入碎片</th><th>回收碎片</th><th>余券</th></tr></thead><tbody>
+ ${t.stats.map(s=>`<tr><td>第 ${s.day} 天</td><td>${s.count.toFixed(2)} / 12</td><td>${fmt(s.exchange)}</td><td>${fmt(s.extra)}</td><td>${fmt(s.tickets)}</td></tr>`).join('')}
+ </tbody></table></div>
+ <p class="fine">首张常驻图纸的第 10、50、90 百分位分别为 ${t.first.map(day).join('、')}。集齐 12 款分别为 ${t.full.map(day).join('、')}。</p></section>`
+}
+q('options').onchange=refresh
+q('reset').onclick=()=>{q('options').reset();refresh()}
+refresh()
+</script></html>

@@ -7,17 +7,18 @@ namespace DressSort
 {
     /// <summary>
     /// 梦幻裁缝工坊：
-    /// - 智能排序：当前可制作 > 差材料制作中（按完成度降序） > 已有可试穿；
+    /// - 智能排序：只展示待制作图纸，优先材料已齐的款式，其余按完成度降序；
     /// - 单图纸新手首进态：宽幅高定主角陈列卡 + 小猫裁缝师引导卡（告别单卡孤零零拉伸与大面积空屏）；
     /// - 多图纸精品目录态：双列珍珠白高定陈列卡（内凹薰衣草展台 + 单/双行马卡龙色材料胶囊 + 明确缺失材料提示）。
     /// </summary>
     public class WorkshopPanel : Panel
     {
-        static readonly ItemSlot[] Slots = { ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings };
+        static readonly ItemSlot[] Slots = { ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings, ItemSlot.Shoes };
 
         WorkshopHud hud;
         int tab;
         CraftCelebrate celebrate;
+        RectTransform firstAction;
         readonly List<RectTransform> cards = new List<RectTransform>();
         Coroutine toastRoutine;
         GameObject gmLayer;
@@ -58,7 +59,8 @@ namespace DressSort
             if (matIndex < 0 || matIndex >= CraftCatalog.MatCount) return;
             int have = app.Wardrobe.MaterialCount((CraftMat)matIndex);
             string matName = CraftCatalog.MatNames[matIndex];
-            Toast(matName + "：当前库存 " + have + " · 继续闯关收集");
+            int cap = CraftCatalog.Capacity(matIndex);
+            Toast(matName + " " + have + "/" + cap + (have >= cap ? " · 库存已满，先去制作吧" : " · 闯关或活动可获得"));
         }
 
         public override void OnShow()
@@ -66,19 +68,24 @@ namespace DressSort
             var backdrop = transform.Find("Backdrop")?.GetComponent<Image>();
             if (backdrop != null)
             {
-                backdrop.sprite = Ui3DKits.GetSprite("berry_bg") ?? app.Database.craftBg;
+                backdrop.sprite = Ui3DKits.GetSprite("lobby_day") ?? app.Database.craftBg;
                 backdrop.color = Color.white;
             }
             RefreshGm();
             if (hud == null) return;
-            tab = app.OpenPrintTab ? SlotIndex(app.PendingPrintSlot) : FirstTabWithPrints();
-            app.OpenPrintTab = false;
             hud.ShowToast("");
-            Refresh();
+            HideGuide();
+            firstAction = null;
+            Refresh(opening: true);
+            if (firstAction != null)
+                GuideAction(firstAction, "做第一条裙子", "点「立即制作」，用布匹和染料做裙子", hud.scroll);
+            app.OpenPrintTab = false;
+            app.PendingPrint = null;
         }
 
         public override void OnHide()
         {
+            HideGuide();
             DismissCelebrate();
             CloseGm();
             StopAllCoroutines();
@@ -107,32 +114,6 @@ namespace DressSort
             return 0;
         }
 
-        /// <summary>有可制作图纸的页签最优先，其次有图纸的页签，都没有停在裙子页。</summary>
-        int FirstTabWithPrints()
-        {
-            int firstAny = -1;
-            for (int i = 0; i < Slots.Length; i++)
-            {
-                List<ItemDef> sl = app.Wardrobe.Blueprints(Slots[i]);
-                if (sl.Count == 0) continue;
-                if (firstAny < 0) firstAny = i;
-                for (int k = 0; k < sl.Count; k++)
-                {
-                    if (!app.Wardrobe.IsUnlocked(sl[k]) && app.Wardrobe.CanCraft(sl[k]))
-                        return i;
-                }
-            }
-            return firstAny >= 0 ? firstAny : 0;
-        }
-
-        int SortRank(ItemDef item)
-        {
-            bool owned = app.Wardrobe.IsUnlocked(item);
-            if (!owned && app.Wardrobe.CanCraft(item)) return 0;
-            if (!owned) return 1;
-            return 2;
-        }
-
         float CompletionRatio(ItemDef item)
         {
             int[] need = CraftCatalog.RecipeOf(item.id);
@@ -147,39 +128,56 @@ namespace DressSort
             return totalNeed > 0 ? (float)totalMet / totalNeed : 0f;
         }
 
-        void Refresh()
+        void Refresh(bool opening = false)
         {
-            hud.SetTab(tab);
             hud.SetStock(app.Wardrobe);
             foreach (RectTransform card in cards)
                 UiKit.Discard(card);
             cards.Clear();
 
-            int craftable = 0;
-            int totalPrints = 0;
-            bool[] tabReady = new bool[Slots.Length];
+            // 卡片、计数、红点和默认页签共用同一批待制作图纸。
+            var pending = new List<ItemDef>[Slots.Length];
+            var tabReady = new bool[Slots.Length];
+            int pendingCount = 0, craftable = 0;
             for (int s = 0; s < Slots.Length; s++)
             {
-                List<ItemDef> sl = app.Wardrobe.Blueprints(Slots[s]);
-                totalPrints += sl.Count;
-                for (int k = 0; k < sl.Count; k++)
+                pending[s] = app.Wardrobe.Blueprints(Slots[s], includeCompleted: false);
+                pendingCount += pending[s].Count;
+                foreach (ItemDef item in pending[s])
                 {
-                    if (!app.Wardrobe.IsUnlocked(sl[k]) && app.Wardrobe.CanCraft(sl[k]))
-                    {
-                        craftable++;
-                        tabReady[s] = true;
-                    }
+                    if (!app.Wardrobe.CanCraft(item)) continue;
+                    craftable++;
+                    tabReady[s] = true;
                 }
             }
-            hud.SetSummaryCounts(totalPrints, craftable);
+
+            if (opening)
+            {
+                int requested = app.OpenPrintTab ? SlotIndex(app.PendingPrintSlot) : -1;
+                if (requested >= 0 && pending[requested].Count > 0)
+                    tab = requested;
+                else
+                {
+                    tab = System.Array.IndexOf(tabReady, true);
+                    if (tab < 0) tab = Mathf.Max(0, System.Array.FindIndex(pending, items => items.Count > 0));
+                }
+            }
+            hud.SetTab(tab);
+            hud.SetSummaryCounts(pendingCount, craftable);
             hud.SetTabReadyDots(tabReady, tab);
 
-            List<ItemDef> list = new List<ItemDef>(app.Wardrobe.Blueprints(Slots[tab]));
+            List<ItemDef> list = pending[tab];
+            var focus = opening && app.OpenPrintTab ? app.PendingPrint : null;
             list.Sort((a, b) =>
             {
-                int ra = SortRank(a), rb = SortRank(b);
-                if (ra != rb) return ra.CompareTo(rb);
-                if (ra == 1)
+                if (a != b && focus != null)
+                {
+                    if (a == focus) return -1;
+                    if (b == focus) return 1;
+                }
+                bool readyA = app.Wardrobe.CanCraft(a), readyB = app.Wardrobe.CanCraft(b);
+                if (readyA != readyB) return readyA ? -1 : 1;
+                if (!readyA)
                 {
                     int cmp = CompletionRatio(b).CompareTo(CompletionRatio(a));
                     if (cmp != 0) return cmp;
@@ -187,9 +185,14 @@ namespace DressSort
                 return string.CompareOrdinal(a.id, b.id);
             });
 
-            string emptyMsg = app.NextLevel == null ? "还没有图纸" :
-                "还没有" + WorkshopHud.TabNames[tab] + "图纸\n继续闯关，收集图纸与材料";
-            hud.SetEmpty(list.Count == 0 ? emptyMsg : "", app.NextLevel != null);
+            string emptyMsg = "";
+            if (list.Count == 0)
+            {
+                emptyMsg = "暂无待制作的" + WorkshopHud.TabNames[tab] + "图纸";
+                if (Slots[tab]==ItemSlot.Shoes) emptyMsg += "\n去扭蛋收集图纸碎片";
+                else if (app.NextLevel != null) emptyMsg += "\n继续闯关，收集图纸与材料";
+            }
+            hud.SetEmpty(emptyMsg, app.NextLevel != null);
 
             hud.content.anchorMin = new Vector2(0.5f, 1f);
             hud.content.anchorMax = new Vector2(0.5f, 1f);
@@ -208,7 +211,7 @@ namespace DressSort
                     const float headerH = 38f;
                     const float previewH = 266f;
                     Text hdr = Ui3DKits.MakeText(hud.content, "UpcomingHeader",
-                        "即将解锁 · 更多" + WorkshopHud.TabNames[tab] + "图纸",
+                        Slots[tab] == ItemSlot.Hair ? "即将解锁 · 更多发型和发色" : "即将解锁 · 更多" + WorkshopHud.TabNames[tab] + "图纸",
                         new Vector2(0.5f, 1f), new Vector2(0f, cursorY - headerH * 0.5f),
                         new Vector2(880f, headerH), 28, WorkshopHud.CocoaInk,
                         TextAnchor.MiddleLeft, withOutline: false);
@@ -248,6 +251,19 @@ namespace DressSort
             hud.content.anchoredPosition = Vector2.zero;
         }
 
+        void AddHairBadge(Image niche, ItemDef item)
+        {
+            if (item.slot != ItemSlot.Hair) return;
+            bool color = app.Wardrobe.IsNewHairColor(item);
+            var badge = UiKit.Icon(niche.transform, "HairKind", null, Vector2.up,
+                new Vector2(64f, -30f), new Vector2(116f, 46f));
+            badge.raycastTarget = false;
+            Ui3DKits.ApplySprite(badge, color ? "soft_bar_rose" : "soft_bar_blue", badge.rectTransform.sizeDelta);
+            Ui3DKits.MakeText(badge.transform, "Text", app.Wardrobe.HairRewardKind(item),
+                Vector2.one * .5f, Vector2.up, new Vector2(110f, 42f), 27, Color.white,
+                withOutline: true, outlineColor: color ? Ui3DKits.StrokeBerry : WorkshopHud.CocoaInk);
+        }
+
         RectTransform BuildHeroSingleCard(ItemDef item, Vector2 at)
         {
             var size = new Vector2(WorkshopHud.HeroCardW, WorkshopHud.HeroCardH);
@@ -258,8 +274,7 @@ namespace DressSort
             Ui3DKits.AddSoftShadow(face, new Vector2(0f, -6f), new Color(0.32f, 0.18f, 0.28f, 0.18f));
             RectTransform card = face.rectTransform;
 
-            bool owned = app.Wardrobe.IsUnlocked(item);
-            bool ready = !owned && app.Wardrobe.CanCraft(item);
+            bool ready = app.Wardrobe.CanCraft(item);
 
             // 左侧独立柔薰衣草展示台（250×250 大图高清呈现）
             Image niche = UiKit.Icon(card, "Niche", null, new Vector2(0.5f, 0.5f),
@@ -271,51 +286,52 @@ namespace DressSort
                 new Vector2(0f, 4f), new Vector2(256f, 256f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item);
+            StudioArt.Pattern(icon,item);
+            AddHairBadge(niche, item);
             Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -6f), new Color(0.29f, 0.15f, 0.17f, 0.26f));
 
             // 右侧信息与制作区（左对齐清晰视觉动线）
             const float infoLeft = -78f;
-            Text name = Ui3DKits.MakeText(card, "Name", item.displayName, new Vector2(0.5f, 0.5f),
+            Text name = Ui3DKits.MakeText(card, "Name", WardrobeStyleCatalog.ItemName(item), new Vector2(0.5f, 0.5f),
                 new Vector2(infoLeft + 190f, 124f), new Vector2(380f, 48f), 36,
                 WorkshopHud.CocoaInk, TextAnchor.MiddleLeft, withOutline: false);
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 28;
             name.resizeTextMaxSize = 36;
 
-            if (owned || ready)
+            if (ready)
             {
                 Image badge = UiKit.Icon(card, "StatusBadge", null, new Vector2(1f, 1f),
                     new Vector2(-84f, -58f), new Vector2(114f, 42f));
                 badge.raycastTarget = false;
-                Ui3DKits.ApplySprite(badge, owned ? "atelier_badge_owned" : "atelier_badge_ready",
+                Ui3DKits.ApplySprite(badge, "atelier_badge_ready",
                     new Vector2(114f, 42f));
-                Ui3DKits.MakeText(badge.transform, "Text", owned ? "已有" : "可制作", new Vector2(0.5f, 0.5f),
+                Ui3DKits.MakeText(badge.transform, "Text", "可制作", new Vector2(0.5f, 0.5f),
                     new Vector2(0f, 1f), new Vector2(104f, 34f), 26, Color.white,
                     TextAnchor.MiddleCenter, withOutline: true,
-                    outlineColor: owned ? new Color32(0x8A, 0x4E, 0x10, 0xF0) : new Color32(0x0D, 0x6A, 0x3D, 0xF0));
+                    outlineColor: new Color32(0x0D, 0x6A, 0x3D, 0xF0));
             }
 
             // 精致香槟细分割线
             Image divider = UiKit.Icon(card, "Divider", UiKit.SoftRect, new Vector2(0.5f, 0.5f),
                 new Vector2(infoLeft + 244f, 88f), new Vector2(488f, 3f));
-            divider.color = new Color32(0xEA, 0xD8, 0xC4, 0xFF);
+            divider.color = new Color32(0xB6, 0xC6, 0xF4, 0xFF);
             divider.raycastTarget = false;
 
-            Ui3DKits.MakeText(card, "MatCaption", "所需材料", new Vector2(0.5f, 0.5f),
-                new Vector2(infoLeft + 100f, 58f), new Vector2(200f, 34f), 26,
+            Ui3DKits.MakeText(card, "MatCaption", StudioCatalog.Index(item.id) >= 0 ? "扭蛋限定 · 所需材料" : "所需材料", new Vector2(0.5f, 0.5f),
+                new Vector2(infoLeft + 244f, 58f), new Vector2(488f, 34f), 26,
                 WorkshopHud.PlumMuted, TextAnchor.MiddleLeft, withOutline: false);
 
-            BuildIngredientChips(card, item, owned,
+            BuildIngredientChips(card, item,
                 centerX: infoLeft + 244f, centerY: -8f, maxWidth: 492f, singleHero: true);
 
-            string caption = owned ? "去试穿" : ready ? "立即制作" : "材料不足";
-            string btnKey = owned ? "soft_bar_rose" : ready ? "soft_bar_lime" : "soft_bar_slate";
+            string caption = !ready ? "材料不足" : item.slot == ItemSlot.Hair ? "制作" + app.Wardrobe.HairRewardKind(item) : "立即制作";
+            string btnKey = ready ? "soft_bar_lime" : "soft_bar_slate";
             Color ink = Color.white;
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
                 new Vector2(0.5f, 0f), new Vector2(infoLeft + 244f, 70f), new Vector2(488f, 84f),
                 34, ink, outlineText: true, pressedScale: 0.94f);
-            Sfx.BindSilent(button, () => OnCard(item, card));
+            BindCraft(button, item, card);
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -5f));
             if (ready)
                 button.gameObject.AddComponent<Ui3DBreathe>();
@@ -344,13 +360,13 @@ namespace DressSort
                 new Vector2(textX, 74f), new Vector2(436f, 46f), 32,
                 WorkshopHud.CocoaInk, TextAnchor.MiddleCenter, withOutline: false);
 
-            Ui3DKits.MakeText(card, "GuideSub", "闯关收集精美图纸与染色材料", new Vector2(0.5f, 0.5f),
+            Ui3DKits.MakeText(card, "GuideSub", Slots[tab]==ItemSlot.Shoes ? "在扭蛋中收集更多鞋子图纸" : "闯关收集精美图纸与染色材料", new Vector2(0.5f, 0.5f),
                 new Vector2(textX, 24f), new Vector2(436f, 38f), 26,
                 WorkshopHud.PlumMuted, TextAnchor.MiddleCenter, withOutline: false);
 
-            Button goBtn = Ui3DKits.MakeJellyButton(card, "GuidePlay", "soft_bar_lime", "继续闯关",
+            Button goBtn = Ui3DKits.MakeJellyButton(card, "GuidePlay", "soft_bar_lime", Slots[tab]==ItemSlot.Shoes?"去扭蛋":"继续闯关",
                 new Vector2(0.5f, 0.5f), new Vector2(textX, -68f), new Vector2(348f, 82f),
-                34, Color.white, outlineText: true, pressedScale: 0.94f, onClick: PlayNext);
+                34, Color.white, outlineText: true, pressedScale: 0.94f, onClick: ()=>{if(Slots[tab]==ItemSlot.Shoes)app.Show(ScreenId.Studio);else PlayNext();});
             Ui3DKits.AddSoftShadow(goBtn.targetGraphic, new Vector2(0f, -5f));
             return card;
         }
@@ -365,8 +381,7 @@ namespace DressSort
             Ui3DKits.AddSoftShadow(face, new Vector2(0f, -5f), new Color(0.32f, 0.18f, 0.28f, 0.16f));
             RectTransform card = face.rectTransform;
 
-            bool owned = app.Wardrobe.IsUnlocked(item);
-            bool ready = !owned && app.Wardrobe.CanCraft(item);
+            bool ready = app.Wardrobe.CanCraft(item);
 
             // 1. 顶部柔薰衣草内凹展台（完全约束在卡片内部，徽章绝不飘出卡外！）
             Image niche = UiKit.Icon(card, "Niche", null, new Vector2(0.5f, 1f),
@@ -375,27 +390,28 @@ namespace DressSort
             niche.raycastTarget = false;
 
             Image icon = UiKit.Icon(niche.transform, "Icon", null, new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 2f), new Vector2(196f, 196f));
+                new Vector2(ready ? -12f : 0f, 1f), Vector2.one * 164f);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item);
+            StudioArt.Pattern(icon,item);
+            AddHairBadge(niche, item);
             Ui3DKits.AddSoftShadow(icon, new Vector2(0f, -4f), new Color(0.29f, 0.15f, 0.17f, 0.24f));
 
-            if (owned || ready)
+            if (ready)
             {
                 Image badge = UiKit.Icon(niche.transform, "StatusBadge", null, new Vector2(1f, 1f),
                     new Vector2(-66f, -30f), new Vector2(114f, 40f));
                 badge.raycastTarget = false;
-                Ui3DKits.ApplySprite(badge, owned ? "atelier_badge_owned" : "atelier_badge_ready",
+                Ui3DKits.ApplySprite(badge, "atelier_badge_ready",
                     new Vector2(114f, 40f));
-                Ui3DKits.MakeText(badge.transform, "Text", owned ? "已有" : "可制作", new Vector2(0.5f, 0.5f),
+                Ui3DKits.MakeText(badge.transform, "Text", "可制作", new Vector2(0.5f, 0.5f),
                     new Vector2(0f, 1f), new Vector2(102f, 34f), 26, Color.white,
                     TextAnchor.MiddleCenter, withOutline: true,
-                    outlineColor: owned ? new Color32(0x8A, 0x4E, 0x10, 0xF0) : new Color32(0x0D, 0x6A, 0x3D, 0xF0));
+                    outlineColor: new Color32(0x0D, 0x6A, 0x3D, 0xF0));
             }
 
             // 2. 服饰名称（高可读深可可色，与展台/配方留足呼吸间距）
-            Text name = Ui3DKits.MakeText(card, "Name", item.displayName, new Vector2(0.5f, 1f),
+            Text name = Ui3DKits.MakeText(card, "Name", WardrobeStyleCatalog.ItemName(item), new Vector2(0.5f, 1f),
                 new Vector2(0f, -252f), new Vector2(WorkshopHud.CardW - 44f, 44f), 30,
                 WorkshopHud.CocoaInk, TextAnchor.MiddleCenter, withOutline: false);
             name.resizeTextForBestFit = true;
@@ -403,27 +419,28 @@ namespace DressSort
             name.resizeTextMaxSize = 30;
 
             // 3. 精致马卡龙配色材料胶囊（自动适配 1~5 种材料，清爽不杂乱！）
-            BuildIngredientChips(card, item, owned,
+            BuildIngredientChips(card, item,
                 centerX: 0f, centerY: -344f, maxWidth: 404f, singleHero: false);
 
             // 4. 底部高光泽 3D 行动钮
-            string caption = owned ? "试穿" : ready ? "制作" : "材料不足";
-            string btnKey = owned ? "soft_bar_rose" : ready ? "soft_bar_lime" : "soft_bar_slate";
+            string caption = !ready ? "材料不足" : item.slot == ItemSlot.Hair ? "制作" + app.Wardrobe.HairRewardKind(item) : "制作";
+            string btnKey = ready ? "soft_bar_lime" : "soft_bar_slate";
             Color ink = Color.white;
             Button button = Ui3DKits.MakeJellyButton(card, "Action", btnKey, caption,
                 new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(370f, 82f),
                 36, ink, outlineText: true, pressedScale: 0.93f);
-            Sfx.BindSilent(button, () => OnCard(item, card));
+            BindCraft(button, item, card);
             Ui3DKits.AddSoftShadow(button.targetGraphic, new Vector2(0f, -4f));
             if (ready)
                 button.gameObject.AddComponent<Ui3DBreathe>();
             return card;
         }
 
-        void BuildIngredientChips(RectTransform card, ItemDef item, bool owned,
+        void BuildIngredientChips(RectTransform card, ItemDef item,
             float centerX, float centerY, float maxWidth, bool singleHero)
         {
-            int[] need = CraftCatalog.RecipeOf(item.id) ?? new int[CraftCatalog.MatCount];
+            int[] need = CraftCatalog.RecipeOf(item.id);
+            if (need == null) return;
             var mats = new List<int>(5);
             for (int m = 0; m < CraftCatalog.MatCount && m < need.Length; m++)
             {
@@ -457,13 +474,14 @@ namespace DressSort
 
                 int m = mats[idx];
                 int have = app.Wardrobe.MaterialCount((CraftMat)m);
-                bool enough = owned || have >= need[m];
+                bool enough = have >= need[m];
 
                 var chip = UiKit.Rect(card, "Chip_" + m, anchor,
                     new Vector2(x, y), new Vector2(chipW, chipH)).gameObject.AddComponent<Image>();
                 Ui3DKits.ApplySprite(chip, enough ? "atelier_chip_ok" : "atelier_chip_need",
                     new Vector2(chipW, chipH));
                 chip.raycastTarget = false;
+                chip.enabled = !enough;
 
                 float icoSize = rowCount == 3 ? 38f : (twoRows ? 40f : 44f);
                 Image matIco = UiKit.Icon(chip.transform, "Need_" + m, CraftView.MatIcon(app.Database, m),
@@ -471,12 +489,12 @@ namespace DressSort
                 matIco.preserveAspect = true;
                 matIco.raycastTarget = false;
 
-                string numText = (owned ? need[m] : Mathf.Min(have, 999)) + "/" + need[m];
+                string numText = Mathf.Min(have, 999) + "/" + need[m];
                 float textW = chipW - icoSize - 16f;
                 Text numLbl = Ui3DKits.MakeText(chip.transform, "Have_" + m, numText,
                     new Vector2(0f, 0.5f), new Vector2(icoSize + 10f + textW * 0.5f, 1f),
-                    new Vector2(textW, chipH - 8f), 26,
-                    enough ? WorkshopHud.MintOk : WorkshopHud.CoralShort,
+                    new Vector2(textW, chipH - 4f), 30,
+                    enough ? Ui3DKits.HudInk : WorkshopHud.CoralShort,
                     TextAnchor.MiddleCenter, withOutline: false);
                 numLbl.resizeTextForBestFit = true;
                 numLbl.resizeTextMinSize = 21;
@@ -508,21 +526,27 @@ namespace DressSort
                 {
                     if (hud.stockIcons[m] != null)
                         StartCoroutine(IndicateShortage(hud.stockIcons[m].rectTransform));
-                    return "还差 " + (need[m] - have) + " 份" + CraftCatalog.MatNames[m] + "，继续闯关收集";
+                    int lv = CraftCatalog.NextMaterialLevel(app.Wardrobe.LevelsCleared, (CraftMat)m, out int amount);
+                    string gap = CraftCatalog.MatNames[m] + "还差 " + (need[m] - have) + " 份";
+                    return lv > 0 ? gap + " · 第 " + lv + " 关可得 " + amount + " 份" : gap + " · 活动可获得";
                 }
             }
             return "还差一些材料，继续闯关收集吧";
         }
 
+        void BindCraft(Button button, ItemDef item, RectTransform card)
+        {
+            if (!app.GmPlay && app.Wardrobe.FirstOutfit == FirstOutfitStep.Make && item == app.Wardrobe.FirstDress)
+                firstAction = (RectTransform)button.transform;
+            Sfx.BindSilent(button, () => OnCard(item, card));
+        }
+
         void OnCard(ItemDef item, RectTransform card)
         {
-            if (app.Wardrobe.IsUnlocked(item))
-            {
-                Sfx.Play(SfxId.Tap);
-                app.ShowFitting(item);
-                return;
-            }
-            if (!app.Wardrobe.Craft(item))
+            bool guided = guide != null && item == app.Wardrobe.FirstDress;
+            // 防止被移除的旧卡片再次触发制作或跳转。
+            if (app.Wardrobe.IsUnlocked(item)) return;
+            if (!app.Wardrobe.Craft(item, out var newPattern))
             {
                 Sfx.Play(SfxId.Deny);
                 WxBridge.Vibrate(WxBridge.Buzz.Light);
@@ -531,16 +555,24 @@ namespace DressSort
             }
             Sfx.Play(SfxId.Sew);
             WxBridge.Vibrate(WxBridge.Buzz.Light);
+            HideGuide();
             Analytics.WorkshopCraft(item.id, item.slot.ToString());
             Refresh();
             DismissCelebrate();
-            celebrate = CraftCelebrate.Show(root, item, app.Database, hud.stockIcons, () => WearNow(item), DismissCelebrate);
+            celebrate = CraftCelebrate.Show(root, item, app.Database, hud.stockIcons, () => WearNow(item),
+                () =>
+                {
+                    if (guided) app.Wardrobe.SkipFirstOutfit();
+                    DismissCelebrate();
+                }, newPattern, app.Wardrobe.IsNewHairColor(item), guided);
         }
 
         void WearNow(ItemDef item)
         {
             DismissCelebrate();
-            app.ShowFitting(item);
+            if (item == app.Wardrobe.FirstDress && app.Wardrobe.FirstOutfit == FirstOutfitStep.Wear)
+                app.Show(ScreenId.DressUp);
+            else app.ShowFitting(item);
         }
 
         void DismissCelebrate()
@@ -574,15 +606,16 @@ namespace DressSort
         List<UpcomingPrint> CollectUpcomingPrints(ItemSlot slot, int maxCount)
         {
             var result = new List<UpcomingPrint>(maxCount);
+            if(slot == ItemSlot.Shoes) return result;
             CraftCatalog.Kind wantKind = slot == ItemSlot.Dress ? CraftCatalog.Kind.DressBlueprint
                 : slot == ItemSlot.Hair ? CraftCatalog.Kind.HairBlueprint
                 : CraftCatalog.Kind.WingBlueprint;
-            for (int lv = 1; lv <= 1000 && result.Count < maxCount; lv++)
+            for (int lv = app.Wardrobe.LevelsCleared + 1; lv <= LevelCatalog.Count && result.Count < maxCount; lv++)
             {
                 CraftCatalog.LevelReward rw = CraftCatalog.RewardFor(lv);
                 if (rw.kind != wantKind || string.IsNullOrEmpty(rw.itemId)) continue;
                 ItemDef def = app.Database.Find(rw.itemId);
-                if (def == null || app.Wardrobe.HasBlueprint(def)) continue;
+                if (def == null || app.Wardrobe.HasBlueprint(def) || app.Wardrobe.IsUnlocked(def)) continue;
                 result.Add(new UpcomingPrint { item = def, level = lv });
             }
             return result;
@@ -603,7 +636,7 @@ namespace DressSort
             btn.targetGraphic = face;
             btn.transition = Selectable.Transition.None;
             Ui3DPressSquish.Attach(btn, 0.96f);
-            Sfx.BindClick(btn, () => Toast("通关第 " + unlockLevel + " 关可获「" + item.displayName + "」图纸"));
+            Sfx.BindClick(btn, () => Toast("通关第 " + unlockLevel + " 关可获「" + WardrobeStyleCatalog.ItemName(item) + "」图纸"));
 
             // 左侧柔雾预览展台 + 右侧名称与真实解锁关卡徽标
             Image niche = UiKit.Icon(card, "Niche", null, new Vector2(0.5f, 0.5f),
@@ -615,10 +648,10 @@ namespace DressSort
                 new Vector2(0f, 2f), new Vector2(146f, 146f));
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            WardrobeStyleCatalog.BindItemIconZeroFlash(icon, item, new Color(0.84f, 0.80f, 0.90f, 0.82f));
+            StudioArt.Pattern(icon,item);
 
             const float rightX = 96f;
-            Text name = Ui3DKits.MakeText(card, "Name", item.displayName, new Vector2(0.5f, 0.5f),
+            Text name = Ui3DKits.MakeText(card, "Name", WardrobeStyleCatalog.ItemName(item), new Vector2(0.5f, 0.5f),
                 new Vector2(rightX, 42f), new Vector2(204f, 44f), 28,
                 WorkshopHud.CocoaInk, TextAnchor.MiddleCenter, withOutline: false);
             name.resizeTextForBestFit = true;
@@ -639,24 +672,25 @@ namespace DressSort
         void EnsureGmButton()
         {
             if (hud == null) return;
-            bool show = WxBridge.AllowGm;
+            bool show = GmAccess.Grants;
+            if (!show) CloseGm();
             Transform existing = hud.transform.Find("Btn_GM");
             if (existing != null)
             {
                 existing.gameObject.SetActive(show);
                 return;
             }
-            // 位于顶栏右侧静默角落，仅开发调试态显示，线上玩家完全不可见
+            // 位于顶栏右侧静默角落，仅具备发放权限时显示
             Button button = Ui3DKits.MakeJellyButton(hud.transform, "Btn_GM", "lobby_ink", "GM",
-                new Vector2(1f, 1f), new Vector2(-80f, -56f), new Vector2(102f, 50f),
+                new Vector2(1f, 1f), new Vector2(-105f, -97f), new Vector2(136f, 72f),
                 Ui3DKits.T4, Ui3DKits.CreamLight, outlineText: true, pressedScale: 0.92f, onClick: OpenGm);
             button.gameObject.SetActive(show);
         }
 
         void OpenGm()
         {
-            if (!WxBridge.AllowGm || gmLayer != null) return;
-            RectTransform board = Ui3DKits.MakeModalShell(root, "GmGrant", "发放",
+            if (!GmAccess.Grants || gmLayer != null) return;
+            RectTransform board = Ui3DKits.MakeModalShell(root.parent ?? root, "GmGrant", "发放",
                 new Vector2(920f, 1460f), "lobby_gold",
                 out Button closeBtn, out _, out _, out _, out _);
             Sfx.BindClick(closeBtn, CloseGm);
@@ -687,7 +721,7 @@ namespace DressSort
             {
                 int index = i;
                 Ui3DKits.MakeJellyButton(board, "GmTab_" + i, Ui3DKits.Keys.PanelCream, WorkshopHud.TabNames[i],
-                    new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 210f, 306f), new Vector2(188f, 62f),
+                    new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 205f, 306f), new Vector2(188f, 62f),
                     Ui3DKits.T4, Ui3DKits.Cocoa, outlineText: false, pressedScale: 0.93f, onClick: () => OnTab(index));
             }
             Ui3DKits.MakeJellyButton(board, "GiveAll", Ui3DKits.Keys.BtnMint, "发放本页全部", new Vector2(0.5f, 0.5f),
@@ -736,7 +770,7 @@ namespace DressSort
         List<ItemDef> Craftables()
         {
             var list = new List<ItemDef>();
-            foreach (ItemDef item in app.Database.ItemsInSlot(Slots[tab]))
+            foreach (ItemDef item in HomePanel.GmItems(app.Database,Slots[tab]))
             {
                 if (item != null && CraftCatalog.RecipeOf(item.id) != null)
                     list.Add(item);
@@ -755,7 +789,7 @@ namespace DressSort
             {
                 ItemDef item = list[i];
                 float y = -12f - rowH * 0.5f - i * rowH;
-                UiKit.Label(gmPrints, "Name", item.displayName, new Vector2(0f, 1f),
+                UiKit.Label(gmPrints, "Name", WardrobeStyleCatalog.ItemName(item), new Vector2(0f, 1f),
                     new Vector2(220f, y), new Vector2(400f, 64f), 30, Palette.Ink, TextAnchor.MiddleLeft);
                 if (app.Wardrobe.HasBlueprint(item))
                 {
@@ -774,6 +808,7 @@ namespace DressSort
 
         void GiveMat(int index)
         {
+            if (!GmAccess.Grants || gmLayer == null) return;
             app.Wardrobe.AddMaterial((CraftMat)index, 10);
             PaintMats();
             hud.SetStock(app.Wardrobe);
@@ -782,14 +817,16 @@ namespace DressSort
 
         void GivePrint(ItemDef item)
         {
+            if (!GmAccess.Grants || gmLayer == null) return;
             if (!app.Wardrobe.AddBlueprint(item)) return;
             Refresh();
             RebuildPrints();
-            Toast("拿到图纸「" + item.displayName + "」");
+            Toast("拿到图纸「" + WardrobeStyleCatalog.ItemName(item) + "」");
         }
 
         void GivePage()
         {
+            if (!GmAccess.Grants || gmLayer == null) return;
             int added = app.Wardrobe.GrantBlueprints(Craftables());
             Refresh();
             RebuildPrints();
@@ -799,6 +836,7 @@ namespace DressSort
         void CloseGm()
         {
             if (gmLayer == null) return;
+            gmLayer.SetActive(false);
             UiKit.Discard(gmLayer.transform);
             gmLayer = null;
             gmMatCounts = null;

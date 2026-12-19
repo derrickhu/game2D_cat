@@ -10,14 +10,12 @@ namespace DressSort.EditorTools
     public static class HomePrefabBuilder
     {
         const string PrefabDir = "Assets/DressSort/Prefabs/Home";
-        const string ResourcePrefab = "Assets/DressSort/Resources/Prefabs/HomeScreen.prefab";
         const string DatabasePath = "Assets/DressSort/Data/GameDatabase.asset";
 
         [MenuItem("一裙又一裙/重建首页预制", priority = 5)]
         public static void Rebuild()
         {
             Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Prefabs/Home"));
-            Directory.CreateDirectory(Path.Combine(Application.dataPath, "DressSort/Resources/Prefabs"));
 
             var database = AssetDatabase.LoadAssetAtPath<GameDatabase>(DatabasePath);
             BindHomeSprites(database);
@@ -28,11 +26,10 @@ namespace DressSort.EditorTools
             hud.gameObject.name = "HomeScreen";
 
             PrefabUtility.SaveAsPrefabAsset(hud.gameObject, PrefabDir + "/HomeScreen.prefab");
-            PrefabUtility.SaveAsPrefabAsset(hud.gameObject, ResourcePrefab);
             Object.DestroyImmediate(root);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[一裙又一裙] 首页预制已写入 Prefabs/Home/HomeScreen 和 Resources/Prefabs/HomeScreen");
+            Debug.Log("[一裙又一裙] 首页预制已写入 Prefabs/Home/HomeScreen");
         }
 
         static void BindHomeSprites(GameDatabase database)
@@ -47,13 +44,6 @@ namespace DressSort.EditorTools
             database.iconHomeQuest = Load("Ui/Home/icon_home_quest");
             database.iconHomeEvent = Load("Ui/Home/icon_home_event");
             database.iconHomeEnergy = Load("Ui/Home/icon_home_energy");
-            database.labelHomeCircle = Load("Ui/Home/label_home_circle");
-            database.labelHomeRank = Load("Ui/Home/label_home_rank");
-            database.labelHomeCheckin = Load("Ui/Home/label_home_checkin");
-            database.labelHomeWorkshop = Load("Ui/Home/label_home_workshop");
-            database.labelHomeQuest = Load("Ui/Home/label_home_quest");
-            database.labelHomeEvent = Load("Ui/Home/label_home_event");
-            database.homeRedDot = Load("Ui/Home/red_dot");
             EditorUtility.SetDirty(database);
         }
 

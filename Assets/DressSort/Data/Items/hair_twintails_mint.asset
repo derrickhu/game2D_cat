@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_twintails_mint
   displayName: "\u8584\u8377\u53CC\u5C3E"
   slot: 2
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.431373, g: 0.768627, b: 0.705882, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

@@ -15,10 +15,6 @@ MonoBehaviour:
   id: tennis_navy_star
   displayName: "\u6D77\u519B\u661F\u5149\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.149020, g: 0.266667, b: 0.533333, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

@@ -8,7 +8,7 @@ in Blender EEVEE with:
   - True 2x supersampling (1024x1024 -> 512x512 Lanczos)
   - Sunlit Pixar/PopMart soft-velvet/vinyl PBR materials (Metallic=0, Roughness=0.54, Sheen=0.38)
   - 3-point golden morning boutique lighting (warm top-left key, soft peach fill, crisp warm rim)
-  - Also updates AtlasSources/Ui3D/{berry_gift,atelier_gift,atelier_lock,atelier_key,atelier_alarm}.png
+  - Also updates AtlasSources/Ui3D/atelier_gift.png (the victory box only)
 
 Outputs a 27-tile contact sheet on pale-mint (#D6F2EE) at tmp/sunlit_board25d_qa.png.
 
@@ -476,18 +476,10 @@ def bake_p0_prop_sunlit(prop_name: str, pitch_deg: float, yaw_deg: float, target
     arr = _render_sunlit_toy(obj, out_png, final_size=512, pitch_deg=pitch_deg, yaw_deg=yaw_deg,
                              ortho_scale=1.04, sat_boost=1.14, bright_lift=1.04)
 
-    # Also mirror crisp borderless prop icons into AtlasSources/Ui3D/ (256x256) so board props match!
-    ui_map = {
-        "prop_mystery_box": ["berry_gift"],
-        "prop_victory_box": ["atelier_gift"],
-        "prop_gold_lock":   ["atelier_lock"],
-        "prop_wing_key":    ["atelier_key"],
-        "prop_retro_alarm": ["atelier_alarm"],
-    }
-    if prop_name in ui_map:
-        arr_256 = _downsample_2x_box_lanczos(arr)
-        for key in ui_map[prop_name]:
-            save_rgba_png(arr_256, UI3D_DIR / f"{key}.png")
+    # The live board uses dedicated plush sprites. Only the victory box still
+    # shares its art with these renders.
+    if prop_name == "prop_victory_box":
+        save_rgba_png(_downsample_2x_box_lanczos(arr), UI3D_DIR / "atelier_gift.png")
     print(f"[SunlitProp] {prop_name}.png ({kind}, {out_png.stat().st_size // 1024} KB)")
     return arr
 

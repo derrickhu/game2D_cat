@@ -297,7 +297,7 @@ def main():
 
     shutil.copy2(RAW_OUT / "hanger_closet.png", ART / "Icons" / "ui_hanger.png")
 
-    jpg_meta = ART / "Ui" / "Bgs" / "bg_room.jpg.meta"
+    jpg_meta = ART / "Ui" / "Bgs" / "bg_closet.jpg.meta"
     png_meta = ART / "Ui" / "Home" / "btn_home_start.png.meta"
     for src, dest in finals.items():
         dest.parent.mkdir(parents=True, exist_ok=True)

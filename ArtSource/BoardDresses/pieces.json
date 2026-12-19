@@ -1,0 +1,414 @@
+[
+ [
+  {
+   "id": "teal_sailor",
+   "waist": 45
+  },
+  {
+   "id": "strawberry",
+   "waist": 48
+  },
+  {
+   "id": "honey_bow",
+   "waist": 46
+  },
+  {
+   "id": "grape_school",
+   "waist": 45
+  },
+  {
+   "id": "black_ribbon",
+   "waist": 46
+  },
+  {
+   "id": "cherry_red",
+   "waist": 40
+  },
+  {
+   "id": "sky_dot",
+   "waist": 45
+  },
+  {
+   "id": "matcha_pinafore",
+   "waist": 44,
+   "page": 8,
+   "slot": 6
+  },
+  {
+   "id": "ivory_lace",
+   "waist": 47
+  },
+  {
+   "id": "navy_stripe",
+   "waist": 43
+  },
+  {
+   "id": "mint_bow",
+   "waist": 44
+  },
+  {
+   "id": "orange_slice",
+   "waist": 43
+  }
+ ],
+ [
+  {
+   "id": "sunflower",
+   "waist": 46
+  },
+  {
+   "id": "silk_ink_gold",
+   "waist": 43
+  },
+  {
+   "id": "blueberry",
+   "waist": 47,
+   "page": 8,
+   "slot": 2
+  },
+  {
+   "id": "lolita_mint_lace",
+   "waist": 47
+  },
+  {
+   "id": "cape_berry_velvet",
+   "waist": 50
+  },
+  {
+   "id": "pinafore_lemon_sun",
+   "waist": 42
+  },
+  {
+   "id": "tennis_dress",
+   "waist": 44
+  },
+  {
+   "id": "pink_gingham",
+   "waist": 42
+  },
+  {
+   "id": "ivory_pearl",
+   "waist": 45
+  },
+  {
+   "id": "festival_lantern",
+   "waist": 47
+  },
+  {
+   "id": "cape_ink_gold",
+   "waist": 46
+  },
+  {
+   "id": "tennis_grape_pop",
+   "waist": 44
+  }
+ ],
+ [
+  {
+   "id": "maple_coat",
+   "waist": 45
+  },
+  {
+   "id": "sapphire_star",
+   "waist": 43
+  },
+  {
+   "id": "tennis_lemon_spark",
+   "waist": 46
+  },
+  {
+   "id": "coral_sun",
+   "waist": 44
+  },
+  {
+   "id": "glacier_gold",
+   "waist": 46
+  },
+  {
+   "id": "lemon_print",
+   "waist": 45
+  },
+  {
+   "id": "sakura_bloom",
+   "waist": 44
+  },
+  {
+   "id": "tennis_mint_soda",
+   "waist": 45
+  },
+  {
+   "id": "gown_wisteria_dream",
+   "waist": 41,
+   "page": 8,
+   "slot": 0
+  },
+  {
+   "id": "silk_ivory_pearl",
+   "waist": 46
+  },
+  {
+   "id": "cocoa_check",
+   "waist": 44
+  },
+  {
+   "id": "gown_midnight_gold",
+   "waist": 43
+  }
+ ],
+ [
+  {
+   "id": "ruby_heart",
+   "waist": 46
+  },
+  {
+   "id": "cream_cloud",
+   "waist": 45
+  },
+  {
+   "id": "festival_matcha",
+   "waist": 44
+  },
+  {
+   "id": "tennis_sakura_pink",
+   "waist": 46
+  },
+  {
+   "id": "gown_sun_amber",
+   "waist": 45
+  },
+  {
+   "id": "lolita_ink_rose",
+   "waist": 46
+  },
+  {
+   "id": "snow_coat",
+   "waist": 48
+  },
+  {
+   "id": "tennis_coral_flame",
+   "waist": 45
+  },
+  {
+   "id": "lolita_moon_pearl",
+   "waist": 40,
+   "page": 8,
+   "slot": 3
+  },
+  {
+   "id": "gown_emerald_sea",
+   "waist": 42
+  },
+  {
+   "id": "rose_velvet",
+   "waist": 46
+  },
+  {
+   "id": "pine_velvet",
+   "waist": 43
+  }
+ ],
+ [
+  {
+   "id": "tennis_sky_breeze",
+   "waist": 45
+  },
+  {
+   "id": "tennis_navy_star",
+   "waist": 43
+  },
+  {
+   "id": "cape_ice_blue",
+   "waist": 51
+  },
+  {
+   "id": "tennis_matcha_leaf",
+   "waist": 46
+  },
+  {
+   "id": "pinafore_cocoa_latte",
+   "waist": 46
+  },
+  {
+   "id": "tennis_cream_pearl",
+   "waist": 45
+  },
+  {
+   "id": "silk_crimson_cloud",
+   "waist": 45
+  },
+  {
+   "id": "lolita_grape_velvet",
+   "waist": 48
+  },
+  {
+   "id": "gown_ruby_star",
+   "waist": 46
+  },
+  {
+   "id": "pinafore_berry_check",
+   "waist": 46
+  },
+  {
+   "id": "peach_puff",
+   "waist": 42
+  },
+  {
+   "id": "peach_dance",
+   "waist": 43
+  }
+ ],
+ [
+  {
+   "id": "gown_glacier_queen",
+   "waist": 43,
+   "page": 8,
+   "slot": 5
+  },
+  {
+   "id": "lolita_cream_berry",
+   "waist": 46
+  },
+  {
+   "id": "pinafore_rose_milk",
+   "waist": 47,
+   "page": 8,
+   "slot": 1
+  },
+  {
+   "id": "pinafore_navy_school",
+   "waist": 44
+  },
+  {
+   "id": "lolita_cocoa_ribbon",
+   "waist": 45
+  },
+  {
+   "id": "night_gown",
+   "waist": 46
+  },
+  {
+   "id": "lavender_star",
+   "waist": 45
+  },
+  {
+   "id": "camel_cape",
+   "waist": 50
+  },
+  {
+   "id": "silk_sakura_fan",
+   "waist": 46
+  },
+  {
+   "id": "lolita_honey_cake",
+   "waist": 44
+  },
+  {
+   "id": "lolita_sky_bow",
+   "waist": 46
+  },
+  {
+   "id": "gown_ivory_angel",
+   "waist": 46
+  }
+ ],
+ [
+  {
+   "id": "lolita_cherry_heart",
+   "waist": 46
+  },
+  {
+   "id": "lilac_lace",
+   "waist": 45
+  },
+  {
+   "id": "cape_sakura_fluff",
+   "waist": 51
+  },
+  {
+   "id": "pinafore_sky_denim",
+   "waist": 46
+  },
+  {
+   "id": "hawthorn_jumper",
+   "waist": 43
+  },
+  {
+   "id": "gown_sakura_ball",
+   "waist": 42
+  },
+  {
+   "id": "pinafore_lilac_cat",
+   "waist": 47
+  },
+  {
+   "id": "mint_apron",
+   "waist": 45
+  },
+  {
+   "id": "silk_gold_lantern",
+   "waist": 46
+  },
+  {
+   "id": "apple_denim",
+   "waist": 45
+  },
+  {
+   "id": "pinafore_coral_peach",
+   "waist": 46
+  },
+  {
+   "id": "silk_jade_lotus",
+   "waist": 45
+  }
+ ],
+ [
+  {
+   "id": "wisteria_jewel",
+   "waist": 44
+  },
+  {
+   "id": "gown_peach_blossom",
+   "waist": 44
+  },
+  {
+   "id": "cape_pine_forest",
+   "waist": 50
+  },
+  {
+   "id": "pinafore_pine_plaid",
+   "waist": 45
+  },
+  {
+   "id": "cape_cocoa_maple",
+   "waist": 49
+  },
+  {
+   "id": "cape_honey_camel",
+   "waist": 50
+  },
+  {
+   "id": "cape_cream_snow",
+   "waist": 49
+  },
+  {
+   "id": "cape_plum_night",
+   "waist": 50
+  },
+  {
+   "id": "camellia",
+   "waist": 45
+  },
+  {
+   "id": "silk_porcelain_blue",
+   "waist": 46
+  },
+  {
+   "id": "silk_wisteria_mist",
+   "waist": 46
+  },
+  {
+   "id": "silk_coral_peach",
+   "waist": 45
+  }
+ ]
+]

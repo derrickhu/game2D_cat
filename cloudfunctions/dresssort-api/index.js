@@ -4,6 +4,7 @@
  * 路由（POST JSON）：
  *   /login           wx code2session / anon，签发 JWT
  *   /save/pull       拉当前用户存档
+ *   /save/wipe       GM 本人清档，校验实时白名单并递增代际
  *   /save/push       上传存档（按 key 合并，updatedAt + baseRemoteUpdatedAt 防旧档回写）
  *   /rank/submit     上报已通关关数（只升不降），顺带更新昵称头像
  *   /rank/list       通关榜前 N 名 + 自己的名次
@@ -15,7 +16,7 @@
  *   DRESSSORT_JWT_SECRET                         必填
  *   DRESSSORT_WX_APPID / DRESSSORT_WX_SECRET     微信 code2session
  *   DRESSSORT_TOKEN_TTL_SEC                      可选
- *   DRESSSORT_RANK_MAX_CLEARED（默认 500）/ DRESSSORT_RANK_BLOCKED_UIDS（逗号分隔）   可选
+ *   DRESSSORT_RANK_MAX_CLEARED（默认 1000）/ DRESSSORT_RANK_BLOCKED_UIDS（逗号分隔）   可选
  *
  * 集合：dresssort_playerData（userId 唯一索引，整份衣柜进度）
  *       dresssort_rankings（userId 唯一索引；cleared desc + reachedAt asc）
@@ -23,7 +24,7 @@
  */
 
 const { handleLogin } = require('./lib/auth');
-const { handlePull, handlePush } = require('./lib/save');
+const { handlePull, handlePush, handleWipe } = require('./lib/save');
 const { handleSubmit, handleList } = require('./lib/rank');
 const { handleDailyPost } = require('./lib/game-club');
 const { respond, parseEvent, preflight } = require('./lib/http');
@@ -32,6 +33,7 @@ const ROUTES = {
   'GET /health': async () => ({ ok: true, ts: Date.now() }),
   'POST /health': async () => ({ ok: true, ts: Date.now() }),
   'POST /login': handleLogin,
+  'POST /save/wipe': handleWipe,
   'POST /save/pull': handlePull,
   'POST /save/push': handlePush,
   'POST /rank/submit': handleSubmit,

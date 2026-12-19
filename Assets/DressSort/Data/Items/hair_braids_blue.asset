@@ -15,10 +15,6 @@ MonoBehaviour:
   id: hair_braids_blue
   displayName: "\u661F\u84DD\u53CC\u8FAB"
   slot: 2
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.431373, g: 0.658824, b: 0.870588, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

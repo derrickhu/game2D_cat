@@ -15,10 +15,6 @@ MonoBehaviour:
   id: cape_plum_night
   displayName: "\u674E\u7D2B\u661F\u7ED2\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.415686, g: 0.243137, b: 0.525490, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1

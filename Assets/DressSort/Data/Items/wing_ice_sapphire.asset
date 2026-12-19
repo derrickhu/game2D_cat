@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_ice_sapphire
   displayName: "\u84DD\u5B9D\u77F3\u96EA\u7FFC"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.5568628, g: 0.76862746, b: 1, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

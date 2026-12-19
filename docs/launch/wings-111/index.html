@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>翅膀与背饰 · 一裙又一裙</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#482f50;font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;background:#faf6f3}main{width:min(100% - 28px,880px);margin:40px auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(26px,4.3vw,42px);letter-spacing:.04em;margin:.15em 0}small{color:#985068;letter-spacing:.15em;font-weight:600}p{margin:6px 0 14px;color:#796373;font-size:14px}a{color:#8a3c59;text-underline-offset:4px}
+nav{position:sticky;top:0;background:#faf6f3f5;z-index:2;padding:8px 0;display:flex;gap:10px 18px;justify-content:space-between;flex-wrap:wrap}
+nav div{display:flex;padding:4px;border:1px solid #e9dbdd;background:#fff;border-radius:16px}
+button{cursor:pointer;flex:1 0 auto;appearance:none;border:0;background:none;padding:7px 12px;border-radius:12px;font-size:14px;line-height:1.5;color:#6f5268;font-family:inherit;font-weight:600}
+button[aria-pressed=true]{background:#8b3e62;color:white}#angle button[aria-pressed=true]{background:#17695f}button:hover{box-shadow:0 0 0 1px #d1b6c2 inset}
+#board{background:#faf6f3;display:grid;gap:12px;padding:7px 0 12px}.row{display:grid;align-items:center;text-align:center;grid-template-columns:1.06fr 2fr 2fr;gap:6px}
+.row:first-child{font-weight:600;color:#785967;font-size:15px;padding:4px 12px 0}.row:first-child span:last-child{color:#106859}
+article{background:#fffefb;border:1px solid #eadadd;border-radius:22px;padding:11px}.look{aspect-ratio:456/415;border-radius:13px;background-size:200% 700%;background-color:#f6edf5}
+.icon{width:90%;aspect-ratio:1;margin:0 auto 10px;background-size:700% 700%;background-color:#eff0ff;border-radius:23%}
+b{font-size:clamp(11px,2vw,16px)}footer{text-align:center;padding:32px 0;scroll-margin-top:96px}video{width:min(100%,480px);border-radius:18px;display:block;margin:auto}footer a{display:inline-block;margin:12px}
+@media(max-width:820px){main{width:min(100% - 16px,700px);margin:20px auto}nav div{width:100%}nav{gap:4px}button{padding:6px 0;font-size:13px}article{border-radius:13px;padding:5px}.look{border-radius:8px}.row{gap:3px}.row:first-child{font-size:12px;padding:0 5px}#board{gap:7px}.icon{margin-bottom:4px}b{display:block;line-height:1.3}}
+</style>
+<main>
+<header><div><small>一裙又一裙 ｜ 装扮图鉴</small><h1>翅膀与背饰</h1></div><a href="#turn">▶ 看 11 款转身实拍 · 33 秒</a></header>
+<p>团结引擎实穿对照。背面取自 1170 × 2532 画面，其余视角取自 720 × 1280 画面。</p>
+<nav>
+<div id="type" role="group" aria-label="选择款式"><button>截图 3 款</button><button>扭蛋 13 款</button><button>常规 36 款</button><button>全部 49 款</button></div>
+<div id="angle" role="group" aria-label="选择视角"><button>背面</button><button>正面</button><button>侧后方</button><button>小屏背面</button></div>
+</nav>
+<section id="board" aria-live="polite"></section>
+<footer id="turn"><h2>转身实拍</h2><p>首页穿戴效果 · 每款 3 秒</p>
+<video src="turn.mp4" controls playsinline preload="metadata"></video>
+<a href="stage720.png">紫藤心翼 · 试穿与保存</a><a href="stage1170.png">蜜桃花瓣翼 · 试穿与保存</a>
+</footer>
+</main>
+<script>
+const items=[{"id":"wing_aqua","name":"湖水蝶翼","i":0},{"id":"wing_glacier","name":"冰川棱翼","i":1},{"id":"wing_aqua_aurora","name":"极光蝶翼","i":2},{"id":"wing_rose","name":"蜜桃花瓣翼","i":3},{"id":"wing_plum","name":"李子金边燕尾","i":4},{"id":"wing_rose_champagne","name":"香槟蝶翼","i":5},{"id":"wing_pearl","name":"珍珠贝翼","i":6},{"id":"wing_angel_gold","name":"金阳天使翼","i":7},{"id":"wing_angel_sakura","name":"樱雪羽翼","i":8},{"id":"wing_sea","name":"海玻璃鳍","i":9},{"id":"wing_crystal_amethyst","name":"紫璃蝶翼","i":10},{"id":"wing_crystal_emerald","name":"翡翠仙翼","i":11},{"id":"wing_lolita_rose","name":"玫瑰蝴蝶结","i":12},{"id":"wing_cocoa","name":"可可圆点翼","i":13},{"id":"wing_lolita_sky","name":"晴空缎结","i":14},{"id":"wing_plush_honey","name":"蜂蜜猫背囊","i":15},{"id":"wing_plush_berry","name":"草莓猫背囊","i":16},{"id":"wing_plush_matcha","name":"抹茶小熊","i":17},{"id":"wing_moon","name":"银月长尾蛾","i":18},{"id":"wing_star_aurora","name":"彩星光环","i":19},{"id":"wing_star_rose","name":"绯星光环","i":20},{"id":"wing_sakura","name":"樱瓣蝶翼","i":21},{"id":"wing_sakura_peach","name":"蜜桃花瓣翼","i":22},{"id":"wing_sakura_lilac","name":"紫藤花翼","i":23},{"id":"wing_ice_crystal","name":"冰璃雪花翼","i":24},{"id":"wing_mint","name":"薄荷露翼","i":25},{"id":"wing_ice_sapphire","name":"蓝宝石雪翼","i":26},{"id":"wing_wisteria","name":"紫藤心翼","i":27},{"id":"wing_butterfly_amber","name":"琥珀蝶披","i":28},{"id":"wing_butterfly_jade","name":"翠羽蝶披","i":29},{"id":"wing_cloud_cotton","name":"彩云糖果翼","i":30},{"id":"wing_sunflower","name":"葵花光翼","i":31},{"id":"wing_cloud_lavender","name":"薰衣草云虹","i":32},{"id":"wing_lilac","name":"丁香蕾丝翼","i":33},{"id":"wing_silk_crimson","name":"红金丝带","i":34},{"id":"wing_silk_azure","name":"碧霄仙绫","i":35},{"id":"spool_02","name":"蜜糖小翅","i":36},{"id":"spool_04","name":"草莓花仙","i":37},{"id":"spool_08","name":"幸运蝶","i":38},{"id":"spool_11","name":"甜心天使","i":39},{"id":"spool_14","name":"浪花贝翼","i":40},{"id":"spool_16","name":"白羽之约","i":41},{"id":"spool_20","name":"碧海蝶翼","i":42},{"id":"spool_23","name":"水母幻光","i":43},{"id":"spool_26","name":"枫火之翼","i":44},{"id":"spool_28","name":"樱花雨","i":45},{"id":"spool_32","name":"霜雪之翼","i":46},{"id":"spool_35","name":"织梦星河","i":47},{"id":"spool_39","name":"极光雪翼","i":48}]
+const groups=[[27,21,22],items.slice(36).map(x=>x.i),items.slice(0,36).map(x=>x.i),items.map(x=>x.i)]
+const board=document.getElementById('board')
+let v=0,g=0
+function render(indices=groups[g]){
+ board.innerHTML='<div class="row"><span>装扮小图</span><span>旧版 1.0.110</span><span>新版 1.0.111</span></div>'
+ for(const i of indices){
+  const {id,name}=items[i],row=document.createElement('article')
+  row.className='row'
+  row.id=id
+  const pic=(cl,file,x,y)=>'<div class="'+cl+'" style="background-image:url('+file+'.webp);background-position:'+x+'% '+(100*y/6)+'%"></div>'
+  const file='view-'+v+'-'+Math.floor(i/7)
+  row.innerHTML='<div>'+pic('icon','icons',i%7*100/6,Math.floor(i/7))+'<b>'+name+'</b></div>'+pic('look',file,0,i%7)+pic('look',file,100,i%7)
+  board.append(row)
+ }
+ for(const [key,value] of [['type',g],['angle',v]])document.querySelectorAll('#'+key+' button').forEach((btn,i)=>{
+  btn.setAttribute('aria-pressed',i===value)
+  btn.onclick=()=>{if(key==='type'){g=i;if(scrollY>document.querySelector('nav').offsetTop)document.querySelector('nav').scrollIntoView()}else v=i;render()}
+ })
+}
+render()
+</script>
+</html>

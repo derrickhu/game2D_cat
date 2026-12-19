@@ -20,8 +20,6 @@ namespace DressSort.EditorTools
         public static void BindSprites(GameDatabase database)
         {
             if (database == null) return;
-            database.packBtn = Load("Ui/Pack/btn_pack");
-            database.packRefill = Load("Ui/Pack/btn_refill");
             database.packLock = Load("Ui/Pack/lock");
             database.packAd = Load("Ui/Pack/ad");
             database.packCheck = Load("Ui/Pack/check");

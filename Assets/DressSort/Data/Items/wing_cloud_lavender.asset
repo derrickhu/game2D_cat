@@ -15,10 +15,6 @@ MonoBehaviour:
   id: wing_cloud_lavender
   displayName: "\u85B0\u8863\u8349\u4E91\u8679"
   slot: 1
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 0
   accent: {r: 0.80784315, g: 0.72156864, b: 1, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 0

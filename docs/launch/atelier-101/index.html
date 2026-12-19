@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一裙又一裙 · 22 款裙装实穿对照</title>
+<style>
+*{box-sizing:border-box} html{background:#fbf7f2;color:#482f34;font:16px/1.7 "PingFang SC","Microsoft YaHei",sans-serif} body{margin:0 auto;padding:32px 4vw 72px;max-width:1280px}
+small,.note{font-size:14px;color:#705d5b}small{letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,44px);letter-spacing:-.02em;line-height:1.4;margin:10px 0}
+p{max-width:52em;margin-bottom:14px}a{color:#126b60}h2{font-size:23px;margin:34px 0 12px}h3{font-size:18px;margin:25px 0 8px}
+.tools, .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button,input,select{color:inherit;font:inherit;border:1px solid #eadcd5;background:white;border-radius:14px;padding:7px 14px}
+button,select{cursor:pointer}button:not(.tile):hover,button[aria-pressed=true]{background:#0e7468;color:white}input{width:min(100%,255px)}.tools{padding:12px 0;margin:12px 0;border-block:1px dashed #d2beba}
+#count{margin-left:auto;color:#80535d}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.tile,dialog{background:#fffdf9;box-shadow:0 4px 10px #644f4110;border:1px solid #edddd3}
+.tile{width:100%;padding:10px 10px 8px;text-align:left;transition:border-color .2s}.tile:hover{border-color:#1b8478}.name{display:flex;align-items:baseline;gap:12px;margin:6px 4px 0}
+.name b{font-size:17px}.name small{margin-left:auto;letter-spacing:0}.film,.tags{display:grid;grid-template-columns:240fr 384fr 384fr;gap:3px;overflow:hidden}
+.film{border-radius:9px}.tags{text-align:center;color:#705857;font-size:13px;padding-bottom:4px;font-weight:500}.tags strong{color:#087569}
+.film div{position:relative;overflow:hidden;aspect-ratio:384/320}.film div:first-child{aspect-ratio:240/320;background:#fffaf1}
+.film img{position:absolute;display:block;top:0;left:0;width:420%;max-width:none;height:auto}
+.film div+div img{width:262.5%;left:-62.5%;top:var(--top,0)}.film div+div+div img{left:-162.5%}
+#nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:22px auto}button:disabled{opacity:.4;pointer-events:none}
+dialog{color:inherit;width:min(96vw,1036px);border-radius:20px;padding:18px}dialog::backdrop{background:#291820ad}
+dialog h2{margin:0 auto 0 0}#detail{margin:14px 0}#detail .tags{font-size:16px}.center{justify-content:center;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;text-align:left;border-bottom:1px solid #e2d4cc;vertical-align:top}th{white-space:nowrap;color:#88435f}td{font-variant-numeric:tabular-nums}
+#qa img{width:100%;height:auto;border-radius:12px}ul{padding-left:1.3em}li{margin:6px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid,.two{grid-template-columns:1fr}.tools{gap:6px}.tools input{width:100%}button,select{font-size:14px;padding:7px 10px}dialog{padding:10px}#detail .tags,.note,.name small{font-size:13px}th,td{font-size:13px;padding:7px 4px}.name b{font-size:15px}}
+#data{flex:1;text-align:center}#spin{cursor:pointer}.row.center:last-child{flex-wrap:nowrap}
+@media(max-width:760px){#data{font-size:13px}.row.center:last-child{gap:6px}}
+</style>
+<header><small>一裙又一裙　/　微信小游戏　·　1.0.100 → 1.0.101</small>
+<h1>22 款裙装实穿对照</h1>
+<p>先看白桃舞裙的心形领和双色裙摆，再看象牙云丝裙的珍珠羽翼、奶油领裙的背带格纹。点开任意一款，可查看正面、斜侧面、背面和旋转实穿。<a href="spin.mp4">连看全部 22 款视频</a></p>
+<p class="note">每组从左到右为工坊小图、调整前、调整后。点击任意一组放大，可切换两种屏幕尺寸。<a href="#qa">查看试穿、保存和下载量</a></p></header>
+<section aria-label="款式对照" id="browse">
+<div class="tools"><input type="search" id="query" placeholder="查找裙名或款号" aria-label="查找裙名或款号"><select id="kind" aria-label="面料"><option value="">全部面料</option></select><select id="order" aria-label="排序"><option value="featured">代表款在前</option><option value="original">按图册顺序</option></select><span id="count" aria-live="polite"></span></div>
+<div class="grid" id="grid"></div><nav id="nav"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button></nav></section>
+<dialog id="focusbox" aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="done">关闭</button></div><div id="detail"></div><div class="row center" id="poses"></div><video id="spin" aria-label="点按暂停或继续转动" muted playsinline preload="none" hidden src="spin.mp4" style="max-height:57vh;max-width:100%;margin:0 auto;border-radius:10px"></video><div class="row center"><button id="prior">上一款</button><span class="note" id="data"></span><button id="later">下一款</button></div></dialog>
+
+<section id="qa"><h2>试穿与保存</h2><p>点击第一张图，查看象牙云丝裙的羽瓣和草莓奶油裙从装扮页保存到首页的效果。第二张是长屏下的背带裙和白桃舞裙。</p>
+<div class="two"><a href="stage720.png"><img src="stage720.png" alt="720 × 1280，象牙云丝裙和草莓奶油裙"></a><a href="stage1170.png"><img src="stage1170.png" alt="1170 × 2532，奶油领裙和白桃舞裙"></a></div>
+<h2>微信包与下载量</h2><table><thead><tr><th>项目</th><th>1.0.100</th><th>1.0.101</th><th>变化</th></tr></thead><tbody>
+<tr><td>微信上传回执</td><td>7.29 MB</td><td>7.30 MB</td><td>+0.01 MB</td></tr>
+<tr><td>压缩首包</td><td>42,466,565</td><td>42,470,487</td><td>+3,922</td></tr>
+<tr><td>解压首包</td><td>52,092,169</td><td>52,092,253</td><td>+84</td></tr>
+<tr><td>美术分包合计</td><td>54,259,220</td><td>54,070,776</td><td>−188,444</td></tr></tbody></table>
+<p class="note">除微信回执外均为字节。首包压缩和解压是同一份内容的两种状态。29 个美术分包中 17 个内容不变，6 个变小，6 个变大。旧版用户首次换到涉及的款式时可能重新下载对应分包，单包最大增加约 159 KiB。对照页和视频只放在项目文档中。</p>
+<h2>制作和检查</h2><table>
+<tr><th>范围</th><td>027、060、072、098、102 至 105、107 至 120。保留图纸、配方、原有物品和穿戴记录。109 和 119 的工坊图相同，两件均做成无袖三草莓裙，119 用偏冷的糖粉色和金结上的小白花区分。</td></tr>
+<tr><th>模型</th><td>22 款沿用单个蒙皮网格、单材质和原有着色器，三角形合计从 254,564 降到 229,184。第一轮压缩分包多出 80,027 字节，精简折边和饰物内部网格后重新构建，分包合计下降。22 款均在按需分包中，首包未收录它们的模型。</td></tr>
+<tr><th>画面对照</th><td>在团结引擎固定灯光与姿势，逐款对照 720 × 1280 和 1170 × 2532 的正面、斜侧面与背面，共 264 张新旧实穿画面。图册展示两种尺寸的正面和长屏的转身角度。视频使用本次微信分包，在编辑器内按图册顺序转动角色。</td></tr>
+<tr><th>换装</th><td>同步 6 款袖型对应的上臂显隐，检查全部 22 款的袖子、骨骼和面料。常规回归 45 项通过。新构建的 22 款逐件核对分包、三角形数、材质和上臂显示。白桃、芒果、象牙、草莓奶油和薄荷另从装扮页点选、保存、返回首页、重读存档并转身。</td></tr>
+<tr><th>微信验证</th><td>2026 年 12 月 19 日 00 时 21 分核对微信开发版本 1.0.101 回执。主包 2.49 MB，WASM 分包 4.81 MB。腾讯云更新 12 个分包、清单与两个首包地址。回读的清单、分包、压缩首包与本地一致，导出验证通过 7 项。未切换体验版指向，未提审、上线或上报经分版本中心。</td></tr>
+</table><h3>真机待验证</h3><p>编辑器无法复现所有机型的抗锯齿和网络缓存表现。真机重点看转身时的肩带、细线和裙边，弱网下切换两款不同分包的衣服，保存后重新进入确认款式和手臂显示。</p>
+</section>
+<script>
+const all=[{"id":"tennis_lemon_spark","code":"027","name":"柠黄活力裙","cloth":"felt","note":"奶白翻领、泡泡袖和两道青柠滚边","side":true},{"id":"peach_dance","code":"060","name":"白桃舞裙","cloth":"felt","note":"心形领、双肩带和深浅两层桃粉裙摆","side":true},{"id":"gown_ivory_angel","code":"072","name":"象牙云丝裙","cloth":"satin","note":"三层错落的羽瓣和一对珍珠翅膀","side":true},{"id":"lemon_raincoat","code":"098","name":"柠檬雨衣","cloth":"felt","note":"取消披肩，换上橘结和蜂蜜黄门襟","side":true},{"id":"fruit_mango","code":"102","name":"芒果树莓裙","cloth":"felt","note":"芒果橙两层裙摆，撒上浅金波点","side":true},{"id":"macaron_pistachio","code":"103","name":"开心果马卡龙裙","cloth":"felt","note":"开心果绿双层花苞，橄榄绿门襟","side":true},{"id":"mint_latte","code":"104","name":"薄荷拿铁裙","cloth":"velvet","note":"薄荷绿水手领和同色细飘带","side":true},{"id":"coral_pearl","code":"105","name":"珊瑚珍珠裙","cloth":"felt","note":"珍珠落在菱格交点上，裙边滚奶白细边","side":true},{"id":"cream_collar","code":"107","name":"奶油领裙","cloth":"felt","note":"奶油白衬衣配焦糖格纹背带","side":true},{"id":"sea_coral","code":"108","name":"海沫珊瑚裙","cloth":"felt","note":"白翻领下的红蝴蝶结和双层珊瑚裙","side":true},{"id":"berry_buns","code":"109","name":"草莓奶油裙","cloth":"cotton","note":"奶黄腰带下缀三颗小草莓和奶油波点","side":true},{"id":"starfish_dress","code":"110","name":"海星沙滩裙","cloth":"felt","note":"杏橙胸结，裙身和上衣都有小圆点","side":true},{"id":"macaron_lemon","code":"111","name":"柠檬马卡龙裙","cloth":"felt","note":"橘色腰带和奶黄双层蓬裙","side":true},{"id":"candy_grape","code":"112","name":"葡萄汽水裙","cloth":"velvet","note":"葡萄紫波点，玫紫缎结","side":true},{"id":"festival_hydrangea","code":"113","name":"绣球对半裙","cloth":"felt","note":"立领、斜襟盘扣和绕裙摆的花枝","side":true},{"id":"fruit_melon","code":"114","name":"西瓜糖裙","cloth":"felt","note":"西瓜红小圆点和同色蝴蝶结","side":true},{"id":"black_gold","code":"115","name":"墨金礼服","cloth":"velvet","note":"墨色丝绒双层裙配暖金腰带","side":true},{"id":"candy_blueberry","code":"116","name":"蓝莓糖裙","cloth":"velvet","note":"钴蓝裙面配蓝莓波点和紫罗兰胸结","side":true},{"id":"sea_peach","code":"117","name":"海玻璃蜜桃裙","cloth":"felt","note":"蜜橘双层裙摆上绣两道波浪花边","side":true},{"id":"honey_amber","code":"118","name":"蜂蜜琥珀裙","cloth":"felt","note":"琥珀色双层裙和蜜橙纽扣","side":true},{"id":"candy_berry","code":"119","name":"草莓糖裙","cloth":"felt","note":"草莓糖配粉色波点和小白花","side":true},{"id":"sea_navy","code":"120","name":"海军橘子裙","cloth":"velvet","note":"海军蓝镶边水手领和柠黄腰带","side":true}],labels={cotton:'棉布',felt:'毛毡',gingham:'方格',velvet:'丝绒',dots:'波点',satin:'缎面',stripe:'条纹',citrus:'柑橘',silk:'丝绸',buttercream:'奶油棉',denim:'牛仔',plaid:'格纹'}
+const topPicks=['peach_dance','gown_ivory_angel','cream_collar','berry_buns','festival_hydrangea','mint_latte','coral_pearl','sea_peach']
+const $=s=>document.getElementById(s),dlg=$('focusbox'),per=12
+let pos=0,page=0,res=[],pose=0
+for(const [key,n] of Object.entries(labels).filter(([k])=>all.some(x=>x.cloth===k)))$('kind').add(new Option(n,key))
+function trip(x,k=0){
+ const file='fit/'+x.id+'.webp'
+ return '<div class="tags"><span>工坊小图</span><span>调整前</span><strong>调整后</strong></div><div class="film" style="--top:-'+(k*100)+'%">'+[0,1,2].map(j=>'<div><img alt="'+x.name+['小图','旧版','新版'][j]+'" src="'+file+'"></div>').join('')+'</div>'
+}
+function render(){
+ const q=$('query').value.trim().toLowerCase()
+ res=all.filter(x=>(!$('kind').value||x.cloth===$('kind').value)&&[x.name,labels[x.cloth],x.id,x.code].some(y=>y.includes(q)))
+ const score=x=>topPicks.includes(x.id)?topPicks.indexOf(x.id):200
+ if($('order').value==='featured')res.sort((a,b)=>score(a)-score(b))
+ $('count').textContent=res.length+' 款'
+ const start=page*per
+ $('grid').innerHTML=res.slice(start,start+per).map((x,i)=>'<button class="tile" data-i="'+(start+i)+'">'+trip(x)+'<div class="name"><b>'+x.name+'</b><small>'+labels[x.cloth]+'　'+x.code+'</small></div></button>').join('')||'<p>没找到匹配的裙子，请换个名称或面料。</p>'
+ $('pg').textContent=res.length?page+1+' / '+Math.ceil(res.length/per):'0 / 0'
+ $('prev').disabled=!page;$('next').disabled=start+per>=res.length
+}
+
+function move(by){page+=by;render();$('browse').scrollIntoView()}
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1)
+for(const id of ['query','kind','order'])$(id).oninput=()=>{page=0;render()}
+function show(i,k=0){
+ pos=(i+res.length)%res.length;const x=res[pos];pose=k>1&&!x.side?0:k
+ $('title').textContent=x.name
+ $('detail').innerHTML=trip(x,pose)
+ $('data').textContent=x.note
+ $('poses').innerHTML=['1170 × 2532','720 × 1280','斜侧面','背面'].slice(0,x.side?4:2).map((n,i)=>'<button aria-pressed="'+(pose===i)+'" data-k="'+i+'">'+n+'</button>').join('')
+ const video=$('spin')
+ video.pause()
+ video.hidden=pose!==4;video.style.display=video.hidden?"none":"block"
+ $('detail').hidden=pose===4
+ $('poses').innerHTML+='<button aria-pressed="'+(pose===4)+'" data-k="4">旋转实穿</button>'
+ if(!video.hidden){video.currentTime=all.indexOf(x)*3;video.play().catch(()=>{})}
+ if(!dlg.open)dlg.showModal()
+}
+dlg.onclose=()=>{if(!dlg.open)film.pause()}
+const film=$('spin')
+function loopDress(){
+ if(!film.paused&&pose===4){
+  const start=all.indexOf(res[pos])*3
+  if(!film.seeking&&film.currentTime>=start+2.99)film.currentTime=start
+  clock=requestAnimationFrame(loopDress)
+ }
+}
+film.onclick=()=>film.paused?film.play():film.pause()
+let clock=0;film.onplay=()=>{cancelAnimationFrame(clock);loopDress()}
+film.onended=()=>{if(dlg.open&&pose===4){film.currentTime=all.indexOf(res[pos])*3;film.play()}}
+$('grid').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)}
+$('poses').onclick=e=>{if(e.target.tagName==='BUTTON')show(pos,+e.target.dataset.k)}
+$('done').onclick=()=>dlg.close()
+$('prior').onclick=()=>show(pos-1,pose);$('later').onclick=()=>show(pos+1,pose)
+dlg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(pos+(e.key==='ArrowLeft'?-1:1),pose)}}
+render()
+</script></html>

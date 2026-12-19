@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>香鬓双丸 · 试衣镜</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4efe9;color:#3c303d;font:16px/1.5 "PingFang SC","Microsoft Yahei",sans-serif}
+main{max-width:1056px;margin:auto;padding:18px}
+section{background:#fffcf8;border-radius:22px;margin:0 0 16px;padding:22px;box-shadow:0 3px 14px #663b4310}
+header,.v,.tools,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:14px}
+.icon{width:74px;height:74px;padding:3px;object-fit:contain;border-radius:18px;background:#e3f2ee}
+h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:2px}h2{font-size:20px}
+small,p{color:#816c68}small{font-size:14px}
+.em{margin-left:auto;color:#237768;letter-spacing:.07em;font-weight:bold}
+.triptych,.swatches{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
+figure{margin:0;text-align:center;border-radius:16px;overflow:hidden;background:#f2eae6}
+figcaption{padding:10px 0;font-size:17px;font-weight:650}
+figure.focus{background:#daefe7;color:#006354;box-shadow:0 0 0 2px #449680}
+.frame{background-size:300% auto;aspect-ratio:464/704}
+.triptych>figure:nth-child(2) .frame{background-position:50% 0}
+.triptych>figure:nth-child(3) .frame{background-position:100% 0}
+.tools{justify-content:space-between;margin:5px 0 20px}
+nav{gap:6px}
+button{cursor:pointer;border-radius:12px;padding:9px 14px;font:inherit;color:inherit;border:1px solid #ddcfc5;background:#fffcf6}
+button[aria-pressed=true]{color:white;background:#207968;border-color:#207968}
+button:focus-visible,a:focus-visible{outline:3px solid #bc6274;outline-offset:1px}
+.swatches{grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}
+.tone{background-size:700% auto;aspect-ratio:400/342}
+.tone+figcaption{padding:5px 0;font-size:15px}
+.v{align-items:center;justify-content:space-around}video{width:52%;border-radius:14px}
+.v div{max-width:41%}.v p{margin:10px 0 16px}.v button{margin:3px;font-size:14px}
+a{color:#15796a}details{padding:5px}summary{cursor:pointer}details img{display:block;width:100%;margin-top:12px}
+@media(max-width:760px){main{padding:8px}section{padding:11px;border-radius:14px}.triptych{gap:5px}header{gap:8px;margin-bottom:9px}h1{font-size:20px}h2{font-size:17px}.em{display:none}small{font-size:12px}.icon{width:53px;height:53px;border-radius:10px}figure{border-radius:8px}figcaption{font-size:12px;padding:6px 0}button{font-size:14px;padding:8px 10px}nav{gap:4px}.tools{margin:4px 0 14px;gap:6px}.swatches{grid-template-columns:repeat(2,1fr)}.v div,video{width:100%;max-width:100%}p{font-size:14px}.v button{margin:1px;font-size:13px}}
+</style>
+<main>
+<section id="board">
+<header><img src="icon.webp" class="icon" alt="原装扮小图"><div><h1>香鬓双丸</h1><small>墨黑 · 抹茶背带裙 · 白羽翅膀</small></div><span class="em">团结引擎实拍　/　1.0.113</span></header>
+<div class="triptych">
+<figure><div class="frame"></div><figcaption>香鬓双丸 · 改前</figcaption></figure>
+<figure class="focus"><div class="frame"></div><figcaption>香鬓双丸 · 新版</figcaption></figure>
+<figure><div class="frame"></div><figcaption>活力双丸 · 对照</figcaption></figure>
+</div>
+</section>
+<div class="tools">
+<nav id="angles" aria-label="选择角度"></nav>
+<nav id="sizes" aria-label="画面尺寸"></nav>
+</div>
+<section class="v">
+<video src="turn.mp4" controls playsinline muted preload="metadata" aria-label="两款丸子头的转身实拍"></video>
+<div><h2>转身看发髻</h2><p>上髻靠近发顶，下髻贴近耳侧。玉珠顺着鬓发排开，金花扣下垂一小束粉色流苏。</p><div id="seek" style="max-width:100%"></div></div>
+</section>
+<section><h2>香鬓双丸 · 七种发色</h2><div class="swatches"></div></section>
+<section><details><summary>查看装扮页和保存后的首页</summary>
+<a href="stage720.png"><img loading="lazy" src="stage720.png" alt="720 × 1280 装扮流程"></a>
+<a href="stage1170.png"><img loading="lazy" src="stage1170.png" alt="1170 × 2532 装扮流程"></a>
+</details></section>
+</main>
+<script>
+const q=s=>document.querySelector(s)
+let w=1170,v='0'
+function refresh(){
+ for(const el of document.querySelectorAll('.frame'))el.style.backgroundImage='url(view'+w+'-'+v+'.webp)'
+ for(const el of document.querySelectorAll('.tone'))el.style.backgroundImage='url(colors'+w+'.webp)'
+}
+function group(parent,labels,initial,fn){
+ const wrap=q(parent)
+ labels.forEach((label,i)=>{
+   const b=document.createElement('button')
+   b.textContent=label
+   if(initial!==null)b.setAttribute('aria-pressed',i===initial)
+   b.onclick=()=>{if(initial!==null)for(const btn of wrap.children)btn.setAttribute('aria-pressed',btn===b);fn(i)}
+   wrap.append(b)
+ })
+}
+group('#angles',['正面','左转','侧面','背面','右转','眨眼'],0,i=>{v=['0','32','90','180','324','m3'][i];refresh()})
+group('#sizes',['720 × 1280','1170 × 2532'],1,i=>{w=i?1170:720;refresh()})
+group('#seek',['香鬓 · 墨黑','活力 · 墨黑','香鬓 · 莓红','香鬓 · 薄荷'],null,i=>{const video=q('video');video.currentTime=i*3.5;video.play()})
+;['蜜杏','奶茶','莓红','星蓝','紫藤','薄荷','墨黑'].forEach((name,i)=>{
+ const f=document.createElement('figure'),t=document.createElement('div'),c=document.createElement('figcaption')
+ t.className='tone';t.style.backgroundPosition=(i*100/6)+'% 0'
+ c.textContent=name;f.append(t,c);q('.swatches').append(f)
+})
+refresh()
+</script>
+</html>

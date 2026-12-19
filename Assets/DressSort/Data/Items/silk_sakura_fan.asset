@@ -15,10 +15,6 @@ MonoBehaviour:
   id: silk_sakura_fan
   displayName: "\u6A31\u74E3\u4E1D\u7ED2\u88D9"
   slot: 0
-  icon: {fileID: 0}
-  worn: {fileID: 0}
-  wornBack: {fileID: 0}
   boardEligible: 1
   accent: {r: 0.956863, g: 0.313725, b: 0.541176, a: 1}
   unlockedFromStart: 0
-  layeredWithHair: 1
