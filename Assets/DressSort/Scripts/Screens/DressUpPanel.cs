@@ -22,6 +22,9 @@ namespace DressSort
         ItemDef previewLocked;
 
         Button resetPreviewButton;
+        RectTransform headwear;
+        Text ribbonStatus, wearLabel;
+        bool previewRibbon;
 
         protected override void Build()
         {
@@ -115,6 +118,47 @@ namespace DressSort
             previewWings = app.Wardrobe.EquippedWings;
             previewShoes = app.Wardrobe.EquippedShoes;
             previewLocked = null;
+            previewRibbon = app.Wardrobe.RibbonWorn;
+        }
+
+        void ShowHeadwear()
+        {
+            if (headwear == null)
+            {
+                var mid = new Vector2(.5f,.5f);
+                headwear = UiKit.Rect(hud.DrawerInner,"Headwear",mid,Vector2.zero,new Vector2(938,548));
+                var tile = Ui3DKits.MakeJellyButton(headwear,"TryClip","lobby_slot","",mid,
+                    new Vector2(-256,52),new Vector2(356,334),32,Color.white,onClick:ToggleClip);
+                UiKit.Icon(tile.transform,"Cherry",RibbonClip.Icon,mid,Vector2.zero,new Vector2(315,273));
+                Ui3DKits.MakeText(headwear,"Name","樱桃缎带发卡",mid,new Vector2(175,165),new Vector2(456,68),53,Ui3DKits.Cocoa);
+                ribbonStatus=Ui3DKits.MakeText(headwear,"Progress","",mid,new Vector2(175,79),new Vector2(566,67),36,Ui3DKits.CocoaSoft);
+                var wear=Ui3DKits.MakeJellyButton(headwear,"Try","lobby_pink","试戴",mid,new Vector2(175,-30),
+                    new Vector2(328,109),42,Color.white,onClick:ToggleClip);
+                wearLabel=wear.GetComponentInChildren<Text>();
+                Ui3DKits.MakeJellyButton(headwear,"Bonus","lobby_blue","挑战 · 蜜糖小蜂",mid,
+                    new Vector2(0,-205),new Vector2(498,102),37,Color.white,onClick:()=>OpenRibbon(2));
+            }
+            headwear.gameObject.SetActive(true);
+            var wardrobe = app.Wardrobe;
+            ribbonStatus.text = wardrobe.OwnsRibbon ? "已收集" : "抽彩带解锁    " + wardrobe.RibbonPages + " / 2";
+            wearLabel.text = previewRibbon ? "摘下" : wardrobe.OwnsRibbon ? "戴上" : "试戴";
+            if (!wardrobe.OwnsRibbon)
+                hud.SetSaveJelly(wardrobe.RibbonPages == 0 ? "开始抽彩带" : "继续抽彩带","lobby_lime",540,47);
+        }
+
+        void ToggleClip()
+        {
+            previewRibbon = !previewRibbon;
+            if (app.Wardrobe.OwnsRibbon) app.Wardrobe.WearRibbon(previewRibbon);
+            app.HeroStage?.SharedDollStage?.ShowRibbon(previewRibbon);
+            Sfx.Play(previewRibbon ? SfxId.Pin : SfxId.TakeOff);
+            ShowHeadwear();
+        }
+
+        void OpenRibbon(int page)
+        {
+            app.HeroStage?.SharedDollStage?.ShowRibbon(app.Wardrobe.RibbonWorn);
+            app.PanelOf<RibbonPanel>(ScreenId.Ribbon).OpenChart(page);
         }
 
         void SwitchTo(ItemSlot slot)
@@ -122,7 +166,18 @@ namespace DressSort
             activeSlot = slot;
             hud.ShowTab(slot);
 
+            bool clips = slot == ItemSlot.Headwear;
+            hud.scroll.gameObject.SetActive(!clips);
+            if (headwear != null) headwear.gameObject.SetActive(clips);
             shown.Clear();
+            previewRibbon = app.Wardrobe.RibbonWorn;
+            UpdateSaveButton();
+            if (clips)
+            {
+                ShowHeadwear();
+                Redraw();
+                return;
+            }
             if (slot == ItemSlot.Hair)
                 shown.AddRange(app.Wardrobe.OwnedHairNewestFirst());
             else
@@ -272,6 +327,11 @@ namespace DressSort
 
         void OnSaveOrJump()
         {
+            if (activeSlot == ItemSlot.Headwear && !app.Wardrobe.OwnsRibbon)
+            {
+                OpenRibbon(app.Wardrobe.RibbonPages);
+                return;
+            }
             if (previewLocked == null)
             {
                 app.Wardrobe.ReportOutfitSaved();
@@ -321,6 +381,7 @@ namespace DressSort
                 doll.Show(previewDress ?? app.Wardrobe.EquippedDress,
                     previewWings,
                     previewHair ?? app.Wardrobe.EquippedHair, previewShoes);
+            app.HeroStage?.SharedDollStage?.ShowRibbon(previewRibbon);
         }
 
     }

@@ -70,6 +70,8 @@ namespace DressSort
         Transform turntabRoot;
         GameObject heroInstance;
         StudioFootwear footwear;
+        RibbonClip ribbonClip;
+        public void ShowRibbon(bool show) => ribbonClip?.Show(show);
         readonly Dictionary<string, Transform> boneMap = new Dictionary<string, Transform>();
 
         // 缓存初始姿态用于增量程序化动画（呼吸/转圈/角色空间骨骼微动作/弹簧跟动）
@@ -353,6 +355,8 @@ namespace DressSort
 
             CacheSkeleton(heroInstance.transform);
             footwear = new StudioFootwear(heroInstance.transform, boneMap);
+            if (boneMap.TryGetValue("Head", out var headBone))
+                ribbonClip = new RibbonClip(heroInstance.transform, headBone);
 
             // 创建 5 套盲盒手办哑光 PVC 材质（强化立体层次与饱和度，降低 bodyMat faceSoft 让手臂双腿饱满立体！）
             faceMat = CreateToonMat("Mat_Face", ResBase + "Textures/face_atlas", 0.0f, 0.78f, 0.22f, 0.14f, 24f, 0.12f);
@@ -1703,6 +1707,7 @@ namespace DressSort
         void OnDestroy()
         {
             footwear?.Dispose();
+            ribbonClip?.Dispose();
             PinHead(null);
             if (shadowGo != null) SafeDestroy(shadowGo);
             if (contactGo != null) SafeDestroy(contactGo);

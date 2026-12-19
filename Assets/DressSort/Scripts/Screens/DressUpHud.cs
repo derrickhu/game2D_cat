@@ -22,10 +22,10 @@ namespace DressSort
 
         public static readonly ItemSlot[] TabOrder =
         {
-            ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings, ItemSlot.Shoes,
+            ItemSlot.Dress, ItemSlot.Hair, ItemSlot.Wings, ItemSlot.Shoes, ItemSlot.Headwear,
         };
 
-        static readonly string[] TabNames = { "裙子", "发型·发色", "翅膀", "鞋子" };
+        static readonly string[] TabNames = { "裙子", "发型·发色", "翅膀", "鞋子", "头饰" };
         static readonly Color Cocoa = Ui3DKits.HudInk;
 
         public RectTransform topBar;
@@ -109,10 +109,10 @@ namespace DressSort
             const float tabY = 782f - BasePanelH * 0.5f;
             for (int i = 0; i < TabOrder.Length; i++)
             {
-                float x = (i - 1.5f) * 240f;
+                float x = (i - 2f) * 197f;
                 Button tabBtn = Ui3DKits.MakeJellyButton(drawerInner, "Tab_" + i, "atelier_tab_track",
                     TabNames[i], new Vector2(0.5f, 0.5f), new Vector2(x, tabY),
-                    new Vector2(228f, 88f), 36, Cocoa, outlineText: false, pressedScale: 0.94f);
+                    new Vector2(188f, 88f), i == 1 ? 29 : 36, Cocoa, outlineText: false, pressedScale: 0.94f);
                 Ui3DKits.AddSoftShadow(tabBtn.targetGraphic, new Vector2(0f, -4f));
                 tabButtons[i] = tabBtn;
                 tabPills[i] = tabBtn.targetGraphic as Image;
@@ -281,7 +281,7 @@ namespace DressSort
 
         public void ShowNewHair(bool fresh)
         {
-            Ui3DKits.ApplyBadge(tabButtons[1].transform, fresh, fresh ? "新" : null, new Vector2(96f, 27f));
+            Ui3DKits.ApplyBadge(tabButtons[1].transform, fresh, fresh ? "新" : null, new Vector2(80f, 27f));
         }
 
         public void LayoutCards(int count, bool hair = false)
@@ -398,7 +398,7 @@ namespace DressSort
                 if (tabPills[i] != null)
                 {
                     Ui3DKits.ApplySprite(tabPills[i], on ? "lobby_pink" : "atelier_tab_track",
-                        new Vector2(228f, 88f), null, preserveAspect: false);
+                        new Vector2(188f, 88f), null, preserveAspect: false);
                 }
                 if (tabLabels[i] != null)
                 {

@@ -29,6 +29,8 @@ namespace DressSort
             public int buttonBalance;
             public StudioSave studio;
             public string equippedShoes;
+            public int ribbonPages;
+            public bool ribbonWorn;
             public int energy;
             public long energyUtc;
             public int checkRun;
@@ -83,8 +85,27 @@ namespace DressSort
         public int LevelsCleared => data.levelsCleared;
         public int Stars => data.stars;
         public int Energy => data.energy;
-        public int UnlockedCount => data.unlocked.Count;
-        public int TotalCount => database.items.Count + StudioCatalog.Count;
+
+        // Two designs award one clip. The bonus puzzle has no inventory or energy effects.
+        public int RibbonPages => Mathf.Clamp(data.ribbonPages, 0, 2);
+        public bool OwnsRibbon => RibbonPages == 2;
+        public bool RibbonWorn => OwnsRibbon && data.ribbonWorn;
+
+        internal void CompleteRibbon(int page)
+        {
+            if (page != RibbonPages || OwnsRibbon) return;
+            data.ribbonPages = page + 1;
+            Save();
+        }
+
+        public void WearRibbon(bool wear)
+        {
+            if (!OwnsRibbon || data.ribbonWorn == wear) return;
+            data.ribbonWorn = wear;
+            Save();
+        }
+        public int UnlockedCount => data.unlocked.Count + (OwnsRibbon ? 1 : 0);
+        public int TotalCount => database.items.Count + StudioCatalog.Count + 1;
 
         public bool IsUnlocked(ItemDef item)
         {
@@ -98,6 +119,7 @@ namespace DressSort
 
         public ItemDef Equipped(ItemSlot slot)
         {
+            if (slot == ItemSlot.Headwear) return null;
             if (slot == ItemSlot.Shoes) return EquippedShoes;
             if (slot == ItemSlot.Dress) return EquippedDress;
             if (slot == ItemSlot.Hair) return EquippedHair;
@@ -152,7 +174,11 @@ namespace DressSort
             all.AddRange(database.items);
             for (int i = 0; i < StudioCatalog.Count; i++)
                 all.Add(StudioCatalog.Find(i));
-            return GrantUnlocked(all);
+            int ribbon = OwnsRibbon ? 0 : 1;
+            data.ribbonPages = 2;
+            int added = GrantUnlocked(all);
+            if (added == 0 && ribbon != 0) Save();
+            return added + ribbon;
         }
 
         /// <summary>GM 一次解锁多件装饰。已经有的跳过，只存一次档。</summary>
@@ -173,7 +199,7 @@ namespace DressSort
 
         public void Equip(ItemDef item)
         {
-            if (item == null || !IsUnlocked(item)) return;
+            if (item == null || item.slot == ItemSlot.Headwear || !IsUnlocked(item)) return;
             if (item.slot == ItemSlot.Dress)
                 data.equippedDress = item.id;
             else if (item.slot == ItemSlot.Hair)
@@ -191,6 +217,7 @@ namespace DressSort
         /// <summary>翅膀允许脱下，裙子必须一直穿着一件。</summary>
         public void Unequip(ItemSlot slot)
         {
+            if (slot == ItemSlot.Headwear) { WearRibbon(false); return; }
             if (slot == ItemSlot.Shoes) { data.equippedShoes = null; Save(); return; }
             if (slot == ItemSlot.Wings)
             {

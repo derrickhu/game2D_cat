@@ -8,6 +8,7 @@ namespace DressSort
         Wings,
         Hair,
         Shoes,
+        Headwear,
     }
 
     /// <summary>一件可收集的装扮。</summary>

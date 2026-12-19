@@ -14,6 +14,7 @@ namespace DressSort
         Pack,
         Workshop,
         Studio,
+        Ribbon,
     }
 
     /// <summary>
@@ -568,6 +569,7 @@ namespace DressSort
                 case ScreenId.Pack: Add<PackPanel>(id); break;
                 case ScreenId.Workshop: Add<WorkshopPanel>(id); break;
                 case ScreenId.Studio: Add<StudioPanel>(id); break;
+                case ScreenId.Ribbon: Add<RibbonPanel>(id); break;
             }
             // A panel created at the midpoint of a transition belongs below the cover.
             if (pageCover != null) pageCover.transform.SetAsLastSibling();
@@ -578,7 +580,7 @@ namespace DressSort
             RectTransform frame = UiKit.Stretch(canvas.transform, id.ToString());
 
             // 3D 页面（Home / DressUp / Game）不铺不透明 2D Backdrop，让真 3D 精品屋与 3D 衣柜直通透显！
-            if (!Is3DScreen(id))
+            if (!Is3DScreen(id) && id != ScreenId.Ribbon)
                 UiKit.Backdrop(frame, Ui3DKits.GetSprite(id == ScreenId.Studio ? "cloud_sky" : "lobby_day"));
 
             RectTransform safe = UiKit.Stretch(frame, "Safe");
@@ -708,7 +710,7 @@ namespace DressSort
         {
             // A repeated navigation event must never redeal a live board.
             if (!firstShow && current == id && !RewardOverGame &&
-                (id == ScreenId.Game || id == ScreenId.Pack)) return;
+                (id == ScreenId.Game || id == ScreenId.Pack || id == ScreenId.Ribbon)) return;
             // 通关时保留棋盘、相机和音乐。只有离开关卡才走整页切换。
             if (current == ScreenId.Game && id == ScreenId.Reward)
             {
@@ -799,11 +801,13 @@ namespace DressSort
             EnsurePanel(id);
             current = id;
             bool instantCam = !Application.isPlaying;
-            cameraDirector?.SetTarget(id, instantCam);
-            heroStage?.SetScreen(id, instantCam);
+            // Both puzzles use the same real boutique, character and kitten above the cabinet.
+            var stage = id == ScreenId.Ribbon ? ScreenId.Game : id;
+            cameraDirector?.SetTarget(stage, instantCam);
+            heroStage?.SetScreen(stage, instantCam);
 
             BgmId bgm = BgmId.Lobby;
-            if (id == ScreenId.Game)
+            if (id == ScreenId.Game || id == ScreenId.Ribbon)
                 bgm = BgmId.Play;
             else if (id == ScreenId.Pack)
                 bgm = BgmId.Event;
@@ -814,6 +818,8 @@ namespace DressSort
             {
                 next.gameObject.SetActive(true);
                 next.OnShow();
+                if (Is3DScreen(id) || id == ScreenId.Ribbon)
+                    heroStage?.SharedDollStage?.ShowRibbon(Wardrobe.RibbonWorn);
             }
             if (!Application.isPlaying)
                 FlushRender3D();
